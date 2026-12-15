@@ -446,3 +446,11 @@ As observações vêm de uma amostra **pequena e benigna** (utilizador único, f
 cuidadas, quase só Continente/Lidl/Pingo Doce, sobretudo PDFs). Num cenário público
 (volume, fotos descuidadas, muitas cadeias) vários destes problemas agravam-se.
 **Re-medir com dados reais antes de fechar qualquer decisão.**
+
+## Regras do €/base acrescentadas em 2026-12-15
+- **Várias embalagens iguais:** 2 caixas de 12 = 24 unidades (antes dividia só por 12 e o €/un saía a dobrar).
+- **Peça impressa como peso:** "15 kg x 0,15 EUR/kg" num produto vendido à unidade → 0,15 € a peça, só se a conta bater com o valor pago (`precoPecaImpresso`).
+- **Valor inferido não congela:** quando a unidade do produto muda (edição ou fusão), o `ppb_inferido` é limpo e o item recalculado.
+- **€/kg ou €/L impresso no talão é facto:** a correção automática de embalagens não lhe toca.
+- **Fusão de produtos = `fundirSku` (`matcher.js`)**, única para o botão do /admin e para a automática.
+- **"Fruta" e "legumes" nas perguntas de gastos** usam a família (`familia.js`), não o corredor, que junta os dois.

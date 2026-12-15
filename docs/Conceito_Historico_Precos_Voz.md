@@ -177,6 +177,27 @@ Nomes: em 457 linhas, o `low` diverge da maioria das leituras Gemini tanto como 
 
 **2) Pós-gravação.** `buscarCatalogo` percorria o catálogo INTEIRO em memória (cresceu para ~840 mil linhas com BR/pet/farmácia) por item, e duas vezes (canonicalizar + suspeitos): ~0,7 s de CPU por busca, com o servidor parado para todos. Passou a usar um **índice token→linhas** (`indexarTokens`/`linhasCandidatas`): **669 → 66 ms** por busca, resultado idêntico byte a byte em 150 descrições reais (+ teste puro contra a varredura completa), e textos repetidos guardados uma só vez (RSS 1,20 → 0,87 GB). **Arranque:** o catálogo carrega-se 3 s depois de o serviço arrancar (`aquecerCatalogo`, `server.js`), em lotes de 10 mil linhas para não parar o servidor (maior paragem 7,9 s → 0,2 s); quem chegar a meio espera pelo MESMO carregamento (`umaVez`).
 
+### 4.7 Modelos de IA: retirada do 2.5-flash, escolha atual e modelos gratuitos (2026-12-15)
+
+**O que aconteceu.** O `google/gemini-2.5-flash` foi retirado pelo fornecedor (404). Voz, perguntas, traduções, receitas e avaliação por perfil usavam-no e ficaram sem responder desde meados de novembro, sem aviso. Os talões não foram afetados (outro modelo).
+
+**Em uso agora** (definidos em `config.js`; o `.env` já não fixa modelos):
+
+| função | modelo | reserva |
+|---|---|---|
+| texto, voz, perguntas, traduções | `google/gemini-3.1-flash-lite` | `gemini-3.5-flash-lite` |
+| leitura de talões e fotos | `google/gemini-3.8-flash` (`low`; correção em `medium`) | `gemini-3.5-flash` |
+| 2.º voto da tradução | `openai/gpt-4o-mini` | `gpt-6-luna` |
+| verificação de nomes | `anthropic/claude-sonnet-5` | `claude-sonnet-5.5` |
+
+O extrator mudou porque o `3.7-flash` tem fim marcado para 2027-01-28; o 3.8 empata com ele (tabela do §4.6).
+
+**Para não repetir** (`src/modelos.js`, tabela curada): cada pedido leva a reserva da mesma família, que entra sozinha se o titular falhar; e os modelos em uso são comparados com a lista do OpenRouter — retirado ou a ≤60 dias do fim → aviso no log e em /admin › Custos.
+
+**Texto/voz testados** (7 perguntas reais com ferramentas, traduções, ditado de lista): `3.1-flash-lite` 7/7 em 2,3 s e todas as listas certas; `3.5-flash-lite` perdeu um item ditado; `haiku-5.5`, `deepseek-v4.1-flash` e `gpt-6-luna` 7/7 só em texto.
+
+**Gratuitos: avaliados, NÃO adotados.** `muse-ember-1.1:free` 7/7 perguntas mas 6,2 s; `nemotron-3.5-super-vl:free` 7/7 perguntas e 3/4 traduções; ambos só 2/5 nos talões. `gemma-4-31b:free` respondeu quase sempre 429. `glm-5.3:free` ficou por avaliar (erro do teste). O gasto total são ~$1,2 em 90 dias: não paga a lentidão, os limites e a possibilidade de os dados serem usados para treino.
+
 ---
 
 ## 5. Subsistema B — Consulta por nota de voz (o foco)
@@ -252,7 +273,7 @@ Padrão do 1417, sem quebrar os projetos vizinhos (pitacos.ai, 1417):
 
 ### 8.1 Variáveis de ambiente relevantes para a IA (valores no `.env`, não aqui)
 - `OPENROUTER_API_KEY` — usar a chave de laboratório existente, com limite de gasto partilhado por todos os projetos de laboratório (decisão tomada). O limite plafona o risco de custo.
-- `OPENROUTER_MODEL` — `google/gemini-2.5-flash` como ponto de partida; trocável por string para as comparações.
+- `OPENROUTER_MODEL` — opcional; o valor em uso está em `config.js` (§4.7); trocável por string para as comparações.
 - `OPENROUTER_TIMEOUT_MS` — 20000 herdado; **vigiar** — pode ser curto para uma imagem de fatura grande num VLM. Subir se necessário.
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `GOOGLE_CALLBACK_URL` / `SUPERUSER_EMAIL` — só se a auth OAuth for confirmada (§7). Para projeto realmente separado, criar um OAuth Client novo em vez de reusar o do 1417.
 
@@ -302,7 +323,7 @@ Padrão do 1417, sem quebrar os projetos vizinhos (pitacos.ai, 1417):
 
 10. **Decisões fechadas 2026-07 → 2026-09:**
    - **Data da compra é DATA-CALENDÁRIO, não instante** (2026-07-06, migr. 097): `DATE` na BD, string `'YYYY-MM-DD'` no transporte (`dateStrings`), `parseDia` no cliente. Compras só em PT por agora → a data impressa é a verdade, sem fuso.
-   - **VLM = `gemini-3.7-flash`** (2026-08-15) — ver §4.4. A leitura de data é protegida por código, não pelo prompt.
+   - **VLM = `gemini-3.8-flash`** (2026-12-15) — ver §4.7; critérios no §4.4. A leitura de data é protegida por código, não pelo prompt.
    - **App "Lista" (`/lista`, 2026-10-16)** — uma forma mais simples de fazer a lista do mercado: SÓ a lista, com a ajuda dos dados do BigBag. Decisões do dono: **lista separada** da do BigBag; vive em `bigbag.hal9klabs.com/lista` (mesmo login, instalável à parte); v1 = essencial (escrever com autocomplete, secções, riscar, quantidades, preço, "talvez precise de") + **voz** + **código de barras**; só para a casa. Escolhas técnicas (minhas): mesmo backend e BD (a ajuda já vive no servidor — `resolverItensLista`, autocomplete, cadência), só frontend novo com pacote próprio; lista escolhida por header `X-Lista` (migr. 099) para não mexer no contrato do BigBag. **Suposição registada:** um talão lido risca os itens comprados nas DUAS listas (o que se comprou, comprou-se). Fora da v1: refeições, despensa, base local offline (o scan precisa de rede).
    - **Jev (TypeSafe) avaliado e NÃO adotado** (2026-09-29). É um classificador não-generativo (escolha entre ≤255 opções / sim-não / escala; só texto; $0,042/M tokens de entrada, saída grátis; inglês primeiro, outras línguas "não tão bem"; sem fine-tuning; API própria `alpha/decisions`, não chat). No BigBag ~85% do gasto é leitura de imagem (fora do alcance do Jev); as chamadas que ele poderia fazer (`confirmar`, `classificar_tipo`, `match_produto`) custaram <$0,01 em 90 dias e correm em fundo → **sem ganho de custo nem de latência**. Único interesse real: **probabilidades calibradas** (hoje a `confianca` do `match_produto` é auto-declarada pelo LLM) como sinal pesado do fusor de categoria. **Reabrir** só com teste no golden set (precisão + calibração na escolha de família, em PT de talão).
 

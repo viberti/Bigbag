@@ -33,7 +33,7 @@ dados não tem `user_id` nas tabelas de domínio e a autorização é binária
 | Frontend | React 18 + Vite, PWA (service worker via `vite-plugin-pwa`). Sem framework de routing — *routing por path* em `main.jsx`. Sem libs de estado/UI (estado local + `localStorage`). Única dependência de runtime nova: **`@zxing/browser`** (+ `@zxing/library`), carregada *on-demand* para o scanner de código de barras. |
 | Backend | Node.js (≥20), Express 4. ES Modules. Dependências mínimas: `mysql2`, `multer` (uploads), `sharp` (pré-processamento de imagem), `unpdf` (extração de texto de PDF), `dotenv`. Identificação de produto cruza com o **Open Food Facts** (API pública, sem chave). |
 | Base de dados | MySQL 8 (InnoDB, `utf8mb4`). Acesso por SQL direto via `mysql2/pool` — sem ORM. Migrações versionadas **001 … 027**. |
-| IA | Todos os modelos via **OpenRouter** (API compatível com OpenAI), uma única chave. Cobre texto, visão (VLM) e áudio. Modelos configuráveis por variável de ambiente (`gemini-2.5-flash` para extração e para consulta/análise). |
+| IA | Todos os modelos via **OpenRouter** (API compatível com OpenAI), uma única chave. Cobre texto, visão (VLM) e áudio. Modelos em `backend/src/config.js`, com reserva automática (`modelos.js`; ver Conceito §4.7). |
 | Deployment | Serviço Node atrás de um *reverse proxy* (TLS terminado no proxy), gerido por `systemd` (auto-restart). Escuta apenas em `localhost` numa porta dedicada. |
 
 **Princípio transversal:** dependências mínimas e deliberadas. A lógica difícil

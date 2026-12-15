@@ -550,7 +550,7 @@ Resumo das rotas montadas em `backend/src/routes/`. Todas exigem sessão. **`req
 - **`ingest/extract.js`:** `parseJsonLoose` agora tolera **vírgulas finais** (trailing commas) no JSON do VLM/LLM antes de desistir.
 - **`ingest/perfil.js`:** `perfilParaTexto(resumo)` — serializa o resumo do perfil num **bloco etiquetado** (em vez de JSON cru) para o prompt de `avaliarParaPerfil`/`compararProdutosLLM`.
 - **`ingest/perfil.js`:** `extrairPerfil` (texto → resumo estruturado), `alertasDoPerfil` (determinístico; grupos de sinónimos de alergénios PT↔EN/OFF, limpa prefixos `en:`/`pt:`), `avaliarParaPerfil` (parecer do LLM, factual não clínico), `perfilParaTexto` (resumo → bloco etiquetado p/ o prompt).
-- **Modelos:** VLM de extração de fotos = `gemini-2.5-flash` (`OPENROUTER_MODEL_EXTRACAO`); análise / consulta / caracterização / perfil = `modelConsulta` (`gemini-2.5-flash`).
+- **Modelos:** ver `Conceito §4.7` (fonte única; valores em `config.js`, reservas em `modelos.js`).
 
 #### Deduplicação de faturas (endurecida — `ingest/persist.js`)
 Quatro redes, em cascata, para sobreviver a erros de leitura do VLM (nome de loja, data):
@@ -577,4 +577,4 @@ Implementação inicial das 4 funções em `backend/src/queries.js`, com teste d
 ### Adições (2026-06-06) — `tendencia_precos` e `comparar_lojas`
 - **`tendencia_precos`** — para cada produto com ≥2 observações de `preco_por_base` em datas diferentes, compara a 1ª e a última (via `FIRST_VALUE` em janelas asc/desc) e devolve a variação %, ordenado pelo maior movimento. Exclui clearance/não-produto/revisão. *"Ultimamente"* → o LLM passa `desde` ≈ 90 dias atrás. (Nota: alguns movimentos extremos refletem ruído de formato a montante, não preço real — é o sinal honesto da `preco_por_base`.)
 - **`comparar_lojas`** — para os produtos vistos em **≥2 cadeias**, compara o `preco_por_base` mais recente por cadeia ao mínimo; ordena as cadeias por **`vitorias_pct`** (% de produtos em que é a mais barata). O `premio_medio_pct` é **limitado a 100%/produto** para um outlier não dominar a média. Devolve `produtos_comparados` para o LLM assinalar amostras pequenas. Vazio se não houver produtos comparáveis (honesto).
-- **Modelo de consulta = `gemini-2.5-flash` (full)**, não o "lite": o lite era inconsistente a chamar ferramentas (ora chamava, ora devolvia bolha vazia). A consulta é fração mínima do custo. Defensivas no loop: normalização do nome da ferramenta (modelos que prefixam `namespace.funcao`, ex. `default_api.detalhes_fatura`) e guarda anti-resposta-vazia.
+- **Modelo de consulta** (atual: `Conceito §4.7`). *Histórico:* era o `gemini-2.5-flash` (full), não o "lite" da mesma geração: o lite era inconsistente a chamar ferramentas (ora chamava, ora devolvia bolha vazia). A consulta é fração mínima do custo. Defensivas no loop: normalização do nome da ferramenta (modelos que prefixam `namespace.funcao`, ex. `default_api.detalhes_fatura`) e guarda anti-resposta-vazia.
