@@ -157,6 +157,26 @@ Comparámos 5 VLMs na **mesma imagem** (20 talões), medindo reconciliação (Σ
 
 **Decisão:** verificador = `anthropic/claude-sonnet-5`, prompt cego (âncora = preço + ordinal quando há preços repetidos), salvaguardas no voto, falha visível (`nao_verificado` em `verificacao_nome` + `motivo`; `fatura_job.verificacao_nomes`; migração 098). **Custo honesto da independência:** corrige menos sozinho do que o gemini corrigia (ex.: no #295 lê "TABUA ROXA" onde está "CEBOLA ROXA" → fica em dúvida, não corrige) — troca-se auto-correção por **zero correções erradas** e uma 2.ª opinião que de facto é outra. **Limite:** nas linhas "raras" a referência é a leitura do extrator gemini (favorece o gemini); os erros perigosos foram conferidos à mão. Reverter/trocar: `OPENROUTER_MODEL_VERIFICACAO` no `.env` + restart (o runtime avisa se ficar na família do extrator).
 
+### 4.6 Leitura mais rápida: menos raciocínio + índice do catálogo (2026-12-15)
+
+**Queixa do dono:** a leitura demora. Medido em produção (24 jobs): média 24 s, máx. 71 s — **duas metades**: a leitura VLM (10–22 s) e os passos pós-gravação (5–20 s).
+
+**1) VLM.** Nunca se enviava `reasoning`, logo o `gemini-3.7-flash` raciocinava em `medium` (quase metade dos tokens de saída). Triagem de 29 configurações em 5 talões, final de 5 em mais 10 talões × 2 passagens, só leitura. Final (mesma ronda, 20 leituras por modelo):
+
+| modelo @ esforço | soma fecha | mediana | máx. | $/talão |
+|---|---|---|---|---|
+| 3.7-flash @ medium (antes) | 19/20 | 20,9 s | 50 s | 0,0195 |
+| **3.7-flash @ low (agora)** | 18/20 | **14,2 s** | 23,6 s | 0,0124 |
+| 3.8-flash @ low | 19/20 | 14,6 s | 23,6 s | 0,0130 |
+| 3.6-flash @ minimal | 16/20 | 9,3 s | 14,6 s | 0,0126 |
+| claude-haiku-5.5 @ none | 12/20 | 7,1 s | 12,1 s | 0,0019 |
+
+Nomes: em 457 linhas, o `low` diverge da maioria das leituras Gemini tanto como o `medium` (5 vs 8). Os baratos/rápidos (haiku-5.5, deepseek-v4.1, gpt-6-luna, qwen4, mimo, nemotron…) erram valores e nomes (haiku: 60 valores e 67 nomes fora em 428). Gemini 4 (hydrogen/neon) e 3.8 @ medium: 5/5 na triagem, mas ~30 s. **Limite:** a referência dos nomes é a maioria Gemini, não uma transcrição humana; 3.7 e 3.8 em `low` estão empatados dentro do ruído.
+
+**Decisão (dono):** 1.ª leitura em `low`; **se a soma não fechar, a releitura de correção sobe para `medium`** (`OPENROUTER_ESFORCO_EXTRACAO` / `OPENROUTER_ESFORCO_CORRECAO`; vazio = não enviar). Só no talão por imagem — as outras chamadas não mudam.
+
+**2) Pós-gravação.** `buscarCatalogo` percorria o catálogo INTEIRO em memória (cresceu para ~840 mil linhas com BR/pet/farmácia) por item, e duas vezes (canonicalizar + suspeitos): ~0,7 s de CPU por busca, com o servidor parado para todos. Passou a usar um **índice token→linhas** (`indexarTokens`/`linhasCandidatas`): **669 → 66 ms** por busca, resultado idêntico byte a byte em 150 descrições reais (+ teste puro contra a varredura completa), e textos repetidos guardados uma só vez (RSS 1,20 → 0,87 GB). **Fica por fazer:** a 1.ª busca após reiniciar o serviço ainda paga ~14 s a carregar o catálogo.
+
 ---
 
 ## 5. Subsistema B — Consulta por nota de voz (o foco)

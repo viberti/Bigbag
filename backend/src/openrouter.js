@@ -6,7 +6,7 @@ import { registrarCusto } from './custo.js';
 
 const BASE = 'https://openrouter.ai/api/v1';
 
-export async function chatCompletion({ messages, model, responseFormat, timeoutMs, contexto = 'geral' } = {}) {
+export async function chatCompletion({ messages, model, responseFormat, timeoutMs, esforco, contexto = 'geral' } = {}) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeoutMs || config.openrouter.timeoutMs);
   const modeloUsado = model || config.openrouter.model;
@@ -23,6 +23,7 @@ export async function chatCompletion({ messages, model, responseFormat, timeoutM
       body: JSON.stringify({
         model: modeloUsado,
         messages,
+        ...(esforco ? { reasoning: { effort: esforco } } : {}),
         ...(responseFormat ? { response_format: responseFormat } : {}),
         usage: { include: true },
       }),
@@ -77,7 +78,7 @@ export async function chatCompletionFull({ messages, model, tools, toolChoice, r
 }
 
 // Conveniência: pergunta multimodal (texto + 1 imagem base64) → texto.
-export async function visionPrompt({ prompt, imageBase64, mime = 'image/jpeg', model, responseFormat, timeoutMs, contexto }) {
+export async function visionPrompt({ prompt, imageBase64, mime = 'image/jpeg', model, responseFormat, timeoutMs, esforco, contexto }) {
   const messages = [
     {
       role: 'user',
@@ -87,5 +88,5 @@ export async function visionPrompt({ prompt, imageBase64, mime = 'image/jpeg', m
       ],
     },
   ];
-  return chatCompletion({ messages, model, responseFormat, timeoutMs, contexto });
+  return chatCompletion({ messages, model, responseFormat, timeoutMs, esforco, contexto });
 }

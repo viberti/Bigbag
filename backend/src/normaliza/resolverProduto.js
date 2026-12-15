@@ -259,8 +259,62 @@ async function catalogoEmMemoria(pool) {
   // o PT quando existe, para o talão português casar na PRÓPRIA cadeia em vez de
   // perder para um catálogo PT. O `nome` exibido também passa a ser o PT.
   const [rows] = await pool.query("SELECT nome, nome_pt, marca, categoria_path, ean, fonte, formato, formato_valor, unidade_base, preco_por_base FROM catalogo_produto WHERE nome IS NOT NULL AND nome <> ''");
-  _catMem = rows.map((r) => ({ ...r, nome: r.nome_pt || r.nome, t: toksB(`${r.nome_pt || r.nome} ${r.marca || ''}`) }));
+  // Textos repetidos (tokens, marca, categoria, fonte…) guardam-se UMA vez: em ~840 mil linhas
+  // as cópias pesavam centenas de MB, e o servidor é partilhado e sem swap.
+  const unicos = new Map();
+  const unico = (v) => {
+    if (typeof v !== 'string') return v;
+    const u = unicos.get(v);
+    if (u !== undefined) return u;
+    unicos.set(v, v);
+    return v;
+  };
+  _catMem = rows.map((r, i) => {
+    rows[i] = null; // liberta a linha original à medida que é convertida
+    const nome = r.nome_pt || r.nome;
+    return {
+      nome, marca: unico(r.marca), categoria_path: unico(r.categoria_path), ean: r.ean, fonte: unico(r.fonte),
+      formato: unico(r.formato), formato_valor: unico(r.formato_valor), unidade_base: unico(r.unidade_base),
+      preco_por_base: unico(r.preco_por_base), t: toksB(`${nome} ${r.marca || ''}`).map(unico),
+    };
+  });
+  _catIdx = indexarTokens(_catMem);
   return _catMem;
+}
+
+// ÍNDICE token → linhas (posições em _catMem). O catálogo tem ~840 mil linhas e cada busca
+// percorria-as TODAS: ~0,75 s de CPU por item de talão (2× por item), com o servidor inteiro
+// parado. O índice só reduz as linhas a pontuar — o resultado é EXATAMENTE o mesmo (testado).
+let _catIdx = null;
+export function indexarTokens(linhas) {
+  const idx = new Map();
+  for (let i = 0; i < linhas.length; i++) {
+    for (const t of new Set(linhas[i].t)) {
+      const l = idx.get(t);
+      if (l) l.push(i); else idx.set(t, [i]);
+    }
+  }
+  return idx;
+}
+
+// Posições (por ordem) das linhas que PODEM chegar a `minScore` em pontuarBusca. Os tokens mais
+// leves de `q` cuja soma de pesos fica abaixo do mínimo saltam-se: uma linha que só case com
+// eles nunca lá chega ("com", "sem"… trariam dezenas de milhares de linhas em vão).
+export function linhasCandidatas(q, idx, idf, minScore) {
+  const pesos = q.map((t, i) => ({ t, w: peso(idf, t) * pesoPos(i) })).sort((a, b) => a.w - b.w);
+  const corte = minScore * pesos.reduce((s, p) => s + p.w, 0) - 1e-9;
+  let soma = 0;
+  const usar = new Set();
+  for (const { t, w } of pesos) { soma += w; if (soma >= corte) usar.add(t); }
+  const termos = [...usar];
+  const out = new Set();
+  for (const [c, linhas] of idx) {
+    // as mesmas 3 formas de casar de pontuarBusca: igual/prefixo, ou talão por extenso
+    if (termos.some((t) => c.startsWith(t) || (t.length >= 5 && c.length >= 4 && t.startsWith(c)))) {
+      for (const i of linhas) out.add(i);
+    }
+  }
+  return Int32Array.from(out).sort();
 }
 
 const FONTE_POR_CADEIA = { 'continente': 'continente', 'pingo doce': 'pingodoce', 'auchan': 'auchan', 'lidl': 'lidl-fr', 'mercadona': 'mercadona' };
@@ -310,7 +364,8 @@ export async function vizinhosCatalogo(pool, descricao, { k = 80, minScore = 0.5
   const q = toksB(expandirAbreviaturas(descricao));
   if (!q.length) return [];
   const out = [];
-  for (const r of cat) {
+  for (const i of linhasCandidatas(q, _catIdx, idf, minScore)) {
+    const r = cat[i];
     if (!r.categoria_path) continue;
     const s = pontuarBusca(q, r.t, idf);
     if (s >= minScore) out.push({ nome: r.nome, fonte: r.fonte, categoria_path: r.categoria_path, ean: r.ean || null, score: s });
@@ -336,7 +391,8 @@ export async function buscarCatalogo(pool, descricao, { cadeia, limiar = 0.6, fo
   // do talão Mercadona só sobre ['mercadona','mercadona-off'], nunca Continente/Auchan).
   const fontesOk = fonteUnica ? new Set(Array.isArray(fonteUnica) ? fonteUnica : [fonteUnica]) : null;
   const marcados = [];
-  for (const r of cat) {
+  for (const i of linhasCandidatas(q, _catIdx, idf, 0.45)) {
+    const r = cat[i];
     if (fontesOk && !fontesOk.has(r.fonte)) continue;
     let s = pontuarBusca(q, r.t, idf);
     if (s < 0.45) continue;

@@ -25,6 +25,11 @@ export const config = {
     // Extração de fatura por IMAGEM (VLM): modelo mais forte (precisão em
     // térmicas amassadas vale mais que a economia).
     modelExtracao: process.env.OPENROUTER_MODEL_EXTRACAO || 'google/gemini-3.7-flash',
+    // RACIOCÍNIO da leitura do talão ('' = não enviar; o modelo usa o seu default, 'medium').
+    // 1.ª leitura em 'low' (pensar mais só a tornava lenta); se a soma não fechar com o total, a
+    // releitura de correção sobe para 'medium'. Banco de provas 2026-12-15: Conceito §4.6.
+    esforcoExtracao: process.env.OPENROUTER_ESFORCO_EXTRACAO ?? 'low',
+    esforcoCorrecao: process.env.OPENROUTER_ESFORCO_CORRECAO ?? 'medium',
     // Tradução PT — 2.º voto numa FAMÍLIA DIFERENTE do gemini. Modelos da MESMA família alucinam
     // da MESMA maneira (caso real: "Cottage Cheese"→"Ricota" igual nos 2 votos gemini → consenso
     // inútil). Votos cross-família (Google + OpenAI) discordam na alucinação → o gate dispara.

@@ -93,6 +93,7 @@ export async function extrairFatura({ imageBase64, mime, model, timeoutMs, corre
       model: model || config.openrouter.modelExtracao, // imagem → modelo forte
       timeoutMs: timeoutMs || config.openrouter.timeoutExtracaoMs, // fundo: generoso (ver config)
       responseFormat: { type: 'json_object' },
+      esforco: correcao ? config.openrouter.esforcoCorrecao : config.openrouter.esforcoExtracao,
       contexto: 'extracao_imagem',
     });
   let dados;
