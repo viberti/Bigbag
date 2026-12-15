@@ -198,6 +198,18 @@ O extrator mudou porque o `3.7-flash` tem fim marcado para 2027-01-28; o 3.8 emp
 
 **Gratuitos: avaliados, NÃO adotados.** `muse-ember-1.1:free` 7/7 perguntas mas 6,2 s; `nemotron-3.5-super-vl:free` 7/7 perguntas e 3/4 traduções; ambos só 2/5 nos talões. `gemma-4-31b:free` respondeu quase sempre 429. `glm-5.3:free` ficou por avaliar (erro do teste). O gasto total são ~$1,2 em 90 dias: não paga a lentidão, os limites e a possibilidade de os dados serem usados para treino.
 
+### 4.8 Talão visível em segundos (2026-12-15)
+
+Três mudanças, medidas com talões reais:
+
+1. **Saída compacta do VLM** (`PROMPT_EXTRACAO`, `completarItens`): JSON numa linha, campos vazios omitidos e repostos no código. O tempo é quase todo a escrever a resposta. 105 talões, mesma configuração: mediana **10,0 → 4,7 s**, máximo 27 → 9 s, custo −41%. Qualidade equivalente: total certo em 105/105 nas duas; soma fecha em 98 vs 101 (os restantes vão à correção automática); data certa 98 vs 99; 0 nomes trocados nas duas.
+2. **Mostrar antes de corrigir** (`processarNota.js`): a 1.ª leitura grava-se e aparece logo. Se a soma não fecha, fica "a rever" e a correção corre a seguir, trocando os itens numa transação (`substituirLeitura`). Porquê: a correção com raciocínio `medium` leva 10–60 s; testada em `low` (4–10 s), só fechou 2 em 8, por isso ficou em `medium`. Exceção: leitura sem valores corrige-se antes de gravar.
+3. **Perguntas ao LLM em paralelo** (`prepararNomesNovos`, até 6): só a parte que não toca em SKUs; a decisão de procurar/criar SKU continua em fila (em corrida criava duplicados).
+
+Ensaio completo em 5 talões (4 dos difíceis), numa transação anulada: visível em **3,5–8,7 s**; tudo concluído em 5–66 s (o tempo longo é a correção, já com o talão no ecrã).
+
+Contrato: enquanto faltam passos, `fatura_job.estado` continua `em_analise` (para retomar após um reinício), mas `GET /api/faturas/jobs` devolve `pronto`/`precisa_revisao` + `a_concluir: 1`, e `GET /api/faturas/:id` traz `nota.a_concluir`. `GET /api/faturas/itens` deixa esses talões de fora: o telefone descarrega cada item uma só vez e guardaria nomes provisórios.
+
 ---
 
 ## 5. Subsistema B — Consulta por nota de voz (o foco)

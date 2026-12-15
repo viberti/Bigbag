@@ -21,6 +21,7 @@ import {
   catalogoMedicamento, sugestaoMonitor, criarMonitor,
 } from '../api.js';
 import { lerCodigoBarras } from '../leitorCodigo.js';
+import { t } from '../i18n.js';
 import { fichaLocal, sincronizarFichasBulk, registarHitLocal } from '../baseLocal.js';
 import { sincronizarCompras, buscarCompras, sugestoesCompras, normBusca } from '../compras.js';
 import { limparMarca, nomeTalao, formatoProduto, agregarItensTalao } from '../produtoDisplay.js';
@@ -1490,15 +1491,17 @@ function Notas({ go, back, partilhado, scanNotas }) {
   useEffect(() => { carregar(); carregarJobs(); }, [carregar, carregarJobs]);
   // Enquanto houver leitura 'em_analise', faz polling dos jobs (o resultado vem ter com o utilizador).
   useEffect(() => {
-    if (!jobs.some((j) => j.estado === 'em_analise')) return undefined;
-    const t = setInterval(carregarJobs, 3500);
+    if (!jobs.some((j) => j.estado === 'em_analise' || j.a_concluir)) return undefined;
+    const t = setInterval(carregarJobs, 2000);
     return () => clearInterval(t);
   }, [jobs, carregarJobs]);
   // Quando uma leitura TERMINA (pronto/precisa_revisao), recarrega as notas → o talão lido aparece sozinho.
   useEffect(() => {
     // por ID, não por contagem: os terminados saem da resposta ao fim de 3 min e a conta enganava-se
-    const novos = jobs.filter((j) => (j.estado === 'pronto' || j.estado === 'precisa_revisao') && !terminadosVistos.current.has(j.id));
-    if (novos.length) { novos.forEach((j) => terminadosVistos.current.add(j.id)); carregar(); }
+    // duas vezes por talão: quando aparece (a_concluir) e quando os acabamentos terminam
+    const chave = (j) => `${j.id}:${j.a_concluir ? 1 : 0}`;
+    const novos = jobs.filter((j) => (j.estado === 'pronto' || j.estado === 'precisa_revisao') && !terminadosVistos.current.has(chave(j)));
+    if (novos.length) { novos.forEach((j) => terminadosVistos.current.add(chave(j))); carregar(); }
   }, [jobs, carregar]);
   const enviar = useCallback(async (f) => {
     if (!f) return;
@@ -1717,6 +1720,13 @@ function Recibo({ go, back, id }) {
   const [d, setD] = useState(null);
   useEffect(() => { detalhesNota(id).then(setD).catch(() => setD({ erro: true })); }, [id]);
   const nota = d?.nota; const itens = agregarItensTalao(d?.itens || []);
+  // aberto ainda em acabamento: os nomes dos produtos vão chegando → atualiza até terminar
+  const aConcluir = !!nota?.a_concluir;
+  useEffect(() => {
+    if (!aConcluir) return undefined;
+    const t = setInterval(() => { detalhesNota(id).then(setD).catch(() => {}); }, 2000);
+    return () => clearInterval(t);
+  }, [aConcluir, id]);
   const [c, ini] = lojaCor(nota?.loja || nota?.mercado);
   return (
     <>
@@ -1727,6 +1737,7 @@ function Recibo({ go, back, id }) {
             <div className="rec-band"><span className="fdot" style={{ background: c, width: 46, height: 46, borderRadius: 13, font: '800 16px var(--disp)' }}>{ini}</span>
               <div><div style={{ font: '800 16px var(--disp)', color: 'var(--ink)' }}>{nota?.loja || nota?.mercado || 'Compra'}</div><div style={{ font: '600 12.5px var(--font)', color: 'var(--ink-2)' }}>{dataCurta(nota?.data)} · {itens.length} {itens.length === 1 ? 'item' : 'itens'}</div></div>
               <span className="rec-tot">{eur(nota?.total)}</span></div>
+            {aConcluir && <p className="empty" style={{ padding: '10px 0' }}>{t('talao.aConcluir')}</p>}
             {itens.map((p, i) => {
               const qtd = Number(p.quantidade) || 1; const linha = Number(p.preco) || 0; const unit = qtd ? linha / qtd : linha;
               const marca = limparMarca(p.marca); const fmt = formatoProduto(p);

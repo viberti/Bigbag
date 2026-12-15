@@ -65,6 +65,13 @@ export async function processarJob(pool, jobId) {
       ficheiroOriginal: job.ficheiro_original,
       origemCaptura: job.origem_captura,
       userId: job.usuario_id,
+      // Fatura gravada → o job aponta já para ela e GET /jobs mostra o talão como lido
+      // (`a_concluir`). O estado continua 'em_analise' até ao fim: se o serviço reiniciar a
+      // meio, a varredura retoma os passos que faltam.
+      aoGravar: (g) => pool.query(
+        'UPDATE fatura_job SET fatura_id = ?, n_itens = ?, loja_nome = ?, total = ?, data_compra = ? WHERE id = ?',
+        [g.fatura_id, g.n_itens ?? null, (g.loja?.cadeia || g.loja?.nome || null)?.slice(0, 120) || null,
+          g.total_impresso ?? null, g.data_compra ? String(g.data_compra).slice(0, 10) : null, jobId]),
     });
     const estado = r.needs_review ? 'precisa_revisao' : 'pronto';
     await pool.query(
@@ -107,7 +114,8 @@ export async function varrerPendentes(pool, { lote = 2, presoMin = LEASE_MIN } =
   // nunca correu → ficava 'em_analise' para sempre (a varredura saltava-o e o "Repetir" só aceita
   // 'falhou'). Fecha-o como 'falhou' para o utilizador poder repetir.
   await pool.query(
-    `UPDATE fatura_job SET estado = 'falhou', erro = 'Interrompido (o serviço reiniciou a meio). Tente de novo.', lease_em = NULL
+    `UPDATE fatura_job SET erro = IF(fatura_id IS NULL, 'Interrompido (o serviço reiniciou a meio). Tente de novo.', NULL),
+            estado = IF(fatura_id IS NULL, 'falhou', 'precisa_revisao'), lease_em = NULL
       WHERE estado = 'em_analise' AND tentativas >= ? AND lease_em IS NOT NULL AND lease_em < (NOW() - INTERVAL ? MINUTE)`,
     [MAX_TENT, presoMin]);
   const [pend] = await pool.query(

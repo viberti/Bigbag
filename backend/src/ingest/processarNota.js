@@ -10,6 +10,7 @@ import { extrairTextoPdf } from './pdf.js';
 import { preProcessarImagem } from './imagem.js';
 import { distribuirDesconto, pistaCirurgica, validarLinhas, problemasLeitura } from './reconcile.js';
 import { persistirFatura } from './persist.js';
+import { substituirLeitura } from './reprocess.js';
 import { extrairFormato, precoPorBase } from '../normaliza/formato.js';
 import { normalizarItensFatura, mergeNomesIdenticos } from '../normaliza/matcher.js';
 import { recomputarPpbFatura } from '../normaliza/ppb.js';
@@ -23,7 +24,7 @@ import { dataCompraSuspeita, hojeEm } from '../normaliza/dia.js';
 
 export async function processarNotaDeFicheiro(
   pool,
-  { buffer, mime, originalname = null, ficheiroOriginal, origemCaptura = null, userId = null } = {},
+  { buffer, mime, originalname = null, ficheiroOriginal, origemCaptura = null, userId = null, aoGravar = null } = {},
 ) {
   const ehPdf = mime === 'application/pdf' || /\.pdf$/i.test(originalname || ficheiroOriginal || '');
 
@@ -52,96 +53,129 @@ export async function processarNotaDeFicheiro(
     return ` ATENÇÃO À LINHA "${l.descricao}": quantidade ${l.quantidade} × unitário ${l.preco_unitario} = ${l.esperado}, mas o "valor" lido foi ${l.valor}. O "valor" é o TOTAL da linha — corrige para ${l.esperado} (ou relê a quantidade/unitário).`;
   };
 
-  let dados = await reextrair();
-  let rec = reconciliar(dados);
-  let linhasInc = validarLinhas(dados.itens);
-
-  for (let i = 0; i < config.openrouter.maxCorrecoes && (!rec.extracaoBate || linhasInc.length) && dados.total_impresso != null; i++) {
-    const hint = `A soma dos itens deu ${rec.subtotal} mas o total impresso é ${dados.total_impresso} (diferença ${rec.discrepancia}). Reverifica com atenção: itens a peso (usa o PREÇO IMPRESSO na linha, não kg×€/kg), descontos/promoções, e itens em falta ou a mais.${pistaCirurgica(rec.itens, rec.discrepancia)}${hintLinhas(linhasInc)} Devolve o JSON corrigido.`;
-    let dados2, rec2, linhasInc2;
-    try {
-      dados2 = await reextrair(hint);
-      rec2 = reconciliar(dados2);
-      linhasInc2 = validarLinhas(dados2.itens);
-    } catch {
-      break;
-    }
-    if (problemasLeitura(rec2, linhasInc2) < problemasLeitura(rec, linhasInc)) {
-      dados = dados2;
-      rec = rec2;
-      linhasInc = linhasInc2;
-    } else break;
-  }
-
-  const extracaoJson = {
-    loja: dados.loja,
-    data_compra: dados.data_compra,
-    subtotal: dados.subtotal,
-    desconto_global: dados.desconto_global,
-    iva: dados.iva,
-    total_impresso: dados.total_impresso,
-    itens: dados.itens,
+  // Uma leitura completa: dados do VLM + reconciliação + linhas incoerentes.
+  const ler = async (hint) => {
+    const dados = await reextrair(hint);
+    return { dados, rec: reconciliar(dados), linhasInc: validarLinhas(dados.itens) };
   };
-  dados.itens = rec.itens;
-  dados.iva = rec.iva;
+  const porCorrigir = (l) => (!l.rec.extracaoBate || l.linhasInc.length > 0) && l.dados.total_impresso != null;
 
-  for (const it of dados.itens) {
-    if (it.is_non_product) { it.preco_por_base = null; continue; }
-    const f = extrairFormato([it.descricao_original, it.linha_peso].filter(Boolean).join(' '));
-    it.preco_por_base = precoPorBase({ preco_liquido: it.preco_liquido, quantidade: it.quantidade }, f);
+  // Auto-correção: re-alimenta a discrepância ao VLM e fica com a melhor leitura.
+  const corrigir = async (inicial) => {
+    let l = inicial;
+    for (let i = 0; i < config.openrouter.maxCorrecoes && porCorrigir(l); i++) {
+      const hint = `A soma dos itens deu ${l.rec.subtotal} mas o total impresso é ${l.dados.total_impresso} (diferença ${l.rec.discrepancia}). Reverifica com atenção: itens a peso (usa o PREÇO IMPRESSO na linha, não kg×€/kg), descontos/promoções, e itens em falta ou a mais.${pistaCirurgica(l.rec.itens, l.rec.discrepancia)}${hintLinhas(l.linhasInc)} Devolve o JSON corrigido.`;
+      let l2;
+      try { l2 = await ler(hint); } catch { break; }
+      if (problemasLeitura(l2.rec, l2.linhasInc) < problemasLeitura(l.rec, l.linhasInc)) l = l2;
+      else break;
+    }
+    return l;
+  };
+
+  // Da leitura ao que se grava: itens reconciliados com €/base, total e data garantidos.
+  const hoje = hojeEm(); // dia em Portugal, não o dia UTC
+  const preparar = ({ dados: d, rec, linhasInc }) => {
+    const extracaoJson = {
+      loja: d.loja,
+      data_compra: d.data_compra,
+      subtotal: d.subtotal,
+      desconto_global: d.desconto_global,
+      iva: d.iva,
+      total_impresso: d.total_impresso,
+      itens: d.itens,
+    };
+    const dados = { ...d, itens: rec.itens, iva: rec.iva };
+    for (const it of dados.itens) {
+      if (it.is_non_product) { it.preco_por_base = null; continue; }
+      const f = extrairFormato([it.descricao_original, it.linha_peso].filter(Boolean).join(' '));
+      it.preco_por_base = precoPorBase({ preco_liquido: it.preco_liquido, quantidade: it.quantidade }, f);
+    }
+    const semValores = talaoSemValores(dados);
+    // Total ILEGÍVEL (rodapé cortado): guardar 0,00 € escondia a compra dos gastos. Vale a soma
+    // das linhas, marcada para revisão (extracaoBate=false); o null original fica no extracaoJson.
+    if (dados.total_impresso == null) dados.total_impresso = rec.totalReconciliado;
+    // Data implausível (ano/dia mal lido numa foto cortada) ou ILEGÍVEL (o VLM devolveu null,
+    // como o prompt manda) → vale a da CAPTURA, que erra no máximo um dia, e vai para revisão.
+    // Gravada com a data errada, a compra afundava no histórico (foi o bug relatado). O valor
+    // lido pelo VLM fica no extracaoJson.
+    const dataSusp = dados.data_compra ? dataCompraSuspeita(dados.data_compra, hoje, metodo) : 'data ilegível no talão';
+    if (dataSusp) {
+      console.warn(`[nota] data suspeita: ${dados.data_compra} — ${dataSusp} → uso a data da captura`);
+      dados.data_compra = hoje;
+    }
+    const needsReview = !rec.extracaoBate || linhasInc.length > 0 || !!dataSusp;
+    return { dados, rec, extracaoJson, semValores, dataSusp, needsReview };
+  };
+
+  // A soma não fechou → a correção leva 10–60 s. O total e os produtos já vêm certos (só um ou
+  // dois preços variam cêntimos), por isso grava-se e MOSTRA-SE a 1.ª leitura, marcada para
+  // revisão, e corrige-se a seguir. Sem valores, não há nada que mostrar: corrige antes.
+  let leitura = await ler();
+  let corrigirDepois = config.openrouter.maxCorrecoes > 0 && porCorrigir(leitura);
+  let p = preparar(leitura);
+  if (corrigirDepois && p.semValores) {
+    leitura = await corrigir(leitura);
+    corrigirDepois = false;
+    p = preparar(leitura);
   }
 
   // Guard: talão SEM valores (resumo LidlPlus de cupões/pontos, cópia de reembolso ou foto
   // cortada) — não criar uma "compra" de 0 € (poluiria o histórico). Falha SEM retry (é
-  // determinístico: repetir o VLP daria o mesmo) → o utilizador recebe o aviso e reenvia
+  // determinístico: repetir o VLM daria o mesmo) → o utilizador recebe o aviso e reenvia
   // o talão com os itens e preços.
-  if (talaoSemValores(dados)) {
+  if (p.semValores) {
     const err = new Error(MSG_TALAO_SEM_VALORES);
     err.semRetry = true;
     throw err;
   }
 
-  // Total ILEGÍVEL (rodapé cortado): guardar 0,00 € escondia a compra dos gastos. Vale a soma
-  // das linhas, marcada para revisão (extracaoBate=false); o null original fica no extracaoJson.
-  if (dados.total_impresso == null) dados.total_impresso = rec.totalReconciliado;
-
   // 2) persistir (com deduplicação) — a imagem já foi gravada pelo chamador
-  // Data implausível (ano/dia mal lido numa foto cortada) → NÃO aceitar em silêncio: a
-  // compra ficaria arquivada no passado e sumia do histórico. Marca para revisão.
-  const hoje = hojeEm(); // dia em Portugal, não o dia UTC
-  // data ILEGÍVEL (o VLM devolveu null, como o prompt manda) também vai para revisão — antes passava
-  // calada (gravava 'hoje' sem aviso), contra a regra documentada "data suspeita/null → captura + revisão".
-  const dataSusp = dados.data_compra ? dataCompraSuspeita(dados.data_compra, hoje, metodo) : 'data ilegível no talão';
-  if (dataSusp) {
-    console.warn(`[nota] data suspeita: ${dados.data_compra} — ${dataSusp} → uso a data da captura`);
-    // NÃO basta marcar para revisão: gravada com a data errada, a compra afunda no
-    // histórico e o utilizador não a encontra (foi o bug relatado). Uma data implausível
-    // numa FOTO trata-se como data ILEGÍVEL — vale a da captura, que erra no máximo um
-    // dia. O valor lido pelo VLM não se perde: fica no extracaoJson para a revisão.
-    dados.data_compra = hoje;
-  }
-  const needsReview = !rec.extracaoBate || linhasInc.length > 0 || !!dataSusp;
-  const resultado = await persistirFatura(pool, dados, {
+  const resultado = await persistirFatura(pool, p.dados, {
     ficheiroOriginal,
     metodo,
     origemCaptura,
     modelo: ehPdf ? config.openrouter.model : config.openrouter.modelExtracao,
-    totalReconciliado: rec.totalReconciliado,
-    discrepancia: rec.discrepancia,
-    needsReview,
-    extracaoJson,
+    totalReconciliado: p.rec.totalReconciliado,
+    discrepancia: p.rec.discrepancia,
+    needsReview: p.needsReview,
+    extracaoJson: p.extracaoJson,
   });
   if (resultado.duplicada) {
     return {
       duplicada: true,
       fatura_id: resultado.fatura_id,
-      loja: dados.loja,
-      data_compra: dados.data_compra,
-      total_impresso: dados.total_impresso,
+      loja: p.dados.loja,
+      data_compra: p.dados.data_compra,
+      total_impresso: p.dados.total_impresso,
       needs_review: false,
     };
   }
-  const { fatura_id, loja_id, n_itens } = resultado;
+  const { fatura_id, loja_id } = resultado;
+
+  // O talão já se pode mostrar: avisa a fila ANTES da correção e dos acabamentos.
+  if (aoGravar) {
+    await aoGravar({ fatura_id, n_itens: p.dados.itens.length, loja: p.dados.loja, total_impresso: p.dados.total_impresso, data_compra: p.dados.data_compra })
+      .catch((e) => console.error('[nota] aoGravar:', e.message));
+  }
+
+  if (corrigirDepois) {
+    const melhor = await corrigir(leitura);
+    if (melhor !== leitura) {
+      const q = preparar(melhor);
+      try {
+        if (q.semValores) throw new Error('a correção não trouxe valores');
+        await substituirLeitura(pool, fatura_id, {
+          dados: q.dados, rec: q.rec, itens: q.dados.itens, needsReview: q.needsReview, extracaoJson: q.extracaoJson,
+          dataCompra: q.dataSusp ? null : q.dados.data_compra,
+        });
+        // a loja fica a da 1.ª leitura (é a que está gravada); data suspeita → mantém a gravada
+        p = { ...q, dados: { ...q.dados, loja: p.dados.loja, data_compra: q.dataSusp ? p.dados.data_compra : q.dados.data_compra } };
+      } catch (e) { console.error('[nota] gravar correção (fica a 1.ª leitura):', e.message); }
+    }
+  }
+  const { dados, rec, needsReview } = p;
+  const n_itens = dados.itens.length;
 
   // 3) camadas pós-persistência (best-effort, idênticas à ingestão síncrona)
   const { verificacao, listaRec } = await posPersistencia(pool, fatura_id, { cadeia: dados.loja?.cadeia });

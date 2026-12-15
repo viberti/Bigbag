@@ -45,11 +45,14 @@ faturasRouter.post('/', requireAuth, upload.single('fatura'), async (req, res) =
 faturasRouter.get('/jobs', requireAuth, async (req, res) => {
   try {
     const [jobs] = await getPool().query(
-      `SELECT id, estado, fatura_id, duplicada, n_itens, loja_nome, total, data_compra, erro, criado_em
-         FROM fatura_job
-        WHERE usuario_id = ?
-          AND (estado IN ('em_analise','falhou') OR atualizado_em > (NOW() - INTERVAL 3 MINUTE))
-        ORDER BY id DESC LIMIT 20`,
+      // `a_concluir`: o talão já está gravado e pode abrir-se; faltam só os acabamentos (produtos, lista)
+      `SELECT j.id, IF(j.estado = 'em_analise' AND f.id IS NOT NULL, IF(f.needs_review, 'precisa_revisao', 'pronto'), j.estado) AS estado,
+              (j.estado = 'em_analise' AND f.id IS NOT NULL) AS a_concluir,
+              j.fatura_id, j.duplicada, j.n_itens, j.loja_nome, j.total, j.data_compra, j.erro, j.criado_em
+         FROM fatura_job j LEFT JOIN fatura f ON f.id = j.fatura_id
+        WHERE j.usuario_id = ?
+          AND (j.estado IN ('em_analise','falhou') OR j.atualizado_em > (NOW() - INTERVAL 3 MINUTE))
+        ORDER BY j.id DESC LIMIT 20`,
       [req.user.id],
     );
     res.json({ jobs });
@@ -94,6 +97,9 @@ faturasRouter.get('/', requireAuth, async (req, res) => {
 // Incremental por cursor de `item.id` (AUTO_INCREMENT, monotónico) — só desce o que é novo.
 // Nome resolvido barato (produto_ean por EAN → sku canónico → descrição do talão); a marca
 // idem. (Antes de '/:id' para não colidir com o parâmetro.)
+// Talão ainda em acabamento fica FORA da cópia do telefone: ela só desce cada item uma vez e
+// guardaria o nome provisório para sempre.
+const ACABADA = "NOT EXISTS (SELECT 1 FROM fatura_job fj WHERE fj.fatura_id = f.id AND fj.estado = 'em_analise')";
 faturasRouter.get('/itens', requireAuth, async (req, res) => {
   try {
     const desde = Number(req.query.desde) || 0;
@@ -116,7 +122,7 @@ faturasRouter.get('/itens', requireAuth, async (req, res) => {
          JOIN fatura f ON f.id = i.fatura_id
          JOIN loja l ON l.id = f.loja_id
          LEFT JOIN sku_normalizado s ON s.id = i.sku_id
-        WHERE i.is_non_product = 0 AND i.id > ?
+        WHERE i.is_non_product = 0 AND i.id > ? AND ${ACABADA}
         ORDER BY i.id
         LIMIT ?`,
       [desde, limite],
@@ -125,7 +131,7 @@ faturasRouter.get('/itens', requireAuth, async (req, res) => {
     // total no servidor: o telefone compara com a sua cópia e, se não bater (talão apagado ou
     // reprocessado), volta a descarregar tudo em vez de mostrar compras que já não existem
     const [[{ total }]] = await getPool().query(
-      'SELECT COUNT(*) AS total FROM item i JOIN fatura f ON f.id = i.fatura_id JOIN loja l ON l.id = f.loja_id WHERE i.is_non_product = 0');
+      `SELECT COUNT(*) AS total FROM item i JOIN fatura f ON f.id = i.fatura_id JOIN loja l ON l.id = f.loja_id WHERE i.is_non_product = 0 AND ${ACABADA}`);
     res.json({ itens, cursor, fim: itens.length < limite, total });
   } catch (e) {
     console.error('[faturas/itens] erro:', e.message);
@@ -210,7 +216,8 @@ faturasRouter.get('/:id', requireAuth, async (req, res) => {
   try {
     const id = Number(req.params.id);
     const [[nota]] = await getPool().query(
-      `SELECT f.id, DATE_FORMAT(f.data_compra, '%Y-%m-%d') AS data, COALESCE(l.cadeia, l.nome) AS loja, f.total_impresso AS total
+      `SELECT f.id, DATE_FORMAT(f.data_compra, '%Y-%m-%d') AS data, COALESCE(l.cadeia, l.nome) AS loja, f.total_impresso AS total,
+              NOT (${ACABADA}) AS a_concluir
          FROM fatura f JOIN loja l ON l.id = f.loja_id WHERE f.id = ?`,
       [id],
     );

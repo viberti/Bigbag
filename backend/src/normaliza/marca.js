@@ -41,9 +41,15 @@ const BLOQUEADAS = new Set(['fresco', 'fresca', 'natural', 'integral', 'premium'
   'cherry', 'holandes', 'holandesa']);
 
 let _gaz = null;
+let _gazEmCurso = null; // os itens de um talão pedem-no em paralelo: um só carregamento
 // Gazetteer: marca normalizada → display. Cache por processo.
 export async function carregarGazetteer(pool) {
   if (_gaz) return _gaz;
+  _gazEmCurso ||= lerGazetteer(pool).finally(() => { _gazEmCurso = null; });
+  return _gazEmCurso;
+}
+
+async function lerGazetteer(pool) {
   const [rows] = await pool.query(`
     SELECT DISTINCT CONVERT(marca USING utf8mb4) COLLATE utf8mb4_unicode_ci AS marca
       FROM catalogo_produto WHERE marca IS NOT NULL AND marca <> ''

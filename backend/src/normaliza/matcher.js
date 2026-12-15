@@ -49,10 +49,31 @@ export function decidirUnidadeBase(c, fmt, descRaw = '') {
   return c?.unidade_base || fmt?.unidade_base || 'un';
 }
 
+// Parte LENTA e independente de resolverSku (catálogo + marca + LLM): não lê nem cria SKUs, por
+// isso pode correr em paralelo para vários itens do mesmo talão.
+export async function prepararCanonico(db, descRaw, { canonicalizar = canonicalizarLLM, cadeia } = {}) {
+  const desc = limparDescricao(descRaw) || descRaw;
+  // pista do motor de busca interno: o produto real provável no catálogo — ancora o LLM
+  let pistaCatalogo = null;
+  try {
+    const b = await buscarCatalogo(db, desc, { cadeia, limiar: 0.62 });
+    // margem baixa = empate entre produtos DISTINTOS (descrições genéricas tipo
+    // "BANANA" cobrem dezenas) → a pista seria arbitrária; melhor nenhuma.
+    if (b && b.margem >= 0.05) pistaCatalogo = b;
+  } catch { /* sem catálogo → segue sem pista */ }
+  // Marca DETERMINÍSTICA antes do LLM (marcador de cadeia / gazetteer do catálogo):
+  // quando bate, ganha ao palpite — e a proveniência fica registada (marca_origem).
+  let marcaDet = null;
+  try { marcaDet = await marcaDeterministica(db, descRaw); } catch { /* segue p/ LLM */ }
+  const c = await canonicalizar(desc, { cadeia, pistaCatalogo, marcaDetetada: marcaDet?.marca });
+  if (c && marcaDet) c.marca = marcaDet.marca;
+  return { c, marcaDet };
+}
+
 export async function resolverSku(
   db,
   descricaoOriginal,
-  { canonicalizar = canonicalizarLLM, confirmar = confirmarMesmoProduto, limiarAuto = 0.85, limiarRevisao = 0.6, cadeia } = {},
+  { canonicalizar = canonicalizarLLM, confirmar = confirmarMesmoProduto, limiarAuto = 0.85, limiarRevisao = 0.6, cadeia, preparado } = {},
 ) {
   const descRaw = String(descricaoOriginal || '').trim();
   // Chave do alias = descrição LIMPA (sem qtd/peso/preço/IVA). Antes a chave era a
@@ -66,19 +87,7 @@ export async function resolverSku(
 
   // 2) canonicalizar (com contexto da cadeia + pista do motor de busca interno:
   // o produto real provável no catálogo — determinístico, ancora o LLM)
-  let pistaCatalogo = null;
-  try {
-    const b = await buscarCatalogo(db, desc, { cadeia, limiar: 0.62 });
-    // margem baixa = empate entre produtos DISTINTOS (descrições genéricas tipo
-    // "BANANA" cobrem dezenas) → a pista seria arbitrária; melhor nenhuma.
-    if (b && b.margem >= 0.05) pistaCatalogo = b;
-  } catch { /* sem catálogo → segue sem pista */ }
-  // Marca DETERMINÍSTICA antes do LLM (marcador de cadeia / gazetteer do catálogo):
-  // quando bate, ganha ao palpite — e a proveniência fica registada (marca_origem).
-  let marcaDet = null;
-  try { marcaDet = await marcaDeterministica(db, descRaw); } catch { /* segue p/ LLM */ }
-  const c = await canonicalizar(desc, { cadeia, pistaCatalogo, marcaDetetada: marcaDet?.marca });
-  if (marcaDet) c.marca = marcaDet.marca;
+  const { c, marcaDet } = preparado || await prepararCanonico(db, descRaw, { canonicalizar, cadeia });
   if (!c || (c.confianca != null && c.confianca < limiarRevisao)) {
     return { sku_id: null, via: 'revisao', canonical: c || null };
   }
@@ -157,17 +166,43 @@ export async function resolverSku(
 // Resolve o sku_id de todos os itens (ainda sem SKU) de UMA fatura. Corre FORA
 // de qualquer transação — faz chamadas ao LLM (lentas) — e é best-effort: usa-se
 // na ingestão para já gravar o produto canónico; o script de lote é a rede de
-// segurança para o que falhar. Sequencial de propósito (evita criar SKUs
-// duplicados em corrida quando duas descrições novas mapeiam ao mesmo produto).
+// segurança para o que falhar. Duas fases: as perguntas ao LLM dos nomes novos correm em
+// PARALELO (eram ~1 s cada, em fila); a DECISÃO (procurar/criar SKU) continua sequencial de
+// propósito — em corrida, duas descrições novas do mesmo produto criavam SKUs duplicados.
+const PARALELO_LLM = 6;
+async function prepararNomesNovos(db, descricoes, opts) {
+  const feitos = new Map(); // descrição LIMPA → preparado (duas linhas do mesmo produto = 1 pergunta)
+  const chave = (d) => { const r = String(d || '').trim(); return limparDescricao(r) || r; };
+  const limpas = [...new Set(descricoes.map(chave))];
+  if (!limpas.length) return () => undefined;
+  const [al] = await db.query('SELECT descricao_original FROM sku_alias WHERE descricao_original IN (?)', [limpas]);
+  const ja = new Set(al.map((a) => normalizarNome(a.descricao_original)));
+  const porFazer = new Map();
+  for (const d of descricoes) {
+    const k = chave(d);
+    if (!ja.has(normalizarNome(k)) && !porFazer.has(k)) porFazer.set(k, String(d).trim());
+  }
+  const fila = [...porFazer];
+  await Promise.all(Array.from({ length: Math.min(PARALELO_LLM, fila.length) }, async () => {
+    for (let n = fila.shift(); n; n = fila.shift()) {
+      // falhou → sem preparado: resolverSku volta a perguntar, sozinho, na fase sequencial
+      try { feitos.set(n[0], await prepararCanonico(db, n[1], opts)); } catch { /* ver acima */ }
+    }
+  }));
+  return (d) => feitos.get(chave(d));
+}
+
 export async function normalizarItensFatura(db, faturaId, opts = {}) {
   const [rows] = await db.query(
     'SELECT DISTINCT descricao_original FROM item WHERE fatura_id = ? AND sku_id IS NULL AND is_non_product = FALSE',
     [faturaId],
   );
   const cont = { novo: 0, match: 0, 'match-llm': 0, alias: 0, revisao: 0, erro: 0 };
+  const preparado = await prepararNomesNovos(db, rows.map((r) => r.descricao_original), opts)
+    .catch(() => () => undefined);
   for (const { descricao_original } of rows) {
     try {
-      const r = await resolverSku(db, descricao_original, opts);
+      const r = await resolverSku(db, descricao_original, { ...opts, preparado: preparado(descricao_original) });
       if (r.sku_id) {
         await db.query(
           'UPDATE item SET sku_id = ? WHERE fatura_id = ? AND descricao_original = ? AND sku_id IS NULL',

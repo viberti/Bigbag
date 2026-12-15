@@ -49,6 +49,7 @@ const STRINGS = {
     'nota.enviadaN': 'Nota {i}/{n}',
     'nota.scanning': 'digitalizando…',
     'nota.reading': 'lendo a nota…',
+    'talao.aConcluir': 'Conferindo valores e reconhecendo os produtos…',
     'nota.duplicate': 'Você já me enviou essa nota ({loja}, {data}).',
     'nota.emAnalise': '📄 Recebi sua nota — estou lendo. Vai aparecer em "As minhas compras" daqui a pouco.',
     'nota.nomesCorrigidos': '🔍 Leitura conferida por segunda opinião — corrigido: {nomes}',

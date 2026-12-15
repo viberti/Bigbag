@@ -132,3 +132,12 @@ test('fila: esvaziar e desfazer sem rede repõem os itens', () => {
   assert.deepEqual(f.map((x) => x.op), ['limpar', 'restaurar']);
   assert.deepEqual(f.reduce((xs, op) => aplicar(xs, op), antes), antes);
 });
+
+// ── leitura rápida: saída compacta do VLM ──
+test('completarItens: repõe os campos que o modelo omite e respeita os que vêm', async () => {
+  const { completarItens } = await import('../src/ingest/extract.js');
+  const [a, b] = completarItens([{ descricao_original: 'LEITE', valor: 0.86 }, { descricao_original: 'OVOS', valor: 5, quantidade: 2, is_clearance: true }]);
+  assert.deepEqual([a.quantidade, a.desconto_direto, a.is_non_product, a.peso_kg, a.taxa_iva], [1, 0, false, null, null]);
+  assert.deepEqual([b.quantidade, b.is_clearance, b.valor], [2, true, 5]);
+  assert.equal(completarItens([{ descricao_original: 'X', valor: 1, quantidade: null }])[0].quantidade, 1);
+});

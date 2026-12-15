@@ -34,6 +34,90 @@ export function religarItens(antigos, novos) {
   return pares;
 }
 
+// Troca os itens e os totais de uma fatura gravada pelos de uma leitura nova, numa transação
+// (fichas e fotos religadas). Usada pelo reprocesso e pela correção que corre depois de o talão
+// já estar visível (processarNota.js). `dataCompra` só quando a data também deve mudar.
+export async function substituirLeitura(pool, faturaId, { dados, rec, itens, needsReview, extracaoJson, dataCompra = null }) {
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [antigos] = await conn.query(
+      'SELECT id, descricao_original, ean, preco_liquido FROM item WHERE fatura_id = ? ORDER BY id', [faturaId]);
+    const [fichas] = await conn.query('SELECT p.id, p.item_id FROM produto_ean p JOIN item i ON i.id = p.item_id WHERE i.fatura_id = ?', [faturaId]);
+    const [fotos] = await conn.query('SELECT p.id, p.item_id FROM produto_foto p JOIN item i ON i.id = p.item_id WHERE i.fatura_id = ?', [faturaId]);
+    const novos = [];
+    // Os itens vão ser substituídos: soltar as referências (ficha/fotos por item)
+    // antes de apagar; religam-se aos itens novos logo a seguir (religarItens).
+    await conn.query(
+      'UPDATE produto_ean SET item_id = NULL WHERE item_id IN (SELECT id FROM (SELECT id FROM item WHERE fatura_id = ?) t)',
+      [faturaId],
+    );
+    await conn.query(
+      'UPDATE produto_foto SET item_id = NULL WHERE item_id IN (SELECT id FROM (SELECT id FROM item WHERE fatura_id = ?) t)',
+      [faturaId],
+    );
+    await conn.query('DELETE FROM item WHERE fatura_id = ?', [faturaId]);
+    for (const it of itens) {
+      const eanItem = it.ean ? String(it.ean).replace(/\D/g, '') : null;
+      const [ins] = await conn.query(
+        `INSERT INTO item (fatura_id, sku_id, descricao_original, ean, linha_peso, quantidade, preco_unitario, preco_liquido,
+           preco_por_base, taxa_iva, is_clearance, desconto_direto, is_non_product)
+         VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          faturaId,
+          String(it.descricao_original || '').slice(0, 200),
+          eanItem && eanValido(eanItem) ? eanItem : null,
+          it.linha_peso ? String(it.linha_peso).slice(0, 80) : null,
+          num(it.quantidade) || 1,
+          num(it.preco_unitario),
+          num(it.preco_liquido),
+          it.preco_por_base != null ? num(it.preco_por_base) : null,
+          it.taxa_iva != null ? num(it.taxa_iva) : null,
+          it.is_clearance ? 1 : 0,
+          num(it.desconto_direto) || 0,
+          it.is_non_product ? 1 : 0,
+        ],
+      );
+      novos.push({ id: ins.insertId, descricao_original: it.descricao_original, ean: eanItem && eanValido(eanItem) ? eanItem : null, preco_liquido: it.preco_liquido });
+    }
+    const pares = religarItens(antigos, novos);
+    for (const [tabela, linhas] of [['produto_ean', fichas], ['produto_foto', fotos]]) {
+      for (const l of linhas) {
+        const para = pares.get(l.item_id);
+        if (para) await conn.query(`UPDATE ${tabela} SET item_id = ? WHERE id = ?`, [para, l.id]);
+      }
+    }
+    const nifComprador = String(dados.nif_comprador || '').replace(/\D/g, '').slice(0, 20) || null;
+    const formaPag = ['dinheiro', 'cartao', 'mbway', 'outro'].includes(String(dados.forma_pagamento || '').toLowerCase())
+      ? String(dados.forma_pagamento).toLowerCase() : null;
+    await conn.query(
+      'UPDATE fatura SET nif_comprador = COALESCE(?, nif_comprador), forma_pagamento = COALESCE(?, forma_pagamento) WHERE id = ?',
+      [nifComprador, formaPag, faturaId],
+    );
+    await conn.query(
+      `UPDATE fatura SET total_impresso = ?, total_reconciliado = ?, discrepancia = ?, needs_review = ?,
+         desconto_global = ?, precos_com_iva = ?, extracao_json = ? WHERE id = ?`,
+      [
+        num(dados.total_impresso),
+        num(rec.totalReconciliado),
+        num(rec.discrepancia),
+        needsReview ? 1 : 0,
+        num(dados.desconto_global) || 0,
+        num(rec.iva) > 0 ? 0 : 1, // IVA somado EFETIVO (0 se espúrio) → precos_com_iva
+        JSON.stringify(extracaoJson),
+        faturaId,
+      ],
+    );
+    if (dataCompra) await conn.query('UPDATE fatura SET data_compra = ? WHERE id = ?', [String(dataCompra).slice(0, 10), faturaId]);
+    await conn.commit();
+  } catch (e) {
+    await conn.rollback();
+    throw e;
+  } finally {
+    conn.release();
+  }
+}
+
 export async function reprocessarFatura(pool, faturaId) {
   const [[f]] = await pool.query(
     'SELECT f.ficheiro_original, f.metodo_extracao, f.data_compra, l.cadeia FROM fatura f JOIN loja l ON l.id = f.loja_id WHERE f.id = ?',
@@ -106,83 +190,7 @@ export async function reprocessarFatura(pool, faturaId) {
   const dataPorConfirmar = !dados.data_compra || String(dados.data_compra).slice(0, 10) !== String(f.data_compra).slice(0, 10);
   const needsReview = !rec.extracaoBate || linhasInc.length > 0 || dataPorConfirmar;
 
-  const conn = await pool.getConnection();
-  try {
-    await conn.beginTransaction();
-    const [antigos] = await conn.query(
-      'SELECT id, descricao_original, ean, preco_liquido FROM item WHERE fatura_id = ? ORDER BY id', [faturaId]);
-    const [fichas] = await conn.query('SELECT p.id, p.item_id FROM produto_ean p JOIN item i ON i.id = p.item_id WHERE i.fatura_id = ?', [faturaId]);
-    const [fotos] = await conn.query('SELECT p.id, p.item_id FROM produto_foto p JOIN item i ON i.id = p.item_id WHERE i.fatura_id = ?', [faturaId]);
-    const novos = [];
-    // Os itens vão ser substituídos: soltar as referências (ficha/fotos por item)
-    // antes de apagar; religam-se aos itens novos logo a seguir (religarItens).
-    await conn.query(
-      'UPDATE produto_ean SET item_id = NULL WHERE item_id IN (SELECT id FROM (SELECT id FROM item WHERE fatura_id = ?) t)',
-      [faturaId],
-    );
-    await conn.query(
-      'UPDATE produto_foto SET item_id = NULL WHERE item_id IN (SELECT id FROM (SELECT id FROM item WHERE fatura_id = ?) t)',
-      [faturaId],
-    );
-    await conn.query('DELETE FROM item WHERE fatura_id = ?', [faturaId]);
-    for (const it of itens) {
-      const eanItem = it.ean ? String(it.ean).replace(/\D/g, '') : null;
-      const [ins] = await conn.query(
-        `INSERT INTO item (fatura_id, sku_id, descricao_original, ean, linha_peso, quantidade, preco_unitario, preco_liquido,
-           preco_por_base, taxa_iva, is_clearance, desconto_direto, is_non_product)
-         VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          faturaId,
-          String(it.descricao_original || '').slice(0, 200),
-          eanItem && eanValido(eanItem) ? eanItem : null,
-          it.linha_peso ? String(it.linha_peso).slice(0, 80) : null,
-          num(it.quantidade) || 1,
-          num(it.preco_unitario),
-          num(it.preco_liquido),
-          it.preco_por_base != null ? num(it.preco_por_base) : null,
-          it.taxa_iva != null ? num(it.taxa_iva) : null,
-          it.is_clearance ? 1 : 0,
-          num(it.desconto_direto) || 0,
-          it.is_non_product ? 1 : 0,
-        ],
-      );
-      novos.push({ id: ins.insertId, descricao_original: it.descricao_original, ean: eanItem && eanValido(eanItem) ? eanItem : null, preco_liquido: it.preco_liquido });
-    }
-    const pares = religarItens(antigos, novos);
-    for (const [tabela, linhas] of [['produto_ean', fichas], ['produto_foto', fotos]]) {
-      for (const l of linhas) {
-        const para = pares.get(l.item_id);
-        if (para) await conn.query(`UPDATE ${tabela} SET item_id = ? WHERE id = ?`, [para, l.id]);
-      }
-    }
-    const nifComprador = String(dados.nif_comprador || '').replace(/\D/g, '').slice(0, 20) || null;
-    const formaPag = ['dinheiro', 'cartao', 'mbway', 'outro'].includes(String(dados.forma_pagamento || '').toLowerCase())
-      ? String(dados.forma_pagamento).toLowerCase() : null;
-    await conn.query(
-      'UPDATE fatura SET nif_comprador = COALESCE(?, nif_comprador), forma_pagamento = COALESCE(?, forma_pagamento) WHERE id = ?',
-      [nifComprador, formaPag, faturaId],
-    );
-    await conn.query(
-      `UPDATE fatura SET total_impresso = ?, total_reconciliado = ?, discrepancia = ?, needs_review = ?,
-         desconto_global = ?, precos_com_iva = ?, extracao_json = ? WHERE id = ?`,
-      [
-        num(dados.total_impresso),
-        num(rec.totalReconciliado),
-        num(rec.discrepancia),
-        needsReview ? 1 : 0,
-        num(dados.desconto_global) || 0,
-        num(rec.iva) > 0 ? 0 : 1, // IVA somado EFETIVO (0 se espúrio) → precos_com_iva
-        JSON.stringify(extracaoJson),
-        faturaId,
-      ],
-    );
-    await conn.commit();
-  } catch (e) {
-    await conn.rollback();
-    throw e;
-  } finally {
-    conn.release();
-  }
+  await substituirLeitura(pool, faturaId, { dados, rec, itens, needsReview, extracaoJson });
 
   // Re-resolve os SKUs (com contexto da cadeia) e recomputa o preco_por_base
   // respeitando o unidade_base do SKU. Best-effort.

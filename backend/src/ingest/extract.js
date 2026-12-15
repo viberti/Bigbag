@@ -58,7 +58,18 @@ Regras:
 - Extrai TODOS os produtos — NÃO saltes nenhuma linha de produto, mesmo que a imagem esteja pouco nítida.
 - Não inventes itens nem valores. Se um valor não for legível, usa null no campo numérico desse item e mantém a descrição.
 - Ignora a numeração de cabeçalho/rodapé; extrai só as linhas de produto e os totais.
-- IGNORA o rodapé de fidelização/cartão e descontos instantâneos: "ACUMULOU NO SEU CARTAO", "DESCONTO CUPAO", "SALDO NO CARTAO", "Saldo de selos", "Selos ganhos", "Já ganhou com o cartão", "PINGO DIRETO"/"Uni PINGO DIRETO" (desconto instantâneo Pingo Doce), cupões lidos/emitidos, pontos. NÃO são itens nem descontos desta compra — não os contes em desconto_global nem em desconto_direto.`;
+- IGNORA o rodapé de fidelização/cartão e descontos instantâneos: "ACUMULOU NO SEU CARTAO", "DESCONTO CUPAO", "SALDO NO CARTAO", "Saldo de selos", "Selos ganhos", "Já ganhou com o cartão", "PINGO DIRETO"/"Uni PINGO DIRETO" (desconto instantâneo Pingo Doce), cupões lidos/emitidos, pontos. NÃO são itens nem descontos desta compra — não os contes em desconto_global nem em desconto_direto.
+
+FORMATO DA SAÍDA (obrigatório): JSON numa SÓ linha, sem espaços nem quebras de linha. Em cada item escreve SEMPRE "descricao_original" e "valor"; os outros campos do item só quando o valor NÃO é o normal — OMITE o campo se for null, false, 0, ou quantidade 1. Não omitas nenhum ITEM e mantém a ordem impressa: cada nome com o valor da SUA linha. Os campos de fora dos itens escrevem-se todos.`;
+
+// SAÍDA COMPACTA (2026-12-15): o tempo de leitura é quase todo a ESCREVER a resposta. Omitir os
+// campos vazios reduziu-o a metade com a mesma qualidade (105 talões, Conceito §4.8). Aqui
+// repõem-se os campos omitidos, para o resto do código ver sempre o item completo.
+const ITEM_VAZIO = {
+  ean: null, quantidade: 1, peso_kg: null, preco_base_impresso: null, preco_unitario: null,
+  taxa_iva: null, desconto_direto: 0, is_clearance: false, is_non_product: false,
+};
+export const completarItens = (itens) => itens.map((it) => ({ ...ITEM_VAZIO, ...it, quantidade: it?.quantidade ?? 1 }));
 
 // Reexportado para o harness de comparação (head-to-head) usar EXATAMENTE o
 // mesmo prompt/parser que a ingestão real — comparação justa.
@@ -105,7 +116,7 @@ export async function extrairFatura({ imageBase64, mime, model, timeoutMs, corre
   if (!dados || !Array.isArray(dados.itens)) {
     throw new Error('Extração VLM não devolveu itens válidos');
   }
-  dados.itens = normalizarItens(dados.itens);
+  dados.itens = normalizarItens(completarItens(dados.itens));
   return dados;
 }
 
@@ -126,6 +137,6 @@ export async function extrairFaturaDeTexto(texto, { model, timeoutMs, correcao }
   if (!dados || !Array.isArray(dados.itens)) {
     throw new Error('Extração (texto) não devolveu itens válidos');
   }
-  dados.itens = normalizarItens(dados.itens);
+  dados.itens = normalizarItens(completarItens(dados.itens));
   return dados;
 }
