@@ -18,7 +18,32 @@ function paraBase(valor, unidade) {
 // Extrai o formato a partir da descrição. Tenta os padrões do mais específico
 // ao mais geral. Devolve { unidade_base, formato_valor, quantidadeKg?, precoKg? }.
 export function extrairFormato(descricao) {
-  const s = String(descricao || '');
+  // Gralhas de impressão/leitura: "1OUN" (letra O) = 10 un; "025 LT" (sem vírgula) = 0,25 L.
+  const s = String(descricao || '')
+    .replace(/(\d)O(?=\s*UN)/gi, '$10')
+    .replace(/(^|[^\d.,])0(\d{2})(?=\s*(?:lt|l|kg)\b)/gi, '$10,$2');
+  const f = formatoDe(s);
+  // "SACOS LIXO 30L 20UN", "SABONETE 90G 3UN": o tamanho manda, mas a contagem não se perde.
+  if (f.unidade_base !== 'un') {
+    const n = num(s.match(/(\d+)\s*uni?(?:d(?:ades?)?)?\b/i)?.[1] ?? 0);
+    if (n > 1) f.contagem = n;
+  }
+  return f;
+}
+
+// Comparam-se À UNIDADE mesmo que a linha traga peso/volume: o "53-63G" do ovo é o calibre, o
+// "90G" do sabonete o peso da barra, os "30L" do saco do lixo a capacidade. "Massa com ovo",
+// "ovo líquido" e "sabonete líquido" são a peso/volume, por isso ficam de fora.
+// Nos talões a preposição cai ("CREME OVO", "CLARA OVO"): no singular, só conta no início do nome.
+const OVOS = /^\s*ovo\b(?!\s+l[ií]quid)|(?<!\b(?:com|c\/|de|e)\s*)\bovos\b(?!\s+l[ií]quid)|\bd[uú]zias?\b/i;
+const CAPSULAS = /(?<![\wà-ú])c[aá]psulas?\b|\bcaps\b/i;
+const SACOS_LIXO = /\bsacos?\b.*\blixo\b|\blixo\b.*\bsacos?\b/i;
+const SABONETE = /\bsabonetes?\b(?!\s+l[ií]quid)/i;
+// Vendidos em caixas de N: sem saber o N, o preço da caixa NÃO é o preço da unidade.
+export const vendidoEmCaixa = (nome) => [OVOS, CAPSULAS, SACOS_LIXO].some((r) => r.test(String(nome || '')));
+export const comparaPorUnidade = (nome) => vendidoEmCaixa(nome) || SABONETE.test(String(nome || ''));
+
+function formatoDe(s) {
 
   // 1) Item a peso, com €/kg impresso: "0,540 kg x 6,19 EUR/kg" ou "… 1,20 €/kg"
   // (o "x" pode faltar; aceita "EUR/kg" e "€/kg").
@@ -62,7 +87,7 @@ export function extrairFormato(descricao) {
   }
 
   // 4) Unidades: "16UN"
-  m = s.match(/(\d+)\s*un\b/i);
+  m = s.match(/(\d+)\s*uni?(?:d(?:ades?)?)?\b/i);
   if (m) return { unidade_base: 'un', formato_valor: num(m[1]) };
 
   // 4b) Pacotes por CONTAGEM (ovos, dúzias) → normaliza a €/unidade, para
@@ -75,6 +100,13 @@ export function extrairFormato(descricao) {
   if (m) {
     const n = num(m[1]);
     if (n >= 4 && n <= 60) return { unidade_base: 'un', formato_valor: n };
+  }
+
+  // "OVO L EMB DZ" (dúzia sem número) e "OVOS … GEMA 18" (contagem no fim, longe de "ovos")
+  if (/\bovos?\b/i.test(s)) {
+    if (/\bdz\b/i.test(s)) return { unidade_base: 'un', formato_valor: 12 };
+    m = s.match(/\bovos\b.*\s(6|10|12|15|18|20|24|30)\s*$/i);
+    if (m) return { unidade_base: 'un', formato_valor: num(m[1]) };
   }
 
   // 5) Sem formato → unidade simples
@@ -112,9 +144,15 @@ export function precoPorBase({ preco_liquido, quantidade = 1 }, formato, unidade
   // individual; senão, €/unidade comprada.
   // Várias embalagens iguais (2 × "OVOS 12UN") multiplicam a contagem; quando a própria contagem foi
   // lida como quantidade ("24 OVOS" → q=24) não se conta duas vezes.
-  const pack = formato.unidade_base === 'un' && formato.formato_valor > 1 ? formato.formato_valor : null;
+  const pack = contagemDoFormato(formato);
   const n = pack ? pack * (Number.isInteger(q) && q > 1 && q < pack ? q : 1) : q;
   return n > 0 ? round4(liq / n) : null;
+}
+
+// Nº de peças da embalagem que a própria linha declara (ou null).
+export function contagemDoFormato(f) {
+  if (f.unidade_base === 'un') return f.formato_valor > 1 ? f.formato_valor : null;
+  return f.contagem ?? null;
 }
 
 const round3 = (v) => Math.round(v * 1000) / 1000;

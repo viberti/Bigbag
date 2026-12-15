@@ -212,6 +212,8 @@ Contrato: enquanto faltam passos, `fatura_job.estado` continua `em_analise` (par
 
 ---
 
+**Na posição certa em ~2–3 s (2026-12-15):** o modelo escreve primeiro a loja, a data e o total. A 1.ª leitura é recebida à medida que é escrita (`lerFluxo` em `openrouter.js`, `cabecalhoParcial` em `extract.js`); mal o total está completo, o job ganha `loja_nome`/`total`/`data_compra` e Minhas compras mostra-o como uma linha na sua data, "lendo os itens…" (`v2/talaoPosicao.js`). O cartão no topo fica só para os primeiros segundos, falhas e repetidos. **Repetido reconhecido pelo cabeçalho** (`duplicadaPeloCabecalho`): mesma cadeia, dia e total E o mesmo nº de documento ou a mesma hora ao minuto → a leitura pára ali; qualquer dúvida segue para a dedup completa, que não mudou. Medido em 16 talões reais: loja+data+total em 2,0–3,5 s (uma vez 11,7 s e outra 38 s, por lentidão do fornecedor).
+
 ## 5. Subsistema B — Consulta por nota de voz (o foco)
 
 ### 5.1 Fluxo (assíncrono, estilo WhatsApp)

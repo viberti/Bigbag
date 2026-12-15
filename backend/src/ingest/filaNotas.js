@@ -65,6 +65,10 @@ export async function processarJob(pool, jobId) {
       ficheiroOriginal: job.ficheiro_original,
       origemCaptura: job.origem_captura,
       userId: job.usuario_id,
+      // Loja, data e total (~2 s): o talão aparece já na sua posição, com os itens por ler.
+      aoCabecalho: (c) => pool.query(
+        'UPDATE fatura_job SET loja_nome = ?, total = ?, data_compra = ? WHERE id = ?',
+        [(c.loja?.cadeia || c.loja?.nome || null)?.slice(0, 120) || null, c.total_impresso, String(c.data_compra).slice(0, 10), jobId]),
       // Fatura gravada → o job aponta já para ela e GET /jobs mostra o talão como lido
       // (`a_concluir`). O estado continua 'em_analise' até ao fim: se o serviço reiniciar a
       // meio, a varredura retoma os passos que faltam.

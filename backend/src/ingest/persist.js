@@ -34,6 +34,30 @@ async function upsertLoja(conn, loja) {
   return r.insertId;
 }
 
+// Talão já guardado, reconhecido SÓ pelo cabeçalho (antes de ler os itens) → id ou null.
+// De propósito mais exigente que a dedup completa de persistirFatura, que continua a correr:
+// mesma cadeia, dia e total, E o mesmo nº de documento ou a mesma hora ao minuto.
+export async function duplicadaPeloCabecalho(pool, cab) {
+  const cadeia = cab.loja?.cadeia ? String(cab.loja.cadeia).trim() : null;
+  const total = num(cab.total_impresso);
+  if (!cadeia || !(total > 0) || !cab.data_compra) return null;
+  const [cands] = await pool.query(
+    `SELECT f.id, f.numero_fatura, JSON_UNQUOTE(JSON_EXTRACT(f.extracao_json, '$.data_compra')) AS instante
+       FROM fatura f JOIN loja l ON l.id = f.loja_id
+      WHERE l.cadeia = ? AND DATE(f.data_compra) = DATE(?) AND f.total_impresso = ?`,
+    [cadeia, toMysqlDate(cab.data_compra), total]);
+  return cands.find((c) => mesmoTalao(cab, c))?.id ?? null;
+}
+
+// Puro: os dois cabeçalhos (já com cadeia, dia e total iguais) são o MESMO papel?
+export function mesmoTalao({ numero_fatura, data_compra }, cand) {
+  const doc = (v) => String(v || '').trim().slice(0, 60);
+  if (doc(numero_fatura) && doc(numero_fatura) === doc(cand.numero_fatura)) return true;
+  const minuto = (v) => String(v || '').match(/^\d{4}-\d{2}-\d{2}[T ](\d{2}:\d{2})/)?.[1];
+  const a = minuto(data_compra);
+  return !!a && a !== '00:00' && a === minuto(cand.instante);
+}
+
 // `dados` já vem reconciliado: itens com preco_unitario e preco_liquido.
 export async function persistirFatura(
   pool,

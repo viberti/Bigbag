@@ -22,6 +22,7 @@ import {
 } from '../api.js';
 import { lerCodigoBarras } from '../leitorCodigo.js';
 import { t } from '../i18n.js';
+import { posicionarTaloes, semCabecalho } from './talaoPosicao.js';
 import { fichaLocal, sincronizarFichasBulk, registarHitLocal } from '../baseLocal.js';
 import { sincronizarCompras, buscarCompras, sugestoesCompras, normBusca } from '../compras.js';
 import { limparMarca, nomeTalao, formatoProduto, agregarItensTalao } from '../produtoDisplay.js';
@@ -1492,8 +1493,9 @@ function Notas({ go, back, partilhado, scanNotas }) {
   // Enquanto houver leitura 'em_analise', faz polling dos jobs (o resultado vem ter com o utilizador).
   useEffect(() => {
     if (!jobs.some((j) => j.estado === 'em_analise' || j.a_concluir)) return undefined;
-    const t = setInterval(carregarJobs, 2000);
-    return () => clearInterval(t);
+    // a loja e a data chegam em ~2 s: até lá pergunta mais vezes
+    const timer = setInterval(carregarJobs, jobs.some((j) => !j.local && semCabecalho(j)) ? 800 : 2000);
+    return () => clearInterval(timer);
   }, [jobs, carregarJobs]);
   // Quando uma leitura TERMINA (pronto/precisa_revisao), recarrega as notas → o talão lido aparece sozinho.
   useEffect(() => {
@@ -1534,7 +1536,8 @@ function Notas({ go, back, partilhado, scanNotas }) {
   // chips por loja, ordenados por nº de compras
   const cont = {}; lista.forEach((n) => { const k = nomeLoja(n); cont[k] = (cont[k] || 0) + 1; });
   const chips = [['todas', 'Todas', null, lista.length], ...Object.entries(cont).sort((a, b) => b[1] - a[1]).map(([nm, c]) => [nm, nm, lojaCor(nm)[0], c])];
-  const filt = filtro === 'todas' ? lista : lista.filter((n) => nomeLoja(n) === filtro);
+  // quem está a ser lido já ocupa o seu lugar na data; no topo só o que ainda não tem lugar
+  const { linhas: filt, topo } = posicionarTaloes(notas, jobs, filtro);
   // agrupa por mês (desc), com total por mês
   const grupos = [];
   [...filt].sort((a, b) => mesDe(b).k - mesDe(a).k).forEach((n) => {
@@ -1564,13 +1567,19 @@ function Notas({ go, back, partilhado, scanNotas }) {
             ))}
           </div>
         )}
-        {/* leituras em curso/falhadas: o utilizador não fica preso — o cartão vira talão lido sozinho */}
-        {jobs.filter((j) => j.estado === 'em_analise' || j.estado === 'falhou').map((j) => (
-          <div className={`jobcard ${j.estado}`} key={j.id}>
-            {j.estado === 'em_analise' ? (
+        {/* primeiros segundos, falhas e talões repetidos; o resto já está na lista, na sua data */}
+        {topo.map((j) => (
+          <div className={`jobcard ${j.duplicada ? 'repetido' : j.estado}`} key={j.id}>
+            {j.duplicada ? (
+              <>
+                <span className="jc-dup"><Ico name="check" size={17} stroke={2.6} /></span>
+                <div className="jc-b"><div className="jc-t">{t('talao.repetido')}</div><div className="jc-s">{t('talao.repetidoSub', { loja: j.loja_nome || '', data: dataCurta(j.data_compra) })}</div></div>
+                <button className="jc-retry jc-ver" onClick={() => go('recibo', { id: j.fatura_id })}>{t('talao.ver')}</button>
+              </>
+            ) : j.estado === 'em_analise' ? (
               <>
                 <span className="jc-spin" />
-                <div className="jc-b"><div className="jc-t">Em análise{j.loja_nome ? ` · ${j.loja_nome}` : ''}</div><div className="jc-s">aviso quando ficar pronto</div></div>
+                <div className="jc-b"><div className="jc-t">{j.loja_nome || t('talao.recebido')}</div><div className="jc-s">{j.local ? t('talao.enviando') : j.loja_nome ? t('talao.lendoItens') : t('talao.lendoCabecalho')}</div></div>
               </>
             ) : (
               <>
@@ -1587,9 +1596,10 @@ function Notas({ go, back, partilhado, scanNotas }) {
             <React.Fragment key={g.k}>
               <div className="monthsep-retro"><span className="ms-month">{g.l}</span><span className="ms-rule" /><span className="ms-badge"><b>{eur(g.total)}</b></span></div>
               {g.itens.map((n) => { const [c, ini] = lojaCor(nomeLoja(n)); return (
-                <div className="frow" key={n.id} onClick={() => go('recibo', { id: n.id })}>
+                <div className={`frow${n.aLer ? ' a-ler' : ''}`} key={n.id} onClick={n.aLer ? undefined : () => go('recibo', { id: n.id })}>
                   <span className="fdot" style={{ background: c }}>{ini}</span>
-                  <div className="fb"><div className="fn">{nomeLoja(n)}</div><div className="fs">{dataCurta(n.data)}{n.n_itens ? ` · ${n.n_itens} itens` : ''}</div></div>
+                  <div className="fb"><div className="fn">{nomeLoja(n)}</div><div className="fs">{dataCurta(n.data)}{n.aLer ? ` · ${t('talao.lendoItens')}` : n.n_itens ? ` · ${n.n_itens} itens` : ''}</div></div>
+                  {n.aLer && <span className="jc-spin" />}
                   <span className="fp">{eur(n.total)}</span>
                 </div>); })}
             </React.Fragment>

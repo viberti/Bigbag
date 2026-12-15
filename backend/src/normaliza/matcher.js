@@ -10,7 +10,7 @@
 //      mesmo com formato diferente — não cria duplicados iguais.
 //   4) grava alias para a próxima vez.
 // `canonicalizar` e `confirmar` são injetados (testes usam stubs).
-import { extrairFormato } from './formato.js';
+import { extrairFormato, comparaPorUnidade } from './formato.js';
 import { recomputarPpbSku } from './ppb.js';
 import { canonicalizar as canonicalizarLLM, confirmarMesmoProduto } from './canonical.js';
 import { melhorCandidato, normalizarNome } from './similaridade.js';
@@ -25,11 +25,6 @@ const formatoProximo = (a, b) => {
   return Math.abs(Number(a) - Number(b)) <= 0.01;
 };
 
-// Categorias vendidas À UNIDADE que mesmo assim trazem um peso na descrição,
-// que NÃO é a base de comparação: o "53-63G" de um ovo é o calibre, o "90G" de
-// um sabonete é o peso da barra (compara-se por unidade). Lista curta e extensível.
-const PALAVRAS_CONTADAS = /\bovos?\b|\bd[uú]zias?\b|sabonete/i;
-
 // Peça CORTADA de fruta grande / a granel: vendida a PESO mesmo sem kg na nota
 // (ex.: "MAMÃO PARTIDO", "MELANCIA PARTIDA", "MELÃO METADE"). Força kg → o €/kg
 // fica incomputável-honesto (null) em vez de um €/peça enganador (peças variam).
@@ -38,13 +33,13 @@ const PESADO_A_GRANEL = /\bpartid[oa]s?\b|\bmetades?\b|\bao\s*kg\b|\bgranel\b/i;
 // Decide a unidade_base do SKU. REGRA: o formato determinístico GANHA ao LLM
 // quando há peso/volume EXPLÍCITO na descrição (g/kg/ml/cl/L, incl. multipack
 // "4X125G" = 500 g) — o LLM erra a unidade de fruta/legumes/queijo a peso
-// (DIOSPIRO 350G → 'un'). Volume → sempre L (seguro). Exceção: categorias
-// CONTADAS (ovos, sabonete) ficam com o 'un' do LLM. Sem peso/volume no
+// (DIOSPIRO 350G → 'un'). Volume → sempre L (seguro). Exceção: produtos
+// CONTADOS (ovos, cápsulas, sacos do lixo, sabonete — formato.js) são sempre 'un'. Sem peso/volume no
 // formato, usa a unidade do LLM (como antes). Pura → testável sem BD/LLM.
 export function decidirUnidadeBase(c, fmt, descRaw = '') {
   const temPesoVolume = fmt?.unidade_base === 'kg' || fmt?.unidade_base === 'L';
-  const contado = PALAVRAS_CONTADAS.test(`${c?.nome_canonico || ''} ${c?.categoria || ''}`);
-  if (temPesoVolume && !contado) return fmt.unidade_base;
+  if (comparaPorUnidade(c?.nome_canonico) || comparaPorUnidade(descRaw)) return 'un';
+  if (temPesoVolume) return fmt.unidade_base;
   if (PESADO_A_GRANEL.test(descRaw)) return 'kg'; // peça cortada/granel → vendida a peso
   return c?.unidade_base || fmt?.unidade_base || 'un';
 }
@@ -95,8 +90,10 @@ export async function resolverSku(
   // Formato/peso extrai-se da linha CRUA (o peso é o sinal: "kg x1,056" etc.).
   const fmt = extrairFormato(descRaw);
   // peso variável (€/kg) não tem formato fixo
-  const formato_valor = fmt.quantidadeKg != null ? null : fmt.formato_valor ?? null;
   const unidade_base = decidirUnidadeBase(c, fmt, descRaw);
+  // o tamanho só vale na unidade do produto: 16 crepes não são 16 kg, um saco de 30 L não são 30 sacos
+  const formato_valor = fmt.quantidadeKg != null ? null
+    : fmt.unidade_base !== unidade_base && fmt.formato_valor > 1 ? 1 : fmt.formato_valor ?? null;
 
   // 3) candidatos: mesma marca + unidade + formato compatível
   const [cands] = await db.query(

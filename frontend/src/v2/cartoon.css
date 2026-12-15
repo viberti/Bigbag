@@ -264,6 +264,10 @@
 .v2 .jobcard{display:flex;align-items:center;gap:12px;border-radius:var(--r-sm);padding:12px 13px;margin-bottom:10px;box-shadow:var(--sh-sm)}
 .v2 .jobcard.em_analise{background:#eef6ff;border:2px solid #d6e8ff}
 .v2 .jobcard.falhou{background:#fff1ef;border:2px solid #ffd9d2}
+.v2 .jobcard.repetido{background:var(--leaf-soft);border:2px solid #fff}
+.v2 .jc-dup{width:30px;height:30px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;background:#fff;color:var(--leaf-d)}
+.v2 .jc-retry.jc-ver{background:var(--leaf-d)}
+.v2 .frow.a-ler{cursor:default}
 .v2 .jc-b{flex:1;min-width:0}
 .v2 .jc-t{font:700 15px var(--font);color:var(--ink)}
 .v2 .jc-s{font:500 12px var(--font);color:var(--ink-2);margin-top:1px}

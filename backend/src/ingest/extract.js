@@ -94,7 +94,37 @@ export function parseJsonLoose(txt) {
   }
 }
 
-export async function extrairFatura({ imageBase64, mime, model, timeoutMs, correcao }) {
+// O modelo escreve primeiro a loja, a data e o total, e só depois os itens. Devolve o cabeçalho
+// assim que o total está escrito (o texto pode estar a meio), ou null se ainda não chegou.
+export function cabecalhoParcial(texto) {
+  const m = /"total_impresso"\s*:\s*(?:null|-?\d+(?:\.\d+)?)\s*(?=[,}])/.exec(texto);
+  const ini = texto.indexOf('{');
+  if (!m || ini < 0) return null;
+  try {
+    const d = JSON.parse(`${texto.slice(ini, m.index + m[0].length)}}`);
+    return 'itens' in d ? null : d; // itens antes do total: já não há nada a adiantar
+  } catch { return null; }
+}
+
+// Liga `aoCabecalho` ao fluxo de texto: chama-o UMA vez. Só o erro `duplicada` (talão já
+// guardado) interrompe a leitura; outra falha do aviso não pode estragar a leitura.
+function avisarCabecalho(aoCabecalho) {
+  if (!aoCabecalho) return null;
+  let feito = false;
+  return async (texto) => {
+    if (feito) return;
+    const cab = cabecalhoParcial(texto);
+    if (!cab) return;
+    feito = true;
+    try { await aoCabecalho(cab); } catch (e) {
+      if (e.duplicada) throw e;
+      console.error('[extrair] cabeçalho:', e.message);
+    }
+  };
+}
+
+export async function extrairFatura({ imageBase64, mime, model, timeoutMs, correcao, aoCabecalho }) {
+  const aoTexto = avisarCabecalho(aoCabecalho);
   const prompt = correcao ? `${PROMPT}\n\nATENÇÃO — a tua extração anterior não fechou. ${correcao}` : PROMPT;
   const pedir = () =>
     visionPrompt({
@@ -106,11 +136,13 @@ export async function extrairFatura({ imageBase64, mime, model, timeoutMs, corre
       responseFormat: { type: 'json_object' },
       esforco: correcao ? config.openrouter.esforcoCorrecao : config.openrouter.esforcoExtracao,
       contexto: 'extracao_imagem',
+      aoTexto,
     });
   let dados;
   try {
     dados = parseJsonLoose(await pedir());
-  } catch {
+  } catch (e) {
+    if (e.duplicada) throw e;
     dados = parseJsonLoose(await pedir()); // nova tentativa em caso de JSON malformado
   }
   if (!dados || !Array.isArray(dados.itens)) {
@@ -122,7 +154,7 @@ export async function extrairFatura({ imageBase64, mime, model, timeoutMs, corre
 
 // Abordagem B — OCR/texto + LLM. Para faturas digitais em PDF (texto já
 // extraído). Mesmo esquema/regras; só muda a entrada (texto em vez de imagem).
-export async function extrairFaturaDeTexto(texto, { model, timeoutMs, correcao } = {}) {
+export async function extrairFaturaDeTexto(texto, { model, timeoutMs, correcao, aoCabecalho } = {}) {
   const atencao = correcao ? `\n\nATENÇÃO — a tua extração anterior não fechou. ${correcao}` : '';
   const bruto = await chatCompletion({
     messages: [
@@ -132,6 +164,7 @@ export async function extrairFaturaDeTexto(texto, { model, timeoutMs, correcao }
     timeoutMs: timeoutMs || config.openrouter.timeoutExtracaoMs, // fundo: generoso (ver config)
     responseFormat: { type: 'json_object' },
     contexto: 'extracao_texto',
+    aoTexto: avisarCabecalho(aoCabecalho),
   });
   const dados = parseJsonLoose(bruto);
   if (!dados || !Array.isArray(dados.itens)) {

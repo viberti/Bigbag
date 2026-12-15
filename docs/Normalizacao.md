@@ -454,3 +454,13 @@ cuidadas, quase só Continente/Lidl/Pingo Doce, sobretudo PDFs). Num cenário p�
 - **€/kg ou €/L impresso no talão é facto:** a correção automática de embalagens não lhe toca.
 - **Fusão de produtos = `fundirSku` (`matcher.js`)**, única para o botão do /admin e para a automática.
 - **"Fruta" e "legumes" nas perguntas de gastos** usam a família (`familia.js`), não o corredor, que junta os dois.
+
+## Unidade de comparação: caixas, pesos e embalagens iguais (2026-12-15)
+
+- **Contados são sempre `un`:** ovos, cápsulas, sacos do lixo, sabonete em barra (`comparaPorUnidade`, `formato.js`), diga a IA o que disser. "Com ovo", "clara de ovo", "ovo/sabonete líquido" não contam: são a peso/volume.
+- **Caixa sem contagem → sem €/unidade** (`vendidoEmCaixa` + `peso_em_falta`), nunca o preço da caixa como se fosse o da unidade.
+- **Contagem em falta na ficha → a dos catálogos pelo mesmo EAN** (`conteudoDoCatalogo`; "1un" é omissão; em desacordo, null).
+- **Linha sem código de barras herda o conteúdo** de outra compra com a mesma descrição, SKU e cadeia, a preço semelhante (±50%), se as identificadas concordarem (`IRMA`, `ppb.js`).
+- **O conteúdo aprende-se depois da compra:** `refrescarPpb` corre após cada talão, só em linhas sem €/base ou com o preço da embalagem.
+- "4*200" com ficha de 200 ml multiplica pelas 4 peças; "1OUN" = 10 un; "025 LT" = 0,25 L; "OVO … DZ" = 12.
+- Reparação do histórico: `scripts/corrigir_unidades.mjs` (ensaio por omissão; `--aplicar` grava e guarda cópia). Tetos conhecidos: feijão preto do Pingo Doce/Aldi, sacos do lixo sem contagem e Nicola Mundi ficam sem preço por unidade até alguém ler o código de barras.

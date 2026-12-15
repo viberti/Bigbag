@@ -9,11 +9,11 @@ import { extrairFatura, extrairFaturaDeTexto } from './extract.js';
 import { extrairTextoPdf } from './pdf.js';
 import { preProcessarImagem } from './imagem.js';
 import { distribuirDesconto, pistaCirurgica, validarLinhas, problemasLeitura } from './reconcile.js';
-import { persistirFatura } from './persist.js';
+import { persistirFatura, duplicadaPeloCabecalho } from './persist.js';
 import { substituirLeitura } from './reprocess.js';
 import { extrairFormato, precoPorBase } from '../normaliza/formato.js';
 import { normalizarItensFatura, mergeNomesIdenticos } from '../normaliza/matcher.js';
-import { recomputarPpbFatura } from '../normaliza/ppb.js';
+import { recomputarPpbFatura, refrescarPpb } from '../normaliza/ppb.js';
 import { autoCorrigirOutliers } from '../normaliza/autoCorrige.js';
 import { guardarMensagem } from '../historico.js';
 import { enriquecerEansFatura } from './enriquecer.js';
@@ -24,7 +24,7 @@ import { dataCompraSuspeita, hojeEm } from '../normaliza/dia.js';
 
 export async function processarNotaDeFicheiro(
   pool,
-  { buffer, mime, originalname = null, ficheiroOriginal, origemCaptura = null, userId = null, aoGravar = null } = {},
+  { buffer, mime, originalname = null, ficheiroOriginal, origemCaptura = null, userId = null, aoGravar = null, aoCabecalho = null } = {},
 ) {
   const ehPdf = mime === 'application/pdf' || /\.pdf$/i.test(originalname || ficheiroOriginal || '');
 
@@ -34,12 +34,12 @@ export async function processarNotaDeFicheiro(
   if (ehPdf) {
     const texto = await extrairTextoPdf(buffer);
     metodo = 'ocr_llm';
-    reextrair = (correcao) => extrairFaturaDeTexto(texto, { correcao });
+    reextrair = (correcao, aoCab) => extrairFaturaDeTexto(texto, { correcao, aoCabecalho: aoCab });
   } else {
     const img = await preProcessarImagem(buffer);
     const imageBase64 = img.buffer.toString('base64');
     metodo = 'vlm';
-    reextrair = (correcao) => extrairFatura({ imageBase64, mime: img.mime, correcao });
+    reextrair = (correcao, aoCab) => extrairFatura({ imageBase64, mime: img.mime, correcao, aoCabecalho: aoCab });
   }
   const reconciliar = (d) =>
     distribuirDesconto(d.itens, {
@@ -54,8 +54,8 @@ export async function processarNotaDeFicheiro(
   };
 
   // Uma leitura completa: dados do VLM + reconciliação + linhas incoerentes.
-  const ler = async (hint) => {
-    const dados = await reextrair(hint);
+  const ler = async (hint, aoCab) => {
+    const dados = await reextrair(hint, aoCab);
     return { dados, rec: reconciliar(dados), linhasInc: validarLinhas(dados.itens) };
   };
   const porCorrigir = (l) => (!l.rec.extracaoBate || l.linhasInc.length > 0) && l.dados.total_impresso != null;
@@ -111,7 +111,22 @@ export async function processarNotaDeFicheiro(
   // A soma não fechou → a correção leva 10–60 s. O total e os produtos já vêm certos (só um ou
   // dois preços variam cêntimos), por isso grava-se e MOSTRA-SE a 1.ª leitura, marcada para
   // revisão, e corrige-se a seguir. Sem valores, não há nada que mostrar: corrige antes.
-  let leitura = await ler();
+  let leitura;
+  try {
+    leitura = await ler(undefined, async (cab) => {
+      // Loja, data e total chegam em ~2 s: um talão já guardado pára aqui (não se lê o resto);
+      // um novo aparece logo na sua posição em Minhas compras.
+      const ja = await duplicadaPeloCabecalho(pool, cab);
+      if (ja) throw Object.assign(new Error('talão já guardado'), { duplicada: { fatura_id: ja, cab } });
+      if (!aoCabecalho || !(Number(cab.total_impresso) > 0)) return;
+      const susp = !cab.data_compra || dataCompraSuspeita(cab.data_compra, hoje, metodo);
+      await aoCabecalho({ loja: cab.loja, total_impresso: cab.total_impresso, data_compra: susp ? hoje : cab.data_compra });
+    });
+  } catch (e) {
+    if (!e.duplicada) throw e;
+    const { fatura_id, cab } = e.duplicada;
+    return { duplicada: true, fatura_id, loja: cab.loja, data_compra: cab.data_compra, total_impresso: cab.total_impresso, needs_review: false };
+  }
   let corrigirDepois = config.openrouter.maxCorrecoes > 0 && porCorrigir(leitura);
   let p = preparar(leitura);
   if (corrigirDepois && p.semValores) {
@@ -230,8 +245,9 @@ export async function posPersistencia(pool, fatura_id, { cadeia } = {}) {
   } catch (e) { console.error('[nota] merge idênticos:', e.message); }
   // DEPOIS da fusão: o €/base tem de seguir a unidade do SKU que ficou (senão €/un entra na série €/kg)
   await recomputarPpbFatura(pool, fatura_id).catch((e) => console.error('[nota] recomputar ppb:', e.message));
-  await autoCorrigirOutliers(pool, { aplicar: true }).catch((e) => console.error('[nota] auto-correção ppb:', e.message));
   await enriquecerEansFatura(pool, fatura_id).catch((e) => console.error('[nota] enriquecer eans:', e.message));
+  await refrescarPpb(pool).catch((e) => console.error('[nota] refrescar ppb:', e.message));
+  await autoCorrigirOutliers(pool, { aplicar: true }).catch((e) => console.error('[nota] auto-correção ppb:', e.message));
   let listaRec = null;
   try {
     listaRec = await reconciliarListaComFatura(pool, fatura_id);

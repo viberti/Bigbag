@@ -7,7 +7,7 @@ import { comReserva, registrarModeloServido } from './modelos.js';
 
 const BASE = 'https://openrouter.ai/api/v1';
 
-export async function chatCompletion({ messages, model, responseFormat, timeoutMs, esforco, contexto = 'geral' } = {}) {
+export async function chatCompletion({ messages, model, responseFormat, timeoutMs, esforco, contexto = 'geral', aoTexto = null } = {}) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeoutMs || config.openrouter.timeoutMs);
   const modeloUsado = model || config.openrouter.model;
@@ -27,18 +27,46 @@ export async function chatCompletion({ messages, model, responseFormat, timeoutM
         ...(esforco ? { reasoning: { effort: esforco } } : {}),
         ...(responseFormat ? { response_format: responseFormat } : {}),
         usage: { include: true },
+        ...(aoTexto ? { stream: true } : {}),
       }),
     });
     if (!res.ok) {
       const txt = await res.text().catch(() => '');
       throw new Error(`OpenRouter ${res.status}: ${txt.slice(0, 500)}`);
     }
-    const data = await res.json();
+    const data = aoTexto ? await lerFluxo(res.body, aoTexto) : await res.json();
     registrarCusto({ contexto, modelo: registrarModeloServido(modeloUsado, data.model), usage: data.usage });
     return data.choices?.[0]?.message?.content ?? '';
   } finally {
     clearTimeout(t);
+    if (aoTexto) ctrl.abort(); // aoTexto pode interromper a meio: fecha a ligação
   }
+}
+
+// Lê a resposta À MEDIDA que é escrita (SSE) e chama `aoTexto(textoAcumulado)` a cada pedaço;
+// se aoTexto lançar, a leitura pára aí. Devolve a mesma forma da resposta normal.
+export async function lerFluxo(corpo, aoTexto) {
+  const dec = new TextDecoder();
+  let resto = '', texto = '', model, usage;
+  const linha = async (l) => {
+    if (!l.startsWith('data:')) return; // ": OPENROUTER PROCESSING" = só manter a ligação viva
+    const s = l.slice(5).trim();
+    if (!s || s === '[DONE]') return;
+    const d = JSON.parse(s);
+    if (d.error) throw new Error(`OpenRouter ${d.error.code || ''}: ${String(d.error.message || 'erro a meio da resposta').slice(0, 500)}`);
+    model = d.model || model;
+    usage = d.usage || usage;
+    const pedaco = d.choices?.[0]?.delta?.content;
+    if (pedaco) { texto += pedaco; await aoTexto(texto); }
+  };
+  for await (const bytes of corpo) {
+    resto += dec.decode(bytes, { stream: true });
+    const linhas = resto.split(/\r?\n/);
+    resto = linhas.pop();
+    for (const l of linhas) await linha(l);
+  }
+  await linha(resto);
+  return { model, usage, choices: [{ message: { content: texto } }] };
 }
 
 // Como chatCompletion mas devolve a MENSAGEM completa (content + tool_calls) e
@@ -79,7 +107,7 @@ export async function chatCompletionFull({ messages, model, tools, toolChoice, r
 }
 
 // Conveniência: pergunta multimodal (texto + 1 imagem base64) → texto.
-export async function visionPrompt({ prompt, imageBase64, mime = 'image/jpeg', model, responseFormat, timeoutMs, esforco, contexto }) {
+export async function visionPrompt({ prompt, imageBase64, mime = 'image/jpeg', model, responseFormat, timeoutMs, esforco, contexto, aoTexto }) {
   const messages = [
     {
       role: 'user',
@@ -89,5 +117,5 @@ export async function visionPrompt({ prompt, imageBase64, mime = 'image/jpeg', m
       ],
     },
   ];
-  return chatCompletion({ messages, model, responseFormat, timeoutMs, esforco, contexto });
+  return chatCompletion({ messages, model, responseFormat, timeoutMs, esforco, contexto, aoTexto });
 }

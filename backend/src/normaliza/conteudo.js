@@ -19,13 +19,26 @@ export function conteudoDeTexto(texto) {
   return { valor: f.formato_valor, unidade: f.unidade_base, pack: mPack ? Number(mPack[1]) : null };
 }
 
+// "1un" é o valor por omissão dos catálogos, não uma contagem. Catálogos em desacordo → null.
+export function conteudoDoCatalogo(linhas) {
+  const cs = (linhas || []).flatMap((l) => [conteudoDeTexto(l.formato), conteudoDeTexto(l.nome)])
+    .filter((c) => c && !(c.unidade === 'un' && c.valor <= 1));
+  if (!cs.length) return null;
+  return cs.every((c) => c.unidade === cs[0].unidade && Math.abs(c.valor - cs[0].valor) < 0.001) ? cs[0] : null;
+}
+
 // Reparseia o `quantidade` da ficha e grava as colunas estruturadas. Idempotente;
 // chama-se depois de cada escrita de ficha (e no backfill).
 export async function atualizarConteudoFicha(db, ean) {
   if (!ean) return;
   const [[r]] = await db.query('SELECT quantidade FROM produto_ean WHERE ean = ?', [ean]);
   if (!r) return;
-  const c = conteudoDeTexto(r.quantidade);
+  let c = conteudoDeTexto(r.quantidade);
+  if (!c) {
+    // a ficha não diz o tamanho → o do MESMO código de barras nos catálogos ("30un", "Pack 30UNID")
+    const [cat] = await db.query('SELECT formato, nome FROM catalogo_produto WHERE ean = ?', [ean]);
+    c = conteudoDoCatalogo(cat);
+  }
   await db.query('UPDATE produto_ean SET conteudo_valor = ?, conteudo_unidade = ?, conteudo_pack = ? WHERE ean = ?', [
     c?.valor ?? null,
     c?.unidade ?? null,
