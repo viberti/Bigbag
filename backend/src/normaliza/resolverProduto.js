@@ -23,18 +23,38 @@ export { saborConflito };
 // centenas de produtos → pesa pouco; "rosmaninho" em poucos → pesa muito. Carrega
 // uma vez (cache no processo); a partir daí o match dá importância às palavras que
 // DISTINGUEM, não às da categoria que todos partilham.
-let _idf = null;
-export async function carregarIdf(pool) {
-  if (_idf) return _idf;
-  const [rows] = await pool.query("SELECT nome FROM catalogo_produto WHERE nome IS NOT NULL AND nome <> ''");
+// Lê o catálogo em LOTES por id. Cada lote é uma ida à BD, por isso o servidor continua a
+// responder entre lotes (de uma só vez, ficava parado vários segundos).
+const LOTE_CATALOGO = 10000;
+export async function* lotesCatalogo(pool, colunas, lote = LOTE_CATALOGO) {
+  let ultimo = 0;
+  for (;;) {
+    const [rows] = await pool.query(
+      `SELECT id, ${colunas} FROM catalogo_produto WHERE id > ? AND nome IS NOT NULL AND nome <> '' ORDER BY id LIMIT ${lote}`, [ultimo]);
+    if (rows.length) { ultimo = rows[rows.length - 1].id; yield rows; }
+    if (rows.length < lote) return;
+  }
+}
+
+// Carrega UMA vez por processo: quem chegar a meio espera pelo MESMO carregamento (dois em
+// paralelo duplicariam a memória). Se falhar, o próximo pedido tenta de novo.
+export function umaVez(carregar) {
+  let p = null;
+  return (...args) => (p ??= carregar(...args).catch((e) => { p = null; throw e; }));
+}
+
+export const carregarIdf = umaVez(async (pool) => {
   const df = new Map();
-  for (const r of rows) for (const t of new Set(toks(r.nome))) df.set(t, (df.get(t) || 0) + 1);
-  const N = rows.length || 1;
+  let N = 0;
+  for await (const rows of lotesCatalogo(pool, 'nome')) {
+    N += rows.length;
+    for (const r of rows) for (const t of new Set(toks(r.nome))) df.set(t, (df.get(t) || 0) + 1);
+  }
+  N = N || 1;
   const w = new Map();
   for (const [t, d] of df) w.set(t, Math.log((N + 1) / (d + 1)));
-  _idf = { w, max: Math.log(N + 1) }; // palavra nunca vista → tão rara quanto possível
-  return _idf;
-}
+  return { w, max: Math.log(N + 1) }; // palavra nunca vista → tão rara quanto possível
+});
 const peso = (idf, t) => (idf ? (idf.w.get(t) ?? idf.max) : 1);
 
 // Formatos compatíveis? (ex.: 330g vs 6x25g → incompatível). null = desconhecido (não penaliza).
@@ -252,13 +272,10 @@ const STOPB = new Set([...STOP].filter((t) => t !== 'com' && t !== 'sem'));
 const TOKEN_FORMATO = /^\d+([.,]\d+)?(g|gr|grs|kg|kgs|ml|cl|l|lt|un|dz)?$|^\d+x\d+\w*$/i;
 const toksB = (s) => norm(s).split(' ').filter((t) => t.length >= 3 && !STOPB.has(t) && !TOKEN_FORMATO.test(t));
 
-let _catMem = null;
-async function catalogoEmMemoria(pool) {
-  if (_catMem) return _catMem;
+const catalogoEmMemoria = umaVez(async (pool) => {
   // nome_pt: tradução PT do nome (catálogos em ES, ex.: Mercadona) — tokeniza-se
   // o PT quando existe, para o talão português casar na PRÓPRIA cadeia em vez de
   // perder para um catálogo PT. O `nome` exibido também passa a ser o PT.
-  const [rows] = await pool.query("SELECT nome, nome_pt, marca, categoria_path, ean, fonte, formato, formato_valor, unidade_base, preco_por_base FROM catalogo_produto WHERE nome IS NOT NULL AND nome <> ''");
   // Textos repetidos (tokens, marca, categoria, fonte…) guardam-se UMA vez: em ~840 mil linhas
   // as cópias pesavam centenas de MB, e o servidor é partilhado e sem swap.
   const unicos = new Map();
@@ -269,26 +286,34 @@ async function catalogoEmMemoria(pool) {
     unicos.set(v, v);
     return v;
   };
-  _catMem = rows.map((r, i) => {
-    rows[i] = null; // liberta a linha original à medida que é convertida
-    const nome = r.nome_pt || r.nome;
-    return {
-      nome, marca: unico(r.marca), categoria_path: unico(r.categoria_path), ean: r.ean, fonte: unico(r.fonte),
-      formato: unico(r.formato), formato_valor: unico(r.formato_valor), unidade_base: unico(r.unidade_base),
-      preco_por_base: unico(r.preco_por_base), t: toksB(`${nome} ${r.marca || ''}`).map(unico),
-    };
-  });
-  _catIdx = indexarTokens(_catMem);
-  return _catMem;
+  const cat = [];
+  const idx = new Map();
+  for await (const rows of lotesCatalogo(pool, 'nome, nome_pt, marca, categoria_path, ean, fonte, formato, formato_valor, unidade_base, preco_por_base')) {
+    const desde = cat.length;
+    for (const r of rows) {
+      const nome = r.nome_pt || r.nome;
+      cat.push({
+        nome, marca: unico(r.marca), categoria_path: unico(r.categoria_path), ean: r.ean, fonte: unico(r.fonte),
+        formato: unico(r.formato), formato_valor: unico(r.formato_valor), unidade_base: unico(r.unidade_base),
+        preco_por_base: unico(r.preco_por_base), t: toksB(`${nome} ${r.marca || ''}`).map(unico),
+      });
+    }
+    indexarTokens(cat, idx, desde);
+  }
+  return { cat, idx };
+});
+
+// Chamado no arranque do servidor: o 1.º talão já não paga o carregamento (~14 s).
+export async function aquecerCatalogo(pool) {
+  await carregarIdf(pool);
+  return (await catalogoEmMemoria(pool)).cat.length;
 }
 
-// ÍNDICE token → linhas (posições em _catMem). O catálogo tem ~840 mil linhas e cada busca
+// ÍNDICE token → linhas (posições em `cat`). O catálogo tem ~840 mil linhas e cada busca
 // percorria-as TODAS: ~0,75 s de CPU por item de talão (2× por item), com o servidor inteiro
 // parado. O índice só reduz as linhas a pontuar — o resultado é EXATAMENTE o mesmo (testado).
-let _catIdx = null;
-export function indexarTokens(linhas) {
-  const idx = new Map();
-  for (let i = 0; i < linhas.length; i++) {
+export function indexarTokens(linhas, idx = new Map(), desde = 0) {
+  for (let i = desde; i < linhas.length; i++) {
     for (const t of new Set(linhas[i].t)) {
       const l = idx.get(t);
       if (l) l.push(i); else idx.set(t, [i]);
@@ -360,11 +385,11 @@ function formatoEstrut(fmtQ, fv, ub) {
 // vizinhos legítimos para CATEGORIA (a faceta muda o produto, não o corredor).
 export async function vizinhosCatalogo(pool, descricao, { k = 80, minScore = 0.5 } = {}) {
   const idf = await carregarIdf(pool);
-  const cat = await catalogoEmMemoria(pool);
+  const { cat, idx } = await catalogoEmMemoria(pool);
   const q = toksB(expandirAbreviaturas(descricao));
   if (!q.length) return [];
   const out = [];
-  for (const i of linhasCandidatas(q, _catIdx, idf, minScore)) {
+  for (const i of linhasCandidatas(q, idx, idf, minScore)) {
     const r = cat[i];
     if (!r.categoria_path) continue;
     const s = pontuarBusca(q, r.t, idf);
@@ -380,7 +405,7 @@ export async function vizinhosCatalogo(pool, descricao, { k = 80, minScore = 0.5
 // empate entre produtos distintos (ex.: "BANANA" cobre dezenas) → pista não fiável.
 export async function buscarCatalogo(pool, descricao, { cadeia, limiar = 0.6, fonteUnica = null } = {}) {
   const idf = await carregarIdf(pool);
-  const cat = await catalogoEmMemoria(pool);
+  const { cat, idx } = await catalogoEmMemoria(pool);
   const desc = expandirAbreviaturas(descricao);
   const q = toksB(desc);
   if (!q.length) return null;
@@ -391,7 +416,7 @@ export async function buscarCatalogo(pool, descricao, { cadeia, limiar = 0.6, fo
   // do talão Mercadona só sobre ['mercadona','mercadona-off'], nunca Continente/Auchan).
   const fontesOk = fonteUnica ? new Set(Array.isArray(fonteUnica) ? fonteUnica : [fonteUnica]) : null;
   const marcados = [];
-  for (const i of linhasCandidatas(q, _catIdx, idf, 0.45)) {
+  for (const i of linhasCandidatas(q, idx, idf, 0.45)) {
     const r = cat[i];
     if (fontesOk && !fontesOk.has(r.fonte)) continue;
     let s = pontuarBusca(q, r.t, idf);

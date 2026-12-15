@@ -175,7 +175,7 @@ Nomes: em 457 linhas, o `low` diverge da maioria das leituras Gemini tanto como 
 
 **Decisão (dono):** 1.ª leitura em `low`; **se a soma não fechar, a releitura de correção sobe para `medium`** (`OPENROUTER_ESFORCO_EXTRACAO` / `OPENROUTER_ESFORCO_CORRECAO`; vazio = não enviar). Só no talão por imagem — as outras chamadas não mudam.
 
-**2) Pós-gravação.** `buscarCatalogo` percorria o catálogo INTEIRO em memória (cresceu para ~840 mil linhas com BR/pet/farmácia) por item, e duas vezes (canonicalizar + suspeitos): ~0,7 s de CPU por busca, com o servidor parado para todos. Passou a usar um **índice token→linhas** (`indexarTokens`/`linhasCandidatas`): **669 → 66 ms** por busca, resultado idêntico byte a byte em 150 descrições reais (+ teste puro contra a varredura completa), e textos repetidos guardados uma só vez (RSS 1,20 → 0,87 GB). **Fica por fazer:** a 1.ª busca após reiniciar o serviço ainda paga ~14 s a carregar o catálogo.
+**2) Pós-gravação.** `buscarCatalogo` percorria o catálogo INTEIRO em memória (cresceu para ~840 mil linhas com BR/pet/farmácia) por item, e duas vezes (canonicalizar + suspeitos): ~0,7 s de CPU por busca, com o servidor parado para todos. Passou a usar um **índice token→linhas** (`indexarTokens`/`linhasCandidatas`): **669 → 66 ms** por busca, resultado idêntico byte a byte em 150 descrições reais (+ teste puro contra a varredura completa), e textos repetidos guardados uma só vez (RSS 1,20 → 0,87 GB). **Arranque:** o catálogo carrega-se 3 s depois de o serviço arrancar (`aquecerCatalogo`, `server.js`), em lotes de 10 mil linhas para não parar o servidor (maior paragem 7,9 s → 0,2 s); quem chegar a meio espera pelo MESMO carregamento (`umaVez`).
 
 ---
 

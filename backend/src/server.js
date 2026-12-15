@@ -197,6 +197,19 @@ import('./ingest/filaNotas.js').then(({ varrerPendentes }) => {
   setInterval(tick, 60000).unref();
 }).catch((e) => console.error('[fila-notas] não arrancou:', e.message));
 
+// Catálogo em memória (usado para reconhecer os produtos do talão): carregar já, em lotes, para
+// o 1.º talão depois de um reinício não esperar ~14 s. Falhou → carrega no 1.º uso, como antes.
+setTimeout(async () => {
+  try {
+    const t = Date.now();
+    const { aquecerCatalogo } = await import('./normaliza/resolverProduto.js');
+    const { carregarGazetteer } = await import('./normaliza/marca.js');
+    const n = await aquecerCatalogo(getPool());
+    await carregarGazetteer(getPool());
+    console.log(`[catalogo] em memória: ${n} linhas em ${Date.now() - t} ms`);
+  } catch (e) { console.error('[catalogo] aquecer:', e.message); }
+}, 3000).unref();
+
 // Aquecer a cache do DASHBOARD de gestão (/dash): o cálculo é pesado (~20s, cruza 4,5M do OFF)
 // e fica cacheado 20 min. Aquecer no arranque + refrescar antes de expirar → /dash sempre instantâneo.
 import('./dashboard.js').then(({ panoramaDashboard }) => {
