@@ -16,15 +16,16 @@ export const config = {
   },
   openrouter: {
     apiKey: process.env.OPENROUTER_API_KEY || '',
+    // Modelos revistos em 2026-12-15 (dono: Gustavo) — banco de provas em Conceito §4.7. Cada um
+    // tem RESERVA em src/modelos.js (o gemini-2.5-flash foi retirado sem aviso e parou a voz).
     // Modelo geral (canonicalização, extração de PDF-texto): barato.
-    model: process.env.OPENROUTER_MODEL || 'google/gemini-2.5-flash-lite',
-    // Consulta (tool-use): o flash-lite é inconsistente a chamar ferramentas
-    // (ora chama, ora devolve vazio); o flash (full) é muito mais fiável e a
-    // consulta é uma fração mínima do custo (a extração é ~87%).
-    modelConsulta: process.env.OPENROUTER_MODEL_CONSULTA || 'google/gemini-2.5-flash',
+    model: process.env.OPENROUTER_MODEL || 'google/gemini-3.1-flash-lite',
+    // Consulta (tool-use), tradução, receitas, perfil. O 2.5-flash-lite era inconsistente a
+    // chamar ferramentas; o 3.1-flash-lite acertou 7/7 perguntas reais.
+    modelConsulta: process.env.OPENROUTER_MODEL_CONSULTA || 'google/gemini-3.1-flash-lite',
     // Extração de fatura por IMAGEM (VLM): modelo mais forte (precisão em
     // térmicas amassadas vale mais que a economia).
-    modelExtracao: process.env.OPENROUTER_MODEL_EXTRACAO || 'google/gemini-3.7-flash',
+    modelExtracao: process.env.OPENROUTER_MODEL_EXTRACAO || 'google/gemini-3.8-flash',
     // RACIOCÍNIO da leitura do talão ('' = não enviar; o modelo usa o seu default, 'medium').
     // 1.ª leitura em 'low' (pensar mais só a tornava lenta); se a soma não fechar com o total, a
     // releitura de correção sobe para 'medium'. Banco de provas 2026-12-15: Conceito §4.6.
@@ -46,7 +47,7 @@ export const config = {
     // (caso real 2026-08-11: job 53 levou 19 s, à beira; o 55 passou e falhou 3×).
     timeoutExtracaoMs: Number(process.env.OPENROUTER_TIMEOUT_EXTRACAO_MS) || 120000,
     // Voz: modelo de transcrição (áudio é sensível; manter um modelo forte).
-    sttModel: process.env.OPENROUTER_STT_MODEL || 'google/gemini-2.5-flash',
+    sttModel: process.env.OPENROUTER_STT_MODEL || 'google/gemini-3.1-flash-lite',
     // Auto-correção da extração: nº MÁXIMO de re-tentativas quando não reconcilia.
     maxCorrecoes: Math.max(0, Number(process.env.OPENROUTER_MAX_CORRECOES ?? 2)),
   },

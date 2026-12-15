@@ -210,6 +210,13 @@ setTimeout(async () => {
   } catch (e) { console.error('[catalogo] aquecer:', e.message); }
 }, 3000).unref();
 
+// Modelos de IA: avisar ANTES de um ser retirado (log + aba Custos do /admin). 1x/dia.
+import('./modelos.js').then(({ verificarModelos }) => {
+  const ver = () => verificarModelos().catch((e) => console.error('[modelos]', e.message));
+  setTimeout(ver, 20000).unref();
+  setInterval(ver, 24 * 3600 * 1000).unref();
+}).catch((e) => console.error('[modelos] não arrancou:', e.message));
+
 // Aquecer a cache do DASHBOARD de gestão (/dash): o cálculo é pesado (~20s, cruza 4,5M do OFF)
 // e fica cacheado 20 min. Aquecer no arranque + refrescar antes de expirar → /dash sempre instantâneo.
 import('./dashboard.js').then(({ panoramaDashboard }) => {

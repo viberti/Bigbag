@@ -6,6 +6,7 @@ import { config } from '../config.js';
 import { parseJsonLoose } from './extract.js';
 import { getPool, parseJsonCol } from '../db.js';
 import { registrarCusto } from '../custo.js';
+import { comReserva } from '../modelos.js';
 import { nutricaoGenerica } from '../normaliza/taco.js';
 
 const PROMPT = `És um extrator de RÓTULOS de produtos de supermercado. Vês uma ou mais fotos do MESMO produto, possivelmente de FACES DIFERENTES (frente, verso, lista de ingredientes, tabela nutricional, código de barras, fundo/aba com a validade). COMBINA a informação de todas as fotos. Descobre o MÁXIMO possível e devolve SÓ um objeto JSON, sem texto à volta:
@@ -87,7 +88,7 @@ export async function extrairProdutoFotos(fotos, { timeoutMs, contexto } = {}) {
       const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
         method: 'POST',
         headers: { Authorization: `Bearer ${config.openrouter.apiKey}`, 'Content-Type': 'application/json', 'X-Title': 'Bigbag' },
-        body: JSON.stringify({ model: config.openrouter.modelExtracao, messages: [{ role: 'user', content }], response_format: { type: 'json_object' }, usage: { include: true } }),
+        body: JSON.stringify({ ...comReserva(config.openrouter.modelExtracao), messages: [{ role: 'user', content }], response_format: { type: 'json_object' }, usage: { include: true } }),
         signal: ctrl.signal,
       });
       if (!res.ok) throw new Error(`OpenRouter ${res.status}`);
@@ -124,7 +125,7 @@ export async function arbitrarMarcaNome({ off, vlm, fotos }, { timeoutMs } = {})
       const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
         method: 'POST',
         headers: { Authorization: `Bearer ${config.openrouter.apiKey}`, 'Content-Type': 'application/json', 'X-Title': 'Bigbag' },
-        body: JSON.stringify({ model: config.openrouter.modelExtracao, messages: [{ role: 'user', content }], response_format: { type: 'json_object' }, usage: { include: true } }),
+        body: JSON.stringify({ ...comReserva(config.openrouter.modelExtracao), messages: [{ role: 'user', content }], response_format: { type: 'json_object' }, usage: { include: true } }),
         signal: ctrl.signal,
       });
       if (!res.ok) throw new Error(`OpenRouter ${res.status}`);
@@ -187,7 +188,7 @@ export async function analisarProduto(p, { timeoutMs } = {}) {
       method: 'POST',
       headers: { Authorization: `Bearer ${config.openrouter.apiKey}`, 'Content-Type': 'application/json', 'X-Title': 'Bigbag' },
       body: JSON.stringify({
-        model: config.openrouter.modelConsulta,
+        ...comReserva(config.openrouter.modelConsulta),
         messages: [
           { role: 'system', content: PROMPT_ANALISE },
           { role: 'user', content: 'Dados do produto:\n' + JSON.stringify(payload, null, 2) },
@@ -238,7 +239,7 @@ export async function caracterizarProdutoNome(nome, { timeoutMs } = {}) {
         method: 'POST',
         headers: { Authorization: `Bearer ${config.openrouter.apiKey}`, 'Content-Type': 'application/json', 'X-Title': 'Bigbag' },
         body: JSON.stringify({
-          model: config.openrouter.modelConsulta,
+          ...comReserva(config.openrouter.modelConsulta),
           messages: [{ role: 'system', content: PROMPT_CARACT }, { role: 'user', content: `Produto: "${nome}"` }],
           response_format: { type: 'json_object' },
           usage: { include: true },
@@ -311,7 +312,7 @@ export async function sugerirNomeCanonico(variantes, { timeoutMs } = {}) {
       method: 'POST',
       headers: { Authorization: `Bearer ${config.openrouter.apiKey}`, 'Content-Type': 'application/json', 'X-Title': 'Bigbag' },
       body: JSON.stringify({
-        model: config.openrouter.modelConsulta,
+        ...comReserva(config.openrouter.modelConsulta),
         messages: [{ role: 'system', content: PROMPT_NOME }, { role: 'user', content: 'Variantes:\n- ' + lista.join('\n- ') }],
         response_format: { type: 'json_object' },
         usage: { include: true },
@@ -341,7 +342,7 @@ export async function lerEanDeFoto(foto, { timeoutMs } = {}) {
     const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
       headers: { Authorization: `Bearer ${config.openrouter.apiKey}`, 'Content-Type': 'application/json', 'X-Title': 'Bigbag' },
-      body: JSON.stringify({ model: config.openrouter.modelExtracao, messages: [{ role: 'user', content }], response_format: { type: 'json_object' }, usage: { include: true } }),
+      body: JSON.stringify({ ...comReserva(config.openrouter.modelExtracao), messages: [{ role: 'user', content }], response_format: { type: 'json_object' }, usage: { include: true } }),
       signal: ctrl.signal,
     });
     if (!res.ok) throw new Error(`OpenRouter ${res.status}`);
@@ -370,7 +371,7 @@ export async function analisarFotoProduto(foto, { timeoutMs } = {}) {
     const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
       headers: { Authorization: `Bearer ${config.openrouter.apiKey}`, 'Content-Type': 'application/json', 'X-Title': 'Bigbag' },
-      body: JSON.stringify({ model: config.openrouter.modelExtracao, messages: [{ role: 'user', content }], response_format: { type: 'json_object' }, usage: { include: true } }),
+      body: JSON.stringify({ ...comReserva(config.openrouter.modelExtracao), messages: [{ role: 'user', content }], response_format: { type: 'json_object' }, usage: { include: true } }),
       signal: ctrl.signal,
     });
     if (!res.ok) throw new Error(`OpenRouter ${res.status}`);

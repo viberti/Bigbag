@@ -32,7 +32,7 @@ MARCA, FORMATO e QUANTIDADE não entram. Só o JSON.`;
 
 // Modelo: provámos que, com a chave canónica, o modelo quase não importa; usa o
 // flash (bom/barato). Trocável por env se preciso.
-const MODELO = process.env.OPENROUTER_MODEL_MESTRE || 'google/gemini-2.5-flash';
+const MODELO = process.env.OPENROUTER_MODEL_MESTRE || 'google/gemini-3.1-flash-lite';
 
 export async function extrairFacetasMestre(descricao, { model, timeoutMs } = {}) {
   const bruto = await chatCompletion({

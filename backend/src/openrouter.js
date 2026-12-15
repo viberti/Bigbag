@@ -3,6 +3,7 @@
 // vai como input_audio base64 — URLs não são suportados para áudio.
 import { config } from './config.js';
 import { registrarCusto } from './custo.js';
+import { comReserva, registrarModeloServido } from './modelos.js';
 
 const BASE = 'https://openrouter.ai/api/v1';
 
@@ -21,7 +22,7 @@ export async function chatCompletion({ messages, model, responseFormat, timeoutM
         'X-Title': 'Bigbag',
       },
       body: JSON.stringify({
-        model: modeloUsado,
+        ...comReserva(modeloUsado),
         messages,
         ...(esforco ? { reasoning: { effort: esforco } } : {}),
         ...(responseFormat ? { response_format: responseFormat } : {}),
@@ -33,7 +34,7 @@ export async function chatCompletion({ messages, model, responseFormat, timeoutM
       throw new Error(`OpenRouter ${res.status}: ${txt.slice(0, 500)}`);
     }
     const data = await res.json();
-    registrarCusto({ contexto, modelo: modeloUsado, usage: data.usage });
+    registrarCusto({ contexto, modelo: registrarModeloServido(modeloUsado, data.model), usage: data.usage });
     return data.choices?.[0]?.message?.content ?? '';
   } finally {
     clearTimeout(t);
@@ -57,7 +58,7 @@ export async function chatCompletionFull({ messages, model, tools, toolChoice, r
         'X-Title': 'Bigbag',
       },
       body: JSON.stringify({
-        model: modeloUsado,
+        ...comReserva(modeloUsado),
         messages,
         ...(tools ? { tools } : {}),
         ...(toolChoice ? { tool_choice: toolChoice } : {}),
@@ -70,7 +71,7 @@ export async function chatCompletionFull({ messages, model, tools, toolChoice, r
       throw new Error(`OpenRouter ${res.status}: ${txt.slice(0, 500)}`);
     }
     const data = await res.json();
-    registrarCusto({ contexto, modelo: modeloUsado, usage: data.usage });
+    registrarCusto({ contexto, modelo: registrarModeloServido(modeloUsado, data.model), usage: data.usage });
     return data.choices?.[0]?.message ?? {};
   } finally {
     clearTimeout(t);

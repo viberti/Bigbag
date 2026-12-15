@@ -5,6 +5,7 @@
 import { config } from '../config.js';
 import { parseJsonLoose } from './extract.js';
 import { registrarCusto } from '../custo.js';
+import { comReserva } from '../modelos.js';
 
 const arr = (x) => (Array.isArray(x) ? x.map((s) => String(s || '').trim()).filter(Boolean) : []);
 function normalizarResumo(j) {
@@ -55,7 +56,7 @@ export async function extrairPerfil(texto, { timeoutMs } = {}) {
       method: 'POST',
       headers: { Authorization: `Bearer ${config.openrouter.apiKey}`, 'Content-Type': 'application/json', 'X-Title': 'Bigbag' },
       body: JSON.stringify({
-        model: config.openrouter.modelConsulta,
+        ...comReserva(config.openrouter.modelConsulta),
         messages: [{ role: 'system', content: PROMPT_PERFIL }, { role: 'user', content: 'PERFIL (texto):\n"""\n' + t.slice(0, 12000) + '\n"""' }],
         response_format: { type: 'json_object' },
         usage: { include: true },
@@ -185,7 +186,7 @@ export async function compararProdutosLLM(produtos, resumo, { timeoutMs } = {}) 
         method: 'POST',
         headers: { Authorization: `Bearer ${config.openrouter.apiKey}`, 'Content-Type': 'application/json', 'X-Title': 'Bigbag' },
         body: JSON.stringify({
-          model: config.openrouter.modelConsulta,
+          ...comReserva(config.openrouter.modelConsulta),
           messages: [
             { role: 'system', content: PROMPT_COMPARAR },
             { role: 'user', content: (resumo ? 'PERFIL DE SAÚDE:\n' + perfilParaTexto(resumo) : 'SEM PERFIL (comparação factual)') + '\n\nPRODUTOS:\n' + JSON.stringify(produtos) },
@@ -221,7 +222,7 @@ export async function avaliarParaPerfil(produto, resumo, { timeoutMs } = {}) {
         method: 'POST',
         headers: { Authorization: `Bearer ${config.openrouter.apiKey}`, 'Content-Type': 'application/json', 'X-Title': 'Bigbag' },
         body: JSON.stringify({
-          model: config.openrouter.modelConsulta,
+          ...comReserva(config.openrouter.modelConsulta),
           messages: [
             { role: 'system', content: PROMPT_AVALIAR },
             { role: 'user', content: 'PERFIL DE SAÚDE:\n' + perfilParaTexto(resumo) + '\n\nPRODUTO:\n' + JSON.stringify(produto) },

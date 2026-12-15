@@ -1210,6 +1210,12 @@ function TabCustos() {
   const t = d?.total || {};
   return (
     <div className="adm-itens">
+      {(d?.avisos_modelos || []).map((a) => (
+        <p key={a.modelo} className="adm-aviso">
+          ⚠️ O modelo <b>{a.modelo}</b> {a.motivo === 'expira' ? `deixa de existir em ${a.ate} (${a.dias} dias)` : 'já não existe no OpenRouter'}.
+          {a.reserva ? <> Até trocar, responde a reserva <b>{a.reserva}</b>.</> : ' Sem reserva: trocar já.'}
+        </p>
+      ))}
       <div className="adm-cards adm-it-cards">
         <div className="adm-card"><span className="adm-card-n">{usd(t.usd)}</span><span className="adm-card-l">gasto na janela</span></div>
         <div className="adm-card"><span className="adm-card-n">{t.chamadas ?? '—'}</span><span className="adm-card-l">chamadas</span></div>

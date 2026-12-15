@@ -19,6 +19,7 @@
 import { getPool } from '../db.js';
 import { config } from '../config.js';
 import { registrarCusto } from '../custo.js';
+import { comReserva } from '../modelos.js';
 
 const _emVoo = new Set();     // EANs com job a correr (dedup de concorrência)
 const _tentadosOff = new Set(); // EANs só-OFF tentados neste processo (sem linha de catálogo p/ marcar)
@@ -42,7 +43,7 @@ async function lerPesoVlm(fotos, nome, marca) {
   const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST',
     headers: { Authorization: `Bearer ${config.openrouter.apiKey}`, 'Content-Type': 'application/json', 'X-Title': 'Bigbag' },
-    body: JSON.stringify({ model: config.openrouter.modelExtracao, messages: [{ role: 'user', content }], response_format: { type: 'json_object' }, usage: { include: true } }),
+    body: JSON.stringify({ ...comReserva(config.openrouter.modelExtracao), messages: [{ role: 'user', content }], response_format: { type: 'json_object' }, usage: { include: true } }),
     signal: AbortSignal.timeout(30000),
   });
   if (!res.ok) throw new Error(`OpenRouter ${res.status}`);

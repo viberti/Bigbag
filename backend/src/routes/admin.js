@@ -25,6 +25,7 @@ import { tituloProduto } from '../normaliza/titulo.js';
 import { grupoDeNome } from '../normaliza/categoria.js';
 import { atualizarConteudoFicha } from '../normaliza/conteudo.js';
 import { panoramaDashboard } from '../dashboard.js';
+import { avisosModelos } from '../modelos.js';
 
 export const adminRouter = Router();
 adminRouter.use(requireAuth); // ANTES de qualquer rota: o Express corre por ordem (teste: rotasProtegidas)
@@ -835,7 +836,7 @@ adminRouter.get('/custos', async (req, res) => {
     const [porDia] = await pool.query(
       `SELECT DATE(criado_em) dia, COUNT(*) chamadas, ROUND(SUM(custo),5) usd
          FROM custo_chamada WHERE 1=1 ${desde} GROUP BY DATE(criado_em) ORDER BY dia`);
-    res.json({ dias, total: tot, geral, por_contexto: porContexto, por_modelo: porModelo, por_dia: porDia });
+    res.json({ dias, total: tot, geral, por_contexto: porContexto, por_modelo: porModelo, por_dia: porDia, avisos_modelos: avisosModelos() });
   } catch (e) {
     console.error('[admin/custos] erro:', e.message);
     res.status(500).json({ erro: 'Falha a carregar custos' });
