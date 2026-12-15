@@ -10,15 +10,27 @@ import { normAlfa as norm } from '../normaliza/categoria.js'; // unificação 20
 const stem = (t) => t.replace(/s$/, '');
 const toks = (s) => [...new Set(norm(s).split(/\s+/).filter((t) => t.length >= 3 && !STOP.has(t)).map(stem))];
 
+// "Chocolate de Leite" não é leite, "Polpa de Tomate" não é tomate: o que vem depois do conector é
+// ingrediente/sabor. Por isso pelo menos uma palavra pedida tem de estar na CABEÇA do nome (antes
+// do 1.º conector). Exceção: cortes, espécies e embalagens ("Filete de Pescada" é pescada).
+const PORCAO = new Set(['filete', 'file', 'peito', 'perna', 'coxa', 'asa', 'bife', 'lombo', 'lombinho', 'posta', 'medalhao', 'costeleta', 'entrecosto',
+  'espetada', 'carne', 'miolo', 'lata', 'pack', 'pacote', 'embalagem', 'garrafa', 'saco', 'caixa', 'duzia', 'cacho', 'rolo', 'capsula', 'saqueta']);
+function cabeca(nome) {
+  const partes = norm(nome).split(/\s(?:de|do|da|dos|das|com|em|para|sabor)\s/);
+  const h = toks(partes[0]);
+  return h.length && h.every((t) => PORCAO.has(t)) ? new Set([...h, ...toks(partes[1] || '')]) : new Set(h);
+}
+
 // O nome da lista casa com um produto comprado? (todos os tokens da lista
-// presentes em QUALQUER um dos textos candidatos do produto)
+// presentes em QUALQUER um dos textos candidatos do produto, um deles na cabeça)
 export function casaNomeLista(nomeLista, candidatos) {
   const alvo = toks(nomeLista);
   if (!alvo.length) return false;
   for (const c of candidatos) {
     if (!c) continue;
     const set = new Set(toks(c));
-    if (alvo.every((t) => set.has(t))) return true;
+    const cab = cabeca(c);
+    if (alvo.every((t) => set.has(t)) && alvo.some((t) => cab.has(t))) return true;
   }
   return false;
 }
@@ -27,7 +39,10 @@ export function casaNomeLista(nomeLista, candidatos) {
 // Vale para TODAS as listas (migr. 099: 'bigbag' e 'simples') de propósito — o que o talão
 // prova que se comprou sai de qualquer lista da casa, não só da do BigBag.
 export async function reconciliarListaComFatura(pool, faturaId) {
-  const [listaItens] = await pool.query("SELECT id, nome FROM lista_item WHERE estado IN ('ativo','carrinho')");
+  // Talão ANTIGO (PDF importado semanas depois) não risca o que se escreveu na lista depois dessa compra.
+  const [listaItens] = await pool.query(
+    `SELECT li.id, li.nome FROM lista_item li JOIN fatura f ON f.id = ?
+      WHERE li.estado IN ('ativo','carrinho') AND DATE(li.criado_em) <= f.data_compra`, [faturaId]);
   if (!listaItens.length) return { comprados: [], restantes: 0 };
   const [produtos] = await pool.query(
     `SELECT i.descricao_original AS d, s.nome_canonico AS c, s.nome_simplificado AS ns
@@ -35,7 +50,10 @@ export async function reconciliarListaComFatura(pool, faturaId) {
       WHERE i.fatura_id = ? AND i.is_non_product = 0`,
     [faturaId],
   );
-  const sai = listaItens.filter((li) => produtos.some((p) => casaNomeLista(li.nome, [p.c, p.ns, p.d])));
+  // a linha crua do talão é abreviada e sem conectores ("CHOC LEITE") → só decide se não houver nome limpo
+  // ou se a sua 1.ª palavra for a pedida ("NUTELLA 400G", cujo nome limpo é "Creme de Avelã")
+  const candidatos = (nome, p) => [p.c, p.ns, !p.c || toks(nome).includes(toks(p.d)[0]) ? p.d : null];
+  const sai = listaItens.filter((li) => produtos.some((p) => casaNomeLista(li.nome, candidatos(li.nome, p))));
   if (sai.length) {
     await pool.query("UPDATE lista_item SET estado = 'comprado', fatura_id = ? WHERE id IN (?)", [faturaId, sai.map((x) => x.id)]);
   }

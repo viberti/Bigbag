@@ -9,18 +9,34 @@ import { extrairFatura, extrairFaturaDeTexto } from './extract.js';
 import { eanValido } from './produto.js';
 import { extrairTextoPdf } from './pdf.js';
 import { preProcessarImagem } from './imagem.js';
-import { distribuirDesconto, validarLinhas, pistaCirurgica } from './reconcile.js';
+import { distribuirDesconto, validarLinhas, pistaCirurgica, problemasLeitura } from './reconcile.js';
+import { talaoSemValores } from './talaoValores.js';
 import { config } from '../config.js';
 import { extrairFormato, precoPorBase } from '../normaliza/formato.js';
 import { normalizarItensFatura, mergeNomesIdenticos, limparSkusOrfaos } from '../normaliza/matcher.js';
 import { recomputarPpbFatura } from '../normaliza/ppb.js';
 import { autoCorrigirOutliers } from '../normaliza/autoCorrige.js';
 
-const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);
+const num = (v) => (v != null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
+
+// Liga cada item antigo que tinha ficha/fotos ao item novo correspondente: mesmo EAN, senão a
+// mesma descrição, senão (texto relido com diferenças) a mesma posição com o mesmo preço.
+// `antigos`/`novos`: [{ id, descricao_original, ean, preco_liquido }] pela ordem do talão. Pura.
+export function religarItens(antigos, novos) {
+  const n = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
+  const pares = new Map();
+  antigos.forEach((a, i) => {
+    const novo = (a.ean && novos.find((x) => x.ean === a.ean))
+      || novos.find((x) => n(x.descricao_original) === n(a.descricao_original))
+      || (antigos.length === novos.length && Number(novos[i].preco_liquido) === Number(a.preco_liquido) ? novos[i] : null);
+    if (novo) pares.set(a.id, novo.id);
+  });
+  return pares;
+}
 
 export async function reprocessarFatura(pool, faturaId) {
   const [[f]] = await pool.query(
-    'SELECT f.ficheiro_original, f.metodo_extracao, l.cadeia FROM fatura f JOIN loja l ON l.id = f.loja_id WHERE f.id = ?',
+    'SELECT f.ficheiro_original, f.metodo_extracao, f.data_compra, l.cadeia FROM fatura f JOIN loja l ON l.id = f.loja_id WHERE f.id = ?',
     [faturaId],
   );
   if (!f?.ficheiro_original) throw new Error('Nota sem ficheiro guardado');
@@ -45,7 +61,6 @@ export async function reprocessarFatura(pool, faturaId) {
     const l = linhas[0];
     return ` ATENÇÃO À LINHA "${l.descricao}": ${l.quantidade} × ${l.preco_unitario} = ${l.esperado}, mas o "valor" lido foi ${l.valor} — corrige para ${l.esperado}.`;
   };
-  const problemas = (r, linhas) => Math.abs(r.discrepancia) + (linhas?.length || 0);
 
   let dados = await reextrair();
   let rec = reconciliar(dados);
@@ -60,7 +75,7 @@ export async function reprocessarFatura(pool, faturaId) {
     } catch {
       break;
     }
-    if (problemas(r2, li2) < problemas(rec, linhasInc)) {
+    if (problemasLeitura(r2, li2) < problemasLeitura(rec, linhasInc)) {
       dados = d2;
       rec = r2;
       linhasInc = li2;
@@ -84,13 +99,23 @@ export async function reprocessarFatura(pool, faturaId) {
     total_impresso: dados.total_impresso,
     itens: dados.itens,
   };
-  const needsReview = !rec.extracaoBate || linhasInc.length > 0;
+  // Releitura VAZIA: nunca trocar itens bons por nada (a transação abaixo apaga os atuais).
+  if (!itens.length || talaoSemValores({ ...dados, itens })) throw new Error('A releitura não trouxe itens nem valores — mantive a leitura anterior');
+  if (dados.total_impresso == null) dados.total_impresso = rec.totalReconciliado;
+  // a data guardada não muda no reprocesso; se a relida não a confirma, fica para rever
+  const dataPorConfirmar = !dados.data_compra || String(dados.data_compra).slice(0, 10) !== String(f.data_compra).slice(0, 10);
+  const needsReview = !rec.extracaoBate || linhasInc.length > 0 || dataPorConfirmar;
 
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
+    const [antigos] = await conn.query(
+      'SELECT id, descricao_original, ean, preco_liquido FROM item WHERE fatura_id = ? ORDER BY id', [faturaId]);
+    const [fichas] = await conn.query('SELECT p.id, p.item_id FROM produto_ean p JOIN item i ON i.id = p.item_id WHERE i.fatura_id = ?', [faturaId]);
+    const [fotos] = await conn.query('SELECT p.id, p.item_id FROM produto_foto p JOIN item i ON i.id = p.item_id WHERE i.fatura_id = ?', [faturaId]);
+    const novos = [];
     // Os itens vão ser substituídos: soltar as referências (ficha/fotos por item)
-    // antes de apagar, senão ficam a apontar para ids que já não existem.
+    // antes de apagar; religam-se aos itens novos logo a seguir (religarItens).
     await conn.query(
       'UPDATE produto_ean SET item_id = NULL WHERE item_id IN (SELECT id FROM (SELECT id FROM item WHERE fatura_id = ?) t)',
       [faturaId],
@@ -102,7 +127,7 @@ export async function reprocessarFatura(pool, faturaId) {
     await conn.query('DELETE FROM item WHERE fatura_id = ?', [faturaId]);
     for (const it of itens) {
       const eanItem = it.ean ? String(it.ean).replace(/\D/g, '') : null;
-      await conn.query(
+      const [ins] = await conn.query(
         `INSERT INTO item (fatura_id, sku_id, descricao_original, ean, linha_peso, quantidade, preco_unitario, preco_liquido,
            preco_por_base, taxa_iva, is_clearance, desconto_direto, is_non_product)
          VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -121,6 +146,14 @@ export async function reprocessarFatura(pool, faturaId) {
           it.is_non_product ? 1 : 0,
         ],
       );
+      novos.push({ id: ins.insertId, descricao_original: it.descricao_original, ean: eanItem && eanValido(eanItem) ? eanItem : null, preco_liquido: it.preco_liquido });
+    }
+    const pares = religarItens(antigos, novos);
+    for (const [tabela, linhas] of [['produto_ean', fichas], ['produto_foto', fotos]]) {
+      for (const l of linhas) {
+        const para = pares.get(l.item_id);
+        if (para) await conn.query(`UPDATE ${tabela} SET item_id = ? WHERE id = ?`, [para, l.id]);
+      }
     }
     const nifComprador = String(dados.nif_comprador || '').replace(/\D/g, '').slice(0, 20) || null;
     const formaPag = ['dinheiro', 'cartao', 'mbway', 'outro'].includes(String(dados.forma_pagamento || '').toLowerCase())

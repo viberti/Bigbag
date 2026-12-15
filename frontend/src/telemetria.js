@@ -2,7 +2,7 @@
 // Só QUAL ação (nome do evento + props mínimas), NUNCA conteúdo. A maioria das
 // funcionalidades já é captada no servidor (cada endpoint) — isto é para as ações
 // que não tocam no backend (trocar de vista, abrir menu/carrinho).
-import { getAuth } from './api.js';
+import { cabecalhosAuth } from './api.js';
 
 const SESSAO = Math.random().toString(36).slice(2, 12); // id da visita (sem fingerprint)
 let fila = [];
@@ -13,11 +13,10 @@ function enviar() {
   if (!fila.length) return;
   const lote = fila;
   fila = [];
-  const auth = getAuth();
   try {
     fetch('/api/telemetria', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(auth ? { Authorization: `Basic ${auth}` } : {}) },
+      headers: { 'Content-Type': 'application/json', ...cabecalhosAuth() },
       body: JSON.stringify({ eventos: lote }),
       keepalive: true,
     }).catch(() => {});

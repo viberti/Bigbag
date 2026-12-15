@@ -244,6 +244,7 @@ function Lista({ sessao, onSair }) {
   const etag = useRef(null);
   const filaRef = useRef(fila); filaRef.current = fila;
   const enviando = useRef(false);
+  const aEnviarRef = useRef(false); // a 1.ª operação da fila está a caminho do servidor
   const remapRef = useRef(ler(K_REMAP, {}));
   const gravador = useRef(null);
   const [perfis, setPerfis] = useState([]);
@@ -276,6 +277,7 @@ function Lista({ sessao, onSair }) {
       while (filaRef.current.length) {
         const op = filaRef.current[0];
         const id = resolverId(op.id, remap);
+        aEnviarRef.current = true;
         try {
           if (op.op === 'add') {
             const r = await adicionar({ nome: op.nome, quantidade: op.quantidade, ean: op.ean });
@@ -293,16 +295,19 @@ function Lista({ sessao, onSair }) {
           else if (op.op === 'nome') await atualizar(id, { nome: op.nome });
           else if (op.op === 'remover') await remover(id);
           else if (op.op === 'concluir') await concluir();
+          else if (op.op === 'limpar') await limpar();
+          else if (op.op === 'restaurar') await restaurar(op.itens.map((x) => ({ id: resolverId(x.id, remap), estado: x.estado })).filter((x) => !ehTmp(x.id)));
         } catch (e) {
           if (e?.message === '401') { onSair(); return; }
           if (/\s4\d\d$/.test(e?.message || '')) { /* pedido inválido → descarta e segue */ }
           else { setOnline(false); return; } // rede/5xx → tenta mais tarde
-        }
+        } finally { aEnviarRef.current = false; }
         const resto = filaRef.current.slice(1).map((x) => ({ ...x, id: resolverId(x.id, remap) }));
         filaRef.current = resto; setFila(resto);
       }
       if (filaRef.current.length) return;
-      if (Object.keys(remap).length) { remapRef.current = {}; gravar(K_REMAP, {}); } // fila vazia → já não há tmp por resolver
+      // fila vazia → só o Desfazer ainda pode referir um tmp; guarda-se o mapa, limitado
+      if (Object.keys(remap).length > 200) { remapRef.current = {}; gravar(K_REMAP, {}); }
       const r = await obterLista(etag.current);
       setOnline(true);
       if (r.naoMudou) return;
@@ -333,7 +338,7 @@ function Lista({ sessao, onSair }) {
   const fazer = useCallback((op) => {
     if (op.id != null) op = { ...op, id: resolverId(op.id, remapRef.current) };
     setItens((xs) => aplicar(xs, op, quem));
-    const nova = enfileirar(filaRef.current, op);
+    const nova = enfileirar(filaRef.current, op, aEnviarRef.current);
     filaRef.current = nova; setFila(nova);
     setTimeout(sincronizar, 0);
   }, [quem, sincronizar]);
@@ -365,23 +370,24 @@ function Lista({ sessao, onSair }) {
   // tirar da lista com Desfazer — usado pelo "−" no mínimo e pelo deslizar para apagar
   function removerItem(it) {
     fazer({ op: 'remover', id: it.id });
-    if (!ehTmp(it.id)) {
-      avisar(t('lista.removido', { nome: nomeTalao(it.nome) }), async () => {
-        try { await restaurar([{ id: it.id, estado: it.estado }]); etag.current = null; sincronizar(); } catch { /* sem rede */ }
-      });
-    }
+    avisar(t('lista.removido', { nome: nomeTalao(it.nome) }), () => {
+      // passa pela fila (a seguir ao 'remover'): funciona sem rede e nunca chega antes dele. Item que
+      // ainda não tinha chegado ao servidor não existe lá → volta a ser adicionado.
+      if (ehTmp(resolverId(it.id, remapRef.current))) juntar(it.nome, it.quantidade || 1, it.ean);
+      else fazer({ op: 'restaurar', itens: [{ ...it, id: resolverId(it.id, remapRef.current) }] });
+      etag.current = null;
+    });
   }
   function tirarRiscados() {
     setMenu(false);
     fazer({ op: 'concluir' }); // ficam como COMPRADOS no histórico (não 'removidos')
   }
-  async function esvaziar() {
+  function esvaziar() {
     setMenu(false);
-    try {
-      const { limpos } = await limpar();
-      setItens([]); etag.current = null;
-      avisar(t('lista.esvaziada'), async () => { try { await restaurar(limpos); etag.current = null; sincronizar(); } catch { /* sem rede */ } });
-    } catch { setOnline(false); }
+    const antes = itens;
+    fazer({ op: 'limpar' });
+    etag.current = null;
+    avisar(t('lista.esvaziada'), () => { fazer({ op: 'restaurar', itens: antes }); etag.current = null; });
   }
 
   // ── autocomplete (genéricos da casa primeiro — vem do servidor) ──

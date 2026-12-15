@@ -336,7 +336,6 @@ const STRINGS = {
     'lista.placeholder': 'Adicionar produto…',
     'lista.adicionar': 'Adicionar',
     'lista.talvez': 'Talvez precise de',
-    'lista.costuma': 'costuma comprar',
     'lista.carrinho': 'No carrinho ({n})',
     'lista.tirarRiscados': 'Tirar os riscados',
     'lista.esvaziar': 'Esvaziar lista',

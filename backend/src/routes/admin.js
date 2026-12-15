@@ -7,10 +7,10 @@
 import { Router } from 'express';
 import { unlink } from 'node:fs/promises';
 import { requireAuth } from '../auth.js';
-import { getPool } from '../db.js';
+import { getPool, parseJsonCol } from '../db.js';
 import { POR_IDENTIFICAR_SQL } from '../criterios.js';
 import { similaridade, razaoCaractere } from '../normaliza/similaridade.js';
-import { mergeNomesIdenticos } from '../normaliza/matcher.js';
+import { mergeNomesIdenticos, fundirSku, limparSkusOrfaos } from '../normaliza/matcher.js';
 import { pistaCirurgica, validarLinhas } from '../ingest/reconcile.js';
 import { reprocessarFatura } from '../ingest/reprocess.js';
 import { recomputarPpbSku } from '../normaliza/ppb.js';
@@ -229,6 +229,15 @@ adminRouter.patch('/fichas/:ean', async (req, res) => {
       vals.push(b.nutricao_confirmada ? 1 : 0);
     }
     if (!sets.length) return res.status(400).json({ erro: 'nada para atualizar' });
+    // o que o operador escreveu fica 'manual' → a re-fusão das fontes nunca o sobrescreve (fichaEan.js)
+    const editados = ['nome', 'marca', 'quantidade', 'categoria', 'ingredientes', 'alergenios', 'nutricao'].filter((c) => c in b);
+    if (editados.length) {
+      const [[at]] = await getPool().query('SELECT fusao FROM produto_ean WHERE ean = ?', [ean]);
+      const fusao = parseJsonCol(at?.fusao) || {};
+      fusao.proveniencia = { ...(fusao.proveniencia || {}), ...Object.fromEntries(editados.map((c) => [c, 'manual'])) };
+      sets.push('fusao = ?');
+      vals.push(JSON.stringify(fusao));
+    }
     vals.push(ean);
     const [r] = await getPool().query(`UPDATE produto_ean SET ${sets.join(', ')} WHERE ean = ?`, vals);
     if (!r.affectedRows) return res.status(404).json({ erro: 'Ficha não encontrada' });
@@ -1057,6 +1066,10 @@ adminRouter.patch('/skus/:id', async (req, res) => {
     if (simplificado !== undefined) { sets.push('nome_simplificado = ?'); args.push(simplificado || null); }
     if (unidade !== undefined) { sets.push('unidade_base = ?'); args.push(unidade); }
     args.push(id);
+    // a unidade vai mesmo mudar → o €/base inferido na unidade antiga deixa de valer
+    if (unidade !== undefined) {
+      await getPool().query('UPDATE item i JOIN sku_normalizado s ON s.id = i.sku_id SET i.ppb_inferido = 0 WHERE s.id = ? AND s.unidade_base <> ?', [id, unidade]);
+    }
     await getPool().query(`UPDATE sku_normalizado SET ${sets.join(', ')} WHERE id = ?`, args);
     // Se a unidade mudou, recomputa o preco_por_base dos itens do SKU (a unidade
     // é autoritativa: café→kg passa todos a €/kg).
@@ -1234,21 +1247,9 @@ adminRouter.post('/skus/merge', async (req, res) => {
       await conn.rollback();
       return res.status(404).json({ erro: 'SKU inexistente' });
     }
-    const [up] = await conn.query('UPDATE item SET sku_id = ? WHERE sku_id = ?', [para, de]);
-    // descricao_original é única no alias → repontar não gera conflito de chave.
-    // PRESERVA os nomes de talão (alias) ligando-os ao SKU que fica → matching futuro intacto.
-    await conn.query("UPDATE sku_alias SET sku_id = ?, origem = 'manual', confianca = 100 WHERE sku_id = ?", [para, de]);
-    // variantes de nome (por EAN/SKU) e fichas por EAN também acompanham o SKU.
-    await conn.query('UPDATE produto_nome SET sku_id = ? WHERE sku_id = ?', [para, de]);
-    await conn.query('UPDATE produto_ean SET sku_id = ? WHERE sku_id = ?', [para, de]);
-    await conn.query('DELETE FROM nome_sugestao WHERE sku_id = ?', [de]); // regenerável
-    // produto_generico tem chave por sku_id: move se o destino não tiver, senão descarta o do 'de'.
-    const [[temGen]] = await conn.query('SELECT 1 AS x FROM produto_generico WHERE sku_id = ? LIMIT 1', [para]);
-    if (temGen) await conn.query('DELETE FROM produto_generico WHERE sku_id = ?', [de]);
-    else await conn.query('UPDATE produto_generico SET sku_id = ? WHERE sku_id = ?', [para, de]);
-    await conn.query('DELETE FROM sku_normalizado WHERE id = ?', [de]);
+    const movidos = await fundirSku(conn, de, para);
     await conn.commit();
-    res.json({ ok: true, itens_movidos: up.affectedRows });
+    res.json({ ok: true, itens_movidos: movidos });
   } catch (e) {
     await conn.rollback();
     console.error('[admin/merge] erro:', e.message);
@@ -1574,15 +1575,11 @@ adminRouter.delete('/faturas/:id', async (req, res) => {
     }
     ficheiro = f.ficheiro_original;
     await conn.query('DELETE FROM revisao WHERE fatura_id = ?', [id]);
+    await conn.query('UPDATE produto_ean SET item_id = NULL WHERE item_id IN (SELECT id FROM item WHERE fatura_id = ?)', [id]);
+    await conn.query('UPDATE produto_foto SET item_id = NULL WHERE item_id IN (SELECT id FROM item WHERE fatura_id = ?)', [id]);
     await conn.query('DELETE FROM item WHERE fatura_id = ?', [id]);
     await conn.query('DELETE FROM fatura WHERE id = ?', [id]);
-    // SKUs que ficaram sem nenhum item → remover (+ os seus aliases)
-    const [orf] = await conn.query('SELECT s.id FROM sku_normalizado s LEFT JOIN item i ON i.sku_id = s.id WHERE i.id IS NULL');
-    const ids = orf.map((o) => o.id);
-    if (ids.length) {
-      await conn.query('DELETE FROM sku_alias WHERE sku_id IN (?)', [ids]);
-      await conn.query('DELETE FROM sku_normalizado WHERE id IN (?)', [ids]);
-    }
+    await limparSkusOrfaos(conn); // SKUs sem itens, exceto os que o operador curou (alias manual)
     // Mestres que ficaram sem nenhum SKU a apontar → remover (de-fragmentação limpa).
     await conn.query('DELETE m FROM produto_mestre m WHERE NOT EXISTS (SELECT 1 FROM sku_normalizado s WHERE s.mestre_id = m.id)');
     await conn.commit();

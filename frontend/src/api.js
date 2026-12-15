@@ -8,11 +8,17 @@ export const getAuth = () => localStorage.getItem(AUTH_KEY);
 export const setAuth = (user, pass) => localStorage.setItem(AUTH_KEY, btoa(`${user}:${pass}`));
 export const clearAuth = () => localStorage.removeItem(AUTH_KEY);
 
+// Cabeçalho de sessão para TODOS os pedidos (o nosso JWT tem prioridade; Basic só nos testes).
+// {} = sem sessão.
+export function cabecalhosAuth() {
+  const token = getToken();
+  if (token) return { Authorization: `Bearer ${token}` };
+  const auth = getAuth();
+  return auth ? { Authorization: `Basic ${auth}` } : {};
+}
+
 export async function call(path, opts = {}) {
-  const headers = { ...(opts.headers || {}) };
-  const token = getToken();                          // o nosso JWT tem prioridade
-  if (token) headers.Authorization = `Bearer ${token}`;
-  else { const auth = getAuth(); if (auth) headers.Authorization = `Basic ${auth}`; }
+  const headers = { ...(opts.headers || {}), ...cabecalhosAuth() };
   const res = await fetch(path, { ...opts, headers });
   if (res.status === 401) { clearToken(); clearAuth(); throw new Error('401'); } // token/credenciais inválidos
   if (res.status === 403) throw new Error('403');                  // autenticado mas SEM acesso

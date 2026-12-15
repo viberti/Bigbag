@@ -1,11 +1,8 @@
-// Cliente da API de exploração (/api/explorar). Reusa a auth Basic do api.js.
-import { getAuth } from './api.js';
+// Cliente da API de exploração (/api/explorar). Reusa a sessão do api.js.
+import { cabecalhosAuth } from './api.js';
 
 async function jget(path) {
-  const headers = {};
-  const auth = getAuth();
-  if (auth) headers.Authorization = `Basic ${auth}`;
-  const res = await fetch(path, { headers });
+  const res = await fetch(path, { headers: cabecalhosAuth() });
   if (!res.ok) {
     const e = new Error(`HTTP ${res.status}`);
     e.status = res.status;

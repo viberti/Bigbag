@@ -77,9 +77,16 @@ export function distribuirDesconto(itens, { descontoGlobal = 0, totalImpresso, i
     iva: ivaAdd, // IVA somado EFETIVO (0 se espúrio) — para precos_com_iva
     totalReconciliado,
     discrepancia,
-    extracaoBate: Math.abs(discrepancia) < 0.015,
+    // sem total impresso não há com que comparar: NÃO é 'bate certo', é 'por confirmar'
+    semTotal: totalImpresso == null,
+    extracaoBate: totalImpresso != null && Math.abs(discrepancia) < 0.015,
   };
 }
+
+// Nota de qualidade de uma leitura (menor = melhor), para escolher entre a 1.ª leitura e as
+// correções. Uma releitura que PERDE o total nunca ganha a uma que o tem.
+export const problemasLeitura = (rec, linhas) =>
+  Math.abs(rec.discrepancia) + (linhas?.length || 0) + (rec.semTotal ? 1e6 : 0);
 
 // Validação POR LINHA — 2.ª camada de qualidade, INDEPENDENTE do total da nota.
 // Quando a linha mostra um multiplicador explícito (preco_unitario != null e

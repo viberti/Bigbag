@@ -16,6 +16,7 @@
 import { similaridadeTermo } from './normaliza/similaridade.js';
 import { facetasDe } from './normaliza/facetas.js';
 import { tokenCasa, singularizar } from './normaliza/categoria.js';
+import { familiaPorNome } from './normaliza/familia.js';
 
 // Limiar do fallback fuzzy: ≥ casa; abaixo ignora (evita falsos positivos).
 const LIMIAR_FUZZY = 0.7;
@@ -46,10 +47,16 @@ const SINONIMOS = {
   pastelaria: ['pastelaria', 'padaria', 'bolo', 'napolitana', 'croissant', 'folhado', 'queque', 'pao de deus'],
 };
 
+// Sinónimo casa no INÍCIO de uma palavra; os curtos ("gin", "porto") só como palavra inteira —
+// senão "gin" apanhava "Original" e os gastos em álcool incluíam sumos.
+export const likesPalavra = (t) => (t.length <= 5 ? [`% ${t} %`, `% ${t}s %`, `% ${t}es %`] : [`% ${t}%`]);
+// texto da coluna com pontuação → espaço e um espaço em cada ponta ("Vinhos/Licores" → " Vinhos Licores ")
+const EM_PALAVRAS = (col) => `CONCAT(' ', REGEXP_REPLACE(COALESCE(${col}, ''), '[^[:alnum:]]+', ' '), ' ')`;
+
 export function expandirAlvo(alvo) {
   const a = normaliza(alvo);
   for (const [chave, termos] of Object.entries(SINONIMOS)) {
-    if (a === chave || a.includes(chave) || chave.includes(a)) return termos;
+    if (a.includes(chave) && !/\b(sem|nao) alcool/.test(a)) return termos;
   }
   return [String(alvo).trim()];
 }
@@ -59,7 +66,6 @@ export function expandirAlvo(alvo) {
 const GRUPO_ALVOS = {
   laticinio: 'lacticinios', laticinios: 'lacticinios', lacticinios: 'lacticinios',
   bebida: 'bebidas', bebidas: 'bebidas',
-  fruta: 'frutas', frutas: 'frutas', legume: 'frutas', legumes: 'frutas', vegetais: 'frutas', verduras: 'frutas',
   carne: 'carne', carnes: 'carne', charcutaria: 'carne',
   peixe: 'peixe', peixes: 'peixe', marisco: 'peixe',
   doce: 'doces', doces: 'doces', snacks: 'doces',
@@ -68,6 +74,19 @@ const GRUPO_ALVOS = {
   mercearia: 'mercearia',
   padaria: 'padaria', cereais: 'padaria',
 };
+
+// O corredor "frutas" junta fruta e vegetais; quem pergunta por "fruta" não quer as batatas.
+const FAMILIA_ALVOS = {
+  fruta: 'fruta', frutas: 'fruta',
+  legume: 'vegetal', legumes: 'vegetal', vegetal: 'vegetal', vegetais: 'vegetal', verdura: 'vegetal', verduras: 'vegetal', hortalicas: 'vegetal',
+};
+async function familiaSkuIds(db, fam) {
+  const [skus] = await db.query("SELECT id, nome_canonico, marca FROM sku_normalizado WHERE grupo = 'frutas'");
+  return skus.filter((s) => {
+    const f = familiaPorNome(s.nome_canonico, s.marca);
+    return f === fam || (fam === 'vegetal' && f === 'conservas_vegetais'); // no corredor dos frescos, "Espargos"/"Cogumelos" são frescos
+  }).map((s) => s.id);
+}
 
 // Facetas como colunas (Taxonomia §11.6): o pedido traz VALORES de faceta
 // ("iogurte magro", "grego de morango") → filtra pelas COLUNAS do Mestre
@@ -123,16 +142,28 @@ async function matchProduto(db, produto) {
   const alvoNorm = normaliza(produto);
   if (GRUPO_ALVOS[alvoNorm]) return { sql: '(s.grupo = ?)', params: [GRUPO_ALVOS[alvoNorm]] };
 
+  if (FAMILIA_ALVOS[alvoNorm] && db) {
+    const ids = await familiaSkuIds(db, FAMILIA_ALVOS[alvoNorm]);
+    if (ids.length) return { sql: `(i.sku_id IN (${ids.map(() => '?').join(',')}))`, params: ids };
+  }
+
   const termos = expandirAlvo(produto);
   if (termos.length > 1) {
     // categoria ampla com sinónimos (ex.: álcool) — mantém o LIKE expandido
     const conds = [], params = [];
     for (const t of termos) {
-      const like = `%${t}%`;
-      conds.push('(s.nome_canonico LIKE ? OR s.marca LIKE ? OR s.categoria LIKE ? OR i.descricao_original LIKE ?)');
-      params.push(like, like, like, like);
+      for (const like of likesPalavra(t)) {
+        for (const col of ['s.nome_canonico', 's.categoria', 'i.descricao_original']) {
+          conds.push(`${EM_PALAVRAS(col)} LIKE ?`);
+          params.push(like);
+        }
+      }
     }
-    return { sql: `(${conds.join(' OR ')})`, params };
+    let sql = `(${conds.join(' OR ')})`;
+    if (termos.includes('alcoolic')) { // "Bebidas Não Alcoólicas", "Cerveja sem Álcool"
+      sql = `(${sql} AND CONCAT_WS(' ', s.nome_canonico, s.categoria) NOT LIKE '%não alcoólic%' AND CONCAT_WS(' ', s.nome_canonico, i.descricao_original) NOT LIKE '%sem álcool%')`;
+    }
+    return { sql, params };
   }
 
   if (db) {
@@ -144,9 +175,14 @@ async function matchProduto(db, produto) {
     const fz = await resolverFuzzy(db, produto);
     if (fz.length) return { sql: `(i.sku_id IN (${fz.map(() => '?').join(',')}))`, params: fz };
   }
-  // último recurso: substring (cobre itens sem SKU / nomes só na descrição crua)
-  const like = `%${String(produto).trim()}%`;
-  return { sql: '(s.nome_canonico LIKE ? OR s.marca LIKE ? OR s.categoria LIKE ? OR i.descricao_original LIKE ?)', params: [like, like, like, like] };
+  // último recurso: palavras do texto (cobre itens sem SKU / nomes só na descrição crua) — nunca a
+  // meio de uma palavra ("gin" ≠ "Original")
+  const likes = likesPalavra(normaliza(produto).replace(/[^a-z0-9]+/g, ' ').trim());
+  const cols = ['s.nome_canonico', 's.marca', 's.categoria', 'i.descricao_original'];
+  return {
+    sql: `(${cols.flatMap((c) => likes.map(() => `${EM_PALAVRAS(c)} LIKE ?`)).join(' OR ')})`,
+    params: cols.flatMap(() => likes),
+  };
 }
 
 // Encontra sku_ids cujo nome canónico se PARECE com o termo (Levenshtein), mas

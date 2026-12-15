@@ -6,7 +6,7 @@
 // Cresce com o uso: cada consulta externa (OFF/catálogo) é persistida no servidor
 // (consultarOuGuardar) e entra aqui na sincronização seguinte.
 import { txStore } from './dbLocal.js';
-import { getAuth } from './api.js';
+import { cabecalhosAuth } from './api.js';
 
 const KEY_TS = 'bb_base_sync_ts';
 const KEY_CURSOR = 'bb_base_cat_cursor';
@@ -52,12 +52,12 @@ export async function sincronizarBaseLocal({ forcar = false } = {}) {
     }
     const agora = Date.now();
     if (!forcar && agora - (Number(localStorage.getItem(KEY_TS)) || 0) < INTERVALO_MS) return;
-    const auth = getAuth();
-    if (!auth) return;
+    const auth = cabecalhosAuth();
+    if (!auth.Authorization) return;
     let cursor = Number(localStorage.getItem(KEY_CURSOR)) || 0;
     for (let i = 0; i < 10; i++) {
       const r = await fetch(`/api/produto/base-local?catalogo_desde_id=${cursor}`, {
-        headers: { Authorization: `Basic ${auth}` },
+        headers: auth,
       });
       if (!r.ok) return;
       const d = await r.json();
@@ -95,12 +95,12 @@ export async function sincronizarFichasBulk({ forcar = false } = {}) {
     }
     const agora = Date.now();
     if (!forcar && agora - (Number(localStorage.getItem(KEY_BULK_TS)) || 0) < INTERVALO_MS) return;
-    const auth = getAuth();
-    if (!auth) return;
+    const auth = cabecalhosAuth();
+    if (!auth.Authorization) return;
     let cursor = Number(localStorage.getItem(KEY_BULK_CURSOR)) || 0;
     for (let i = 0; i < 30; i++) {
       const r = await fetch(`/api/produto/base-local-fichas?desde_seq=${cursor}`, {
-        headers: { Authorization: `Basic ${auth}` },
+        headers: auth,
       });
       if (!r.ok) return;
       const d = await r.json();
@@ -124,11 +124,11 @@ export async function sincronizarFichasBulk({ forcar = false } = {}) {
 // ao servidor (miss). Mede a taxa de acerto e, pelos misses, o que falta (LIDL/ALDI). F&F.
 export function registarHitLocal(ean, hit, origem = 'scan') {
   try {
-    const auth = getAuth();
-    if (!auth) return;
+    const auth = cabecalhosAuth();
+    if (!auth.Authorization) return;
     fetch('/api/produto/local-hit', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Basic ${auth}` },
+      headers: { 'Content-Type': 'application/json', ...auth },
       body: JSON.stringify({ ean: String(ean || ''), hit: !!hit, origem }),
     }).catch(() => {});
   } catch {

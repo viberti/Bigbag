@@ -8,12 +8,12 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { norm as normCat, singularizar, grupoDeNome, seccaoLista } from '../../../backend/src/normaliza/categoria.js';
 import { parseDia } from '../../../backend/src/normaliza/dia.js';
 import {
-  verificarSessao, setAuth, clearAuth, enviarFatura,
-  obterLista, atualizarListaItem, listarNotas, listarJobsNota, repetirLeitura, detalhesNota, resumoGastos, gastosCategoria, listarDespensa, removerDespensa,
+  verificarSessao, setAuth, clearAuth,
+  obterLista, listarNotas, listarJobsNota, repetirLeitura, detalhesNota, resumoGastos, gastosCategoria, listarDespensa, removerDespensa,
   listarHistoricoProduto, registarHistoricoProduto, infoProduto, analiseProduto,
   avaliacaoPersonalizada, alternativasProduto, compararProdutos, consultarProdutoNome, consultarProdutoEan,
   listarPerfis, ativarPerfil, carregarPerfil, salvarSaude, matchFoto, vozParaProduto, buscarProduto, identificarProduto,
-  adicionarListaItem, adicionarListaLote, vozParaLista, removerListaItem, autocompleteProduto,
+  adicionarListaLote, vozParaLista, autocompleteProduto,
   adotarPorNome, definirPais, sugestoesLista, refeicoesLista, carregarHabituais, variantesLista,
   sugerirReceitas, avaliarReceita, receitasGostei,
   importarReceitaUrl, listarReceitasImportadas, apagarReceitaImportada,
@@ -25,6 +25,8 @@ import { fichaLocal, sincronizarFichasBulk, registarHitLocal } from '../baseLoca
 import { sincronizarCompras, buscarCompras, sugestoesCompras, normBusca } from '../compras.js';
 import { limparMarca, nomeTalao, formatoProduto, agregarItensTalao } from '../produtoDisplay.js';
 import { setMoeda as setMoedaLista, agruparSec, fmtMedida, fmtTamanho, ehOvoDuzia, precoLista } from '../listaFormato.js';
+import { lerLista, mudar, juntar as juntarFila, despachar } from './listaFila.js';
+import { enviarTalao, repetirTalao, descartarTalao, taloesPorEnviar } from './talaoEnvio.js';
 import { ICON } from './icons.js';
 import { BIGBAG_MARK } from './brand.js';
 import { login as loginLocal, logout as logoutLocal, getToken } from '../auth/local.js';
@@ -128,13 +130,27 @@ function Nav({ cur, go, cmpCheio, onLimite, onScan, scanTitle }) {
 }
 
 /* ── auth ────────────────────────────────────────────────────────────────── */
+const K_SESSAO = 'bb_v2_sessao';
+const lerSessao = () => { try { return JSON.parse(localStorage.getItem(K_SESSAO)); } catch { return null; } };
+const guardarSessao = (s) => { try { if (s) localStorage.setItem(K_SESSAO, JSON.stringify(s)); else localStorage.removeItem(K_SESSAO); } catch { /* privado */ } };
+
 export default function AppV2() {
   const [sessao, setSessao] = useState(undefined);
   useEffect(() => {
-    verificarSessao().then((s) => { setMoeda(s?.user?.moeda); setSessao(s); }).catch((e) => setSessao(String(e?.message) === '403' ? { semAcesso: true } : null));
+    verificarSessao().then((s) => { setMoeda(s?.user?.moeda); setSessao(s); }).catch((e) => {
+      const m = String(e?.message);
+      if (m === '403') return setSessao({ semAcesso: true });
+      if (m === '401') { guardarSessao(null); return setSessao(null); }
+      // sem rede/servidor em baixo ≠ sem sessão: abre com a última sessão conhecida (a lista e as
+      // fichas guardadas funcionam offline); quem decide o acesso continua a ser o servidor
+      const ultima = lerSessao();
+      setMoeda(ultima?.user?.moeda);
+      setSessao(ultima);
+    });
   }, []);
+  useEffect(() => { if (sessao?.user) guardarSessao(sessao); }, [sessao]);
   // sair: limpa o token (e o test-auth) e volta ao login.
-  const sair = () => { logoutLocal(); clearAuth(); setSessao(null); window.location.replace('/'); };
+  const sair = () => { logoutLocal(); clearAuth(); guardarSessao(null); setSessao(null); window.location.replace('/'); };
   if (sessao === undefined) return <div className="v2"><div className="v2-load">…</div></div>;
   if (sessao?.semAcesso) return <SemAcesso onSair={sair} />;
   if (!sessao) return <LoginV2 onEntrar={setSessao} />;
@@ -588,8 +604,14 @@ function Lista({ go, back, destaque }) {
   const [destaqueAlvo, setDestaqueAlvo] = useState(destaque ? { ean: String(destaque) } : null);
   const [destaqueId, setDestaqueId] = useState(null);
   const destRef = useRef(null);
-  const carregar = useCallback(() => { obterLista().then((d) => setItens(d.itens || [])).catch(() => setItens([])); }, []);
-  useEffect(() => { carregar(); }, [carregar]);
+  // sem rede mostra a última lista conhecida + o que falta enviar (listaFila.js), nunca uma lista vazia
+  const [semRede, setSemRede] = useState(false);
+  const carregar = useCallback(() => lerLista().then((d) => { setItens(d.itens); setSemRede(d.offline); }), []);
+  useEffect(() => {
+    carregar();
+    window.addEventListener('online', carregar);
+    return () => window.removeEventListener('online', carregar);
+  }, [carregar]);
   // descoberta carrega ao abrir a tela (as receitas chegam quando chegarem — não bloqueia).
   const carregarDescoberta = useCallback(() => {
     sugestoesLista().then((s) => setSugCad(s || [])).catch(() => setSugCad([]));
@@ -620,9 +642,18 @@ function Lista({ go, back, destaque }) {
     // não-peso → PREÇO DO PACOTE pago (preco_pago) × quantidade; €/base só p/ peso (coerente c/ precoLista)
     return a + (Number(b.preco_pago ?? b.preco_mercado ?? b.melhor_preco ?? b.preco_ref) || 0) * (b.quantidade || 1);
   }, 0);
+  // Adicionar: numa só ida quando há rede e nada pendente (o /lote devolve a lista já com preços);
+  // senão entra na fila offline e aparece na mesma.
+  async function juntarNaLista(produtos) {
+    if (await despachar()) {
+      try { const r = await adicionarListaLote(produtos); if (r?.itens) { setItens(r.itens); return; } }
+      catch (e) { if (/\s4\d\d$/.test(e?.message || '')) { setAviso('Falha ao adicionar.'); carregar(); return; } await juntarFila(produtos); }
+    } else await juntarFila(produtos);
+    carregar();
+  }
   async function delta(it, d) {
     setItens((xs) => xs.map((x) => (x.id === it.id ? { ...x, quantidade: Math.max(1, (x.quantidade || 1) + d) } : x)));
-    try { await atualizarListaItem(it.id, { inc: d }); } catch { carregar(); }
+    mudar({ op: 'inc', id: it.id, inc: d });
   }
   async function deltaMedida(it, dir) { // stepper de PESO: passo de 500 g, alinhado à grelha de meio-quilo (mín. 500 g)
     const STEP = 0.5;
@@ -633,21 +664,21 @@ function Lista({ go, back, destaque }) {
       : Math.max(STEP, (Math.ceil(atual / STEP - 1e-9) - 1) * STEP);
     const v = Math.round(nv * 1000) / 1000;
     setItens((xs) => xs.map((x) => (x.id === it.id ? { ...x, qtd_medida: v, medida_derivada: false } : x)));
-    try { await atualizarListaItem(it.id, { qtd_medida: v, unidade: it.unidade || 'kg' }); } catch { carregar(); }
+    mudar({ op: 'medida', id: it.id, qtd_medida: v, unidade: it.unidade || 'kg' });
   }
   async function levar(it) { // chip "levar N": põe a quantidade habitual da casa num toque
     const q = Math.max(1, Number(it.qtd_habitual) || 1);
     setItens((xs) => xs.map((x) => (x.id === it.id ? { ...x, quantidade: q } : x)));
-    try { await atualizarListaItem(it.id, { quantidade: q }); } catch { carregar(); }
+    mudar({ op: 'qtd', id: it.id, quantidade: q });
   }
   async function escolherVariante(it, v) { // seletor "N formas": concretiza o item na variante escolhida
     setVariantesItem(null);
     setItens((xs) => xs.map((x) => (x.id === it.id ? { ...x, nome: v.nome } : x)));
-    try { await atualizarListaItem(it.id, { nome: v.nome }); } catch { /* outbox */ } carregar();
+    await mudar({ op: 'nome', id: it.id, nome: v.nome }); carregar();
   }
   async function remover(it) { // swipe-para-apagar (otimista; reverte se falhar)
     setItens((xs) => xs.filter((x) => x.id !== it.id));
-    try { await removerListaItem(it.id); } catch { carregar(); }
+    mudar({ op: 'remover', id: it.id });
   }
   // VOZ → LISTA: grava, transcreve para itens (vozParaLista) e adiciona — SEM "Adicionei…" e
   // SEM espera: assim que a transcrição volta, os itens aparecem JÁ (otimista, secção pelo nome
@@ -673,8 +704,7 @@ function Lista({ go, back, destaque }) {
             ...produtos.map((p, i) => ({ id: base - i, nome: p.nome, quantidade: p.quantidade || 1, estado: 'ativo', adicionado_por: ativoNome, grupo: grupoDeNome(p.nome), _otimista: true })),
             ...(xs || []),
           ]);
-          try { const r = await adicionarListaLote(produtos); if (r?.itens) setItens(r.itens); else carregar(); }
-          catch { carregar(); } // falhou a gravar → repõe o estado real do servidor
+          await juntarNaLista(produtos);
         } catch { setProc(false); setAviso('Falha ao ouvir. Tente de novo.'); }
       };
       mrRef.current = mr; mr.start(); setGravando(true);
@@ -692,12 +722,14 @@ function Lista({ go, back, destaque }) {
   }
   async function escolherSug(s) { // tocar numa sugestão (genérico ou específico)
     setTxt(''); setSug([]); setAviso('');
-    try { await adicionarListaItem({ nome: s.nome, ...(s.ean ? { ean: s.ean } : {}) }); setDestaqueAlvo(s.ean ? { ean: String(s.ean) } : { nome: nomeTalao(s.nome).toLowerCase() }); carregar(); } catch { setAviso('Falha ao adicionar.'); }
+    setDestaqueAlvo(s.ean ? { ean: String(s.ean) } : { nome: nomeTalao(s.nome).toLowerCase() });
+    await juntarNaLista([{ nome: s.nome, ean: s.ean }]);
   }
   async function enviarTexto(e) {
     e?.preventDefault(); const nome = txt.trim(); if (!nome) return;
     setTxt(''); setSug([]); setAviso('');
-    try { await adicionarListaItem({ nome }); setDestaqueAlvo({ nome: nomeTalao(nome).toLowerCase() }); carregar(); } catch { setAviso('Falha ao adicionar.'); }
+    setDestaqueAlvo({ nome: nomeTalao(nome).toLowerCase() });
+    await juntarNaLista([{ nome }]);
   }
   // DESCOBERTA → adicionar: uma sugestão de cadência, todas de uma vez, ou um nome solto
   // (item em falta de uma receita / produto habitual).
@@ -708,15 +740,15 @@ function Lista({ go, back, destaque }) {
     setDestaqueAlvo({ nome: nomeTalao(nome).toLowerCase() });
     // /lote DEVOLVE a lista RESOLVIDA (com o PREÇO-FACTO casado pelo histórico) num só round-trip →
     // o item entra COM preço, sem depender de um GET separado (que deixava a recomendação sem preço).
-    try { const res = await adicionarListaLote([{ nome, quantidade: q }]); if (res?.itens) setItens(res.itens); else carregar(); }
-    catch { setAviso('Falha ao adicionar.'); carregar(); }
+    await juntarNaLista([{ nome, quantidade: q }]);
   }
   async function addNome(nome) {
-    try { await adicionarListaItem({ nome }); setDestaqueAlvo({ nome: nomeTalao(nome).toLowerCase() }); carregar(); } catch { setAviso('Falha ao adicionar.'); }
+    setDestaqueAlvo({ nome: nomeTalao(nome).toLowerCase() });
+    await juntarNaLista([{ nome }]);
   }
   async function addTodosHabituais(nomes) { // estado vazio → "juntar todos" os habituais de uma vez
     if (!nomes?.length) return;
-    try { const r = await adicionarListaLote(nomes.map((n) => ({ nome: n }))); if (r?.itens) setItens(r.itens); else carregar(); } catch { carregar(); }
+    await juntarNaLista(nomes.map((n) => ({ nome: n })));
   }
   // MEMBROS (perfis) → cor estável por membro; o ativo é "quem apanha".
   const [perfis, setPerfis] = useState([]);
@@ -737,11 +769,11 @@ function Lista({ go, back, destaque }) {
       setTimeout(() => {
         setItens((xs) => xs.map((x) => (x.id === it.id ? { ...x, estado: 'carrinho', marcado_por: ativoNome } : x)));
         setPicando((p) => { const n = { ...p }; delete n[it.id]; return n; });
-        atualizarListaItem(it.id, { marcado: true }).catch(() => carregar());
+        mudar({ op: 'marcar', id: it.id, marcado: true });
       }, 360);
     } else { // des-marcar (tocar no item do carrinho) → volta JÁ a ativo
       setItens((xs) => xs.map((x) => (x.id === it.id ? { ...x, estado: 'ativo', marcado_por: null } : x)));
-      atualizarListaItem(it.id, { marcado: false }).catch(() => carregar());
+      mudar({ op: 'marcar', id: it.id, marcado: false });
     }
   }
   const carrinho = (itens || []).filter((i) => i.estado === 'carrinho');
@@ -850,7 +882,7 @@ function Lista({ go, back, destaque }) {
             </form>
           </div>
         )}
-        {aviso && <div className="addlegend" style={{ justifyContent: 'center', color: 'var(--ink-2)' }}>{aviso}</div>}
+        {(aviso || semRede) && <div className="addlegend" style={{ justifyContent: 'center', color: 'var(--ink-2)' }}>{aviso || 'Sem internet — o que você mudar fica guardado e segue depois.'}</div>}
         <div className="addbar">
           {/* o scan da lista vem do botão central da régua (Nav → paraLista) — sem ícone próprio aqui */}
           <button className="addfab hab" title="Habituais — produtos que costuma comprar" onClick={() => setHabAberto(true)}><Ico name="list" size={23} stroke={2} color="#3f7a3f" /></button>
@@ -1447,9 +1479,14 @@ function Notas({ go, back, partilhado, scanNotas }) {
   const [jobs, setJobs] = useState([]);             // leituras em curso/falhadas (cartões)
   const fileRef = useRef(null);
   const partilhadoEnviado = useRef(false);
-  const terminadosVistos = useRef(0);
-  const carregar = useCallback(() => { listarNotas().then(setNotas).catch(() => setNotas([])); }, []);
-  const carregarJobs = useCallback(() => listarJobsNota().then(setJobs).catch(() => {}), []);
+  const terminadosVistos = useRef(new Set());
+  const carregar = useCallback(() => { listarNotas().then(setNotas).catch(() => setNotas((ns) => ns || [])); }, []);
+  // os que ainda estão no telefone (por enviar) + os do servidor
+  const carregarJobs = useCallback(async () => {
+    const doServidor = await listarJobsNota().catch(() => null);
+    const locais = await taloesPorEnviar();
+    setJobs((js) => [...locais, ...(doServidor || js.filter((j) => !j.local))]);
+  }, []);
   useEffect(() => { carregar(); carregarJobs(); }, [carregar, carregarJobs]);
   // Enquanto houver leitura 'em_analise', faz polling dos jobs (o resultado vem ter com o utilizador).
   useEffect(() => {
@@ -1459,21 +1496,23 @@ function Notas({ go, back, partilhado, scanNotas }) {
   }, [jobs, carregarJobs]);
   // Quando uma leitura TERMINA (pronto/precisa_revisao), recarrega as notas → o talão lido aparece sozinho.
   useEffect(() => {
-    const fim = jobs.filter((j) => j.estado === 'pronto' || j.estado === 'precisa_revisao').length;
-    if (fim > terminadosVistos.current) { terminadosVistos.current = fim; carregar(); }
+    // por ID, não por contagem: os terminados saem da resposta ao fim de 3 min e a conta enganava-se
+    const novos = jobs.filter((j) => (j.estado === 'pronto' || j.estado === 'precisa_revisao') && !terminadosVistos.current.has(j.id));
+    if (novos.length) { novos.forEach((j) => terminadosVistos.current.add(j.id)); carregar(); }
   }, [jobs, carregar]);
   const enviar = useCallback(async (f) => {
     if (!f) return;
     // RESPOSTA IMEDIATA: cartão otimista "Em análise" na hora; o VLM corre em fundo no servidor.
-    const tmpId = `tmp-${Date.now()}`;
-    setJobs((js) => [{ id: tmpId, estado: 'em_analise', loja_nome: null }, ...js]);
-    try { await enviarFatura(f, 'v2'); } catch { /* a varredura do servidor recupera o ficheiro guardado */ }
-    carregarJobs(); // troca o cartão temporário pelo job real do servidor
+    // A foto fica guardada no telefone até o servidor a confirmar (talaoEnvio.js).
+    const envio = enviarTalao(f, 'v2');
+    carregarJobs();
+    await envio;
+    carregarJobs(); // troca o cartão local pelo job real do servidor (ou mostra "não enviado")
   }, [carregarJobs]);
   async function lerTalao(e) { const f = e.target.files?.[0]; e.target.value = ''; await enviar(f); }
-  const repetir = useCallback(async (id) => {
+  const repetir = useCallback(async (id, local) => {
     setJobs((js) => js.map((j) => (j.id === id ? { ...j, estado: 'em_analise' } : j)));
-    try { await repetirLeitura(id); } catch { /* noop */ }
+    try { await (local ? repetirTalao(id, 'v2') : repetirLeitura(id)); } catch { /* noop */ }
     carregarJobs();
   }, [carregarJobs]);
   // a régua de navegação dispara o "ler talão" pelo scan central (abre a câmara nativa).
@@ -1533,8 +1572,9 @@ function Notas({ go, back, partilhado, scanNotas }) {
             ) : (
               <>
                 <span className="jc-fail"><Ico name="close" size={17} stroke={2.6} /></span>
-                <div className="jc-b"><div className="jc-t">Não consegui ler</div><div className="jc-s">{j.erro || 'tente outra foto ou repita'}</div></div>
-                <button className="jc-retry" onClick={() => repetir(j.id)}>Repetir</button>
+                <div className="jc-b"><div className="jc-t">{j.local ? 'Talão não enviado' : 'Não consegui ler'}</div><div className="jc-s">{j.local ? 'a foto está guardada no celular — repita quando tiver internet' : (j.erro || 'tente outra foto ou repita')}</div></div>
+                {j.local && <button className="jc-retry jc-sec" onClick={() => descartarTalao(j.id).then(carregarJobs)}>Descartar</button>}
+                <button className="jc-retry" onClick={() => repetir(j.id, j.local)}>Repetir</button>
               </>
             )}
           </div>
@@ -2792,7 +2832,7 @@ function Scanner({ go, back, somente, itemId, nomeItem, paraLista, paraComparar,
         const ptOk = fl.origem === 'pt_cat' || fl.origem === 'uso';
         if (ptOk) {
           if (paraComparar) { addCmp({ ean: cod, nome: fl.nome }); back(); return; }
-          try { await adicionarListaItem({ nome: fl.nome, ean: cod }); } catch { /* outbox/sync apanha */ }
+          await juntarFila([{ nome: fl.nome, ean: cod }]);
           go('lista', { destaque: cod }); return; // adicionado → volta à lista, com o item EM DESTAQUE
         }
       }
@@ -2803,7 +2843,7 @@ function Scanner({ go, back, somente, itemId, nomeItem, paraLista, paraComparar,
       if (paraLista) {
         let nmL = null;
         try { const c = await consultarProdutoEan(cod, { pt: true }); nmL = c?.nome || null; } catch { /* offline → foto */ }
-        if (nmL) { try { await adicionarListaItem({ nome: nmL, ean: cod }); } catch { /* outbox apanha */ } go('lista', { destaque: cod }); return; } // adicionado → volta à lista, item EM DESTAQUE
+        if (nmL) { await juntarFila([{ nome: nmL, ean: cod }]); go('lista', { destaque: cod }); return; } // adicionado → volta à lista, item EM DESTAQUE
         setRegisto({ ean: cod, fotos: [], naoLido: true }); return;
       }
       const info = await infoProduto({ ean: cod });
@@ -2868,7 +2908,7 @@ function Scanner({ go, back, somente, itemId, nomeItem, paraLista, paraComparar,
       const r = await identificarProduto({ ean: registo.ean, fotos: registo.fotos });
       const nm = r?.vlm?.nome || r?.off?.nome || 'Produto';
       if (paraComparar) { addCmp({ ean: registo.ean, nome: nm }); back(); } // junta e volta já à Comparar
-      else if (paraLista) { try { await adicionarListaItem({ nome: nm, ean: registo.ean }); } catch { /* outbox/sync apanha */ } setRegisto(null); go('lista', { destaque: registo.ean }); } // adicionado → volta à lista, item EM DESTAQUE
+      else if (paraLista) { await juntarFila([{ nome: nm, ean: registo.ean }]); setRegisto(null); go('lista', { destaque: registo.ean }); } // adicionado → volta à lista, item EM DESTAQUE
       else go('ficha', { ean: registo.ean, nome: nm }, { replace: true }); // passa o nome → a ficha não pisca "sem nome"
     } catch { setRegBusy(false); setRegisto((r) => r && { ...r, erro: true }); }
   }

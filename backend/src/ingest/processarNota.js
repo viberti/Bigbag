@@ -8,7 +8,7 @@ import { config } from '../config.js';
 import { extrairFatura, extrairFaturaDeTexto } from './extract.js';
 import { extrairTextoPdf } from './pdf.js';
 import { preProcessarImagem } from './imagem.js';
-import { distribuirDesconto, pistaCirurgica, validarLinhas } from './reconcile.js';
+import { distribuirDesconto, pistaCirurgica, validarLinhas, problemasLeitura } from './reconcile.js';
 import { persistirFatura } from './persist.js';
 import { extrairFormato, precoPorBase } from '../normaliza/formato.js';
 import { normalizarItensFatura, mergeNomesIdenticos } from '../normaliza/matcher.js';
@@ -51,7 +51,6 @@ export async function processarNotaDeFicheiro(
     const l = linhas[0];
     return ` ATENÇÃO À LINHA "${l.descricao}": quantidade ${l.quantidade} × unitário ${l.preco_unitario} = ${l.esperado}, mas o "valor" lido foi ${l.valor}. O "valor" é o TOTAL da linha — corrige para ${l.esperado} (ou relê a quantidade/unitário).`;
   };
-  const problemas = (r, linhas) => Math.abs(r.discrepancia) + (linhas?.length || 0);
 
   let dados = await reextrair();
   let rec = reconciliar(dados);
@@ -67,7 +66,7 @@ export async function processarNotaDeFicheiro(
     } catch {
       break;
     }
-    if (problemas(rec2, linhasInc2) < problemas(rec, linhasInc)) {
+    if (problemasLeitura(rec2, linhasInc2) < problemasLeitura(rec, linhasInc)) {
       dados = dados2;
       rec = rec2;
       linhasInc = linhasInc2;
@@ -101,6 +100,10 @@ export async function processarNotaDeFicheiro(
     err.semRetry = true;
     throw err;
   }
+
+  // Total ILEGÍVEL (rodapé cortado): guardar 0,00 € escondia a compra dos gastos. Vale a soma
+  // das linhas, marcada para revisão (extracaoBate=false); o null original fica no extracaoJson.
+  if (dados.total_impresso == null) dados.total_impresso = rec.totalReconciliado;
 
   // 2) persistir (com deduplicação) — a imagem já foi gravada pelo chamador
   // Data implausível (ano/dia mal lido numa foto cortada) → NÃO aceitar em silêncio: a
@@ -185,14 +188,15 @@ export async function posPersistencia(pool, fatura_id, { cadeia } = {}) {
     console.error('[nota] verificar nomes:', e.message);
     verificacao = { estado: 'nao_verificado', corrigidos: [], erro: String(e.message || e).slice(0, 200) };
   }
-  await recomputarPpbFatura(pool, fatura_id).catch((e) => console.error('[nota] recomputar ppb:', e.message));
-  await autoCorrigirOutliers(pool, { aplicar: true }).catch((e) => console.error('[nota] auto-correção ppb:', e.message));
   try {
     const [skuRows] = await pool.query(
       'SELECT DISTINCT s.nome_canonico FROM item i JOIN sku_normalizado s ON s.id = i.sku_id WHERE i.fatura_id = ?',
       [fatura_id]);
     await mergeNomesIdenticos(pool, new Set(skuRows.map((r) => r.nome_canonico)));
   } catch (e) { console.error('[nota] merge idênticos:', e.message); }
+  // DEPOIS da fusão: o €/base tem de seguir a unidade do SKU que ficou (senão €/un entra na série €/kg)
+  await recomputarPpbFatura(pool, fatura_id).catch((e) => console.error('[nota] recomputar ppb:', e.message));
+  await autoCorrigirOutliers(pool, { aplicar: true }).catch((e) => console.error('[nota] auto-correção ppb:', e.message));
   await enriquecerEansFatura(pool, fatura_id).catch((e) => console.error('[nota] enriquecer eans:', e.message));
   let listaRec = null;
   try {

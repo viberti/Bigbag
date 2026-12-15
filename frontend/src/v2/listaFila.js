@@ -1,0 +1,84 @@
+// Fila offline da lista na v2: cada mudança entra na fila (localStorage) e segue por ordem; sem rede
+// fica guardada e é enviada na próxima vez. Mesmas regras da app "Lista" (lista/estado.js).
+import { adicionarListaItem, atualizarListaItem, removerListaItem, obterLista } from '../api.js';
+import { enfileirar, aplicar } from '../lista/estado.js';
+import { resolverId } from '../listaOutbox.js';
+
+const K_FILA = 'bb_v2_lista_fila', K_CACHE = 'bb_v2_lista_cache';
+const ler = (k) => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch { return []; } };
+const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sem espaço */ } };
+
+let fila = ler(K_FILA);
+let remap = {};            // tmp → id do servidor (nesta sessão)
+let aEnviar = false;       // a 1.ª operação está a caminho
+let emCurso = null;        // despacho em curso (um de cada vez)
+
+const ehTmp = (id) => String(id).startsWith('tmp');
+export const novoTmp = () => `tmp${Date.now()}${Math.random().toString(36).slice(2, 6)}`;
+
+function enviarOp(op) {
+  if (op.op === 'add') return adicionarListaItem({ nome: op.nome, quantidade: op.quantidade, ean: op.ean || undefined });
+  const id = resolverId(op.id, remap);
+  if (ehTmp(id)) return null; // o 'add' foi recusado → não há alvo
+  if (op.op === 'remover') return removerListaItem(id);
+  if (op.op === 'inc') return atualizarListaItem(id, { inc: op.inc });
+  if (op.op === 'qtd') return atualizarListaItem(id, { quantidade: op.quantidade });
+  if (op.op === 'medida') return atualizarListaItem(id, { qtd_medida: op.qtd_medida, unidade: op.unidade });
+  if (op.op === 'marcar') return atualizarListaItem(id, { marcado: op.marcado });
+  if (op.op === 'nome') return atualizarListaItem(id, { nome: op.nome });
+  return null;
+}
+
+async function esvaziarFila() {
+  while (fila.length) {
+    const op = fila[0];
+    aEnviar = true;
+    try {
+      const r = await enviarOp(op);
+      if (op.op === 'add' && r?.id != null) remap[op.tmp] = r.id;
+    } catch (e) {
+      // pedido recusado (4xx) → descarta; 401 (sessão), rede e 5xx → mantém para depois
+      if (!/\s4\d\d$/.test(e?.message || '')) return false;
+    } finally { aEnviar = false; }
+    fila = fila.slice(1).map((x) => (x.id != null ? { ...x, id: resolverId(x.id, remap) } : x));
+    gravar(K_FILA, fila);
+  }
+  return true;
+}
+
+// Envia o que houver. true = fila vazia; false = sem rede/servidor em baixo (fica guardado).
+// O `finally` fica na promessa (e não dentro da função): com a fila vazia ela acaba antes de
+// `emCurso` ser atribuído, e o despacho ficava "em curso" para sempre.
+export function despachar() {
+  emCurso ||= esvaziarFila().finally(() => { emCurso = null; });
+  return emCurso;
+}
+
+export function mudar(op) {
+  const o = op.id != null ? { ...op, id: resolverId(op.id, remap) } : { ...op };
+  fila = enfileirar(fila, o, aEnviar);
+  gravar(K_FILA, fila);
+  return despachar();
+}
+
+export const juntar = (produtos) => {
+  for (const p of produtos) {
+    fila = enfileirar(fila, { op: 'add', tmp: novoTmp(), nome: p.nome, quantidade: p.quantidade || 1, ean: p.ean || null }, aEnviar);
+  }
+  gravar(K_FILA, fila);
+  return despachar();
+};
+
+const comPendentes = (itens) => fila.reduce((xs, op) => aplicar(xs, op), itens);
+
+// A lista a mostrar: a do servidor (ou a última guardada, sem rede) com o que falta enviar por cima.
+export async function lerLista() {
+  await despachar();
+  try {
+    const d = await obterLista();
+    gravar(K_CACHE, d.itens || []);
+    return { itens: comPendentes(d.itens || []), offline: false };
+  } catch {
+    return { itens: comPendentes(ler(K_CACHE)), offline: true };
+  }
+}

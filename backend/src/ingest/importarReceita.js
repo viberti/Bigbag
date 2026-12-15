@@ -6,6 +6,7 @@
 // Nunca falha "para o utilizador": se nada se extrair, guarda na mesma o link + o que houver (bruto).
 import { chatCompletion } from '../openrouter.js';
 import { config } from '../config.js';
+import { abrirPagina } from '../redeSegura.js';
 
 const UA = 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Mobile Safari/537.36';
 
@@ -173,9 +174,9 @@ export async function importarDeUrl(urlBruto) {
   // segue redirects (ex.: share.google, l.facebook, lnkd.in) e usa o URL FINAL para a fonte/link
   let html = '', finalUrl = url.href;
   try {
-    const r = await fetch(url.href, { headers: { 'User-Agent': UA, Accept: 'text/html,*/*', 'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.5' }, redirect: 'follow', signal: AbortSignal.timeout(13000) });
-    finalUrl = r.url || url.href;
-    html = await r.text();
+    const r = await abrirPagina(url.href, { headers: { 'User-Agent': UA, Accept: 'text/html,*/*', 'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.5' } });
+    finalUrl = r.url;
+    html = r.texto;
   } catch (e) {
     const f = url.hostname.replace(/^www\./, '');
     return { url: url.href, fonte: f, site_nome: nomeDoSite('', url.hostname), nome: nomeDoSite('', url.hostname), foto: null, ingredientes: [], preparo: null, tempo: null, porcoes: null, via: 'erro', bruto: `Não foi possível abrir a página (${e.message}).` };

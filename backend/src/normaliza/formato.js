@@ -110,7 +110,10 @@ export function precoPorBase({ preco_liquido, quantidade = 1 }, formato, unidade
   }
   // alvo 'un': se o formato traz contagem do pacote (ex. 16UN), €/unidade
   // individual; senão, €/unidade comprada.
-  const n = formato.unidade_base === 'un' && formato.formato_valor > 1 ? formato.formato_valor : q;
+  // Várias embalagens iguais (2 × "OVOS 12UN") multiplicam a contagem; quando a própria contagem foi
+  // lida como quantidade ("24 OVOS" → q=24) não se conta duas vezes.
+  const pack = formato.unidade_base === 'un' && formato.formato_valor > 1 ? formato.formato_valor : null;
+  const n = pack ? pack * (Number.isInteger(q) && q > 1 && q < pack ? q : 1) : q;
   return n > 0 ? round4(liq / n) : null;
 }
 

@@ -122,7 +122,11 @@ faturasRouter.get('/itens', requireAuth, async (req, res) => {
       [desde, limite],
     );
     const cursor = itens.length ? itens[itens.length - 1].id : desde;
-    res.json({ itens, cursor, fim: itens.length < limite });
+    // total no servidor: o telefone compara com a sua cópia e, se não bater (talão apagado ou
+    // reprocessado), volta a descarregar tudo em vez de mostrar compras que já não existem
+    const [[{ total }]] = await getPool().query(
+      'SELECT COUNT(*) AS total FROM item i JOIN fatura f ON f.id = i.fatura_id JOIN loja l ON l.id = f.loja_id WHERE i.is_non_product = 0');
+    res.json({ itens, cursor, fim: itens.length < limite, total });
   } catch (e) {
     console.error('[faturas/itens] erro:', e.message);
     res.status(500).json({ erro: 'Falha a listar itens comprados' });

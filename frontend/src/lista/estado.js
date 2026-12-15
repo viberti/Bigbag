@@ -9,7 +9,18 @@
 import { coalescar } from '../listaOutbox.js';
 import { grupoDeNome } from '../../../backend/src/normaliza/categoria.js';
 
-export function enfileirar(fila, op) {
+// `aEnviar`: a 1.ª operação da fila está a caminho do servidor → é intocável (já seguiu com o valor
+// que tinha). Juntar-lhe um toque novo perdia-o, porque ela sai da fila assim que o servidor responde.
+export function enfileirar(fila, op, aEnviar = false) {
+  if (aEnviar && fila.length) {
+    const [primeira, ...resto] = fila;
+    const nova = enfileirar(resto, op);
+    // apagar um item cujo 'add' já vai a caminho: ele vai existir no servidor → é preciso apagá-lo lá
+    if (op.op === 'remover' && primeira.op === 'add' && String(primeira.tmp) === String(op.id)) nova.push({ ...op });
+    return [primeira, ...nova];
+  }
+  // 'limpar' e 'restaurar' (Desfazer) valem pela ordem em que foram feitos
+  if (op.op === 'limpar' || op.op === 'restaurar') return [...fila, { ...op }];
   // 'concluir' (tirar os riscados como comprados) aplica-se ao estado do servidor naquele momento:
   // vai para o fim da fila, depois das marcações pendentes; dois seguidos valem um.
   if (op.op === 'concluir') {
@@ -48,6 +59,14 @@ export function aplicar(itens, op, quem = null) {
     case 'inc':
       return itens.map((x) => (mesmo(x.id, op.id)
         ? { ...x, quantidade: Math.max(1, Math.min(99, (x.quantidade || 1) + op.inc)) } : x));
+    case 'qtd':
+      return itens.map((x) => (mesmo(x.id, op.id) ? { ...x, quantidade: op.quantidade } : x));
+    case 'nome':
+      return itens.map((x) => (mesmo(x.id, op.id) ? { ...x, nome: op.nome } : x));
+    case 'limpar':
+      return [];
+    case 'restaurar': // op.itens = os itens tal como estavam no ecrã
+      return [...itens, ...op.itens.filter((r) => !itens.some((x) => mesmo(x.id, r.id)))];
     case 'medida':
       return itens.map((x) => (mesmo(x.id, op.id) ? { ...x, qtd_medida: op.qtd_medida, unidade: op.unidade } : x));
     case 'marcar':

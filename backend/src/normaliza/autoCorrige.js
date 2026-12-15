@@ -35,7 +35,9 @@ export async function autoCorrigirOutliers(
        JOIN fatura f ON f.id = i.fatura_id
        JOIN loja l ON l.id = f.loja_id
      WHERE i.preco_por_base IS NOT NULL AND i.is_non_product = 0
-       AND f.needs_review = 0 AND i.ppb_inferido = 0`,
+       AND f.needs_review = 0 AND i.ppb_inferido = 0
+       -- €/kg ou €/L IMPRESSO no talão é facto, não um pack por descobrir
+       AND NOT (s.unidade_base IN ('kg', 'L') AND COALESCE(i.linha_peso, '') REGEXP '/ ?(kg|l)')`,
   );
   // mediana por SKU (só SKUs com observações suficientes)
   const porSku = {};

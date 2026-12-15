@@ -74,13 +74,14 @@ export async function persistirFatura(
       }
     }
 
-    const [dup] = await conn.query(
-      `SELECT id FROM fatura
+    const esta = { numero, instante: extracaoJson?.data_compra };
+    const [dupCand] = await conn.query(
+      `SELECT id, numero_fatura, JSON_UNQUOTE(JSON_EXTRACT(extracao_json, '$.data_compra')) AS instante FROM fatura
         WHERE loja_id = ?
-          AND ( (? IS NOT NULL AND numero_fatura = ?) OR (DATE(data_compra) = DATE(?) AND total_impresso = ?) )
-        LIMIT 1`,
+          AND ( (? IS NOT NULL AND numero_fatura = ?) OR (DATE(data_compra) = DATE(?) AND total_impresso = ?) )`,
       [lojaId, numero, numero, data, total],
     );
+    const dup = dupCand.filter((c) => !compraDistintaNoDia(esta, c));
     if (dup.length) {
       await conn.rollback();
       return { duplicada: true, fatura_id: dup[0].id, loja_id: lojaId };
@@ -98,13 +99,14 @@ export async function persistirFatura(
     // Apanha os casos que a rede 2 falha por os preços terem sido lidos de forma
     // diferente entre as duas leituras (ex.: foto em revisão do ALDI; PDFs reenviados).
     if (cadeia && total != null && data) {
-      const [sig] = await conn.query(
-        `SELECT f.id FROM fatura f JOIN loja l ON l.id = f.loja_id
+      const [sigCand] = await conn.query(
+        `SELECT f.id, f.numero_fatura, JSON_UNQUOTE(JSON_EXTRACT(f.extracao_json, '$.data_compra')) AS instante
+           FROM fatura f JOIN loja l ON l.id = f.loja_id
           WHERE l.cadeia = ? AND DATE(f.data_compra) = DATE(?) AND f.total_impresso = ?
-            AND (SELECT COUNT(*) FROM item it WHERE it.fatura_id = f.id) = ?
-          LIMIT 1`,
+            AND (SELECT COUNT(*) FROM item it WHERE it.fatura_id = f.id) = ?`,
         [cadeia, data, total, dados.itens.length],
       );
+      const sig = sigCand.filter((c) => !compraDistintaNoDia(esta, c));
       if (sig.length) {
         await conn.rollback();
         return { duplicada: true, fatura_id: sig[0].id, loja_id: lojaId };
@@ -212,6 +214,7 @@ export function sobreposicaoPrecos(a, b, tol = 0.02) {
 }
 
 function num(v) {
+  if (v == null || v === '') return null; // Number(null) é 0: um valor ilegível virava 0,00
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 }
@@ -231,6 +234,20 @@ function toMysqlDate(iso) {
   const anoAgora = new Date().getFullYear();
   if (!(ano >= 2010 && ano <= anoAgora + 1)) return hojeEm();
   return dia;
+}
+
+// Mesma loja, MESMO DIA e mesmo total: outra compra ou o mesmo talão fotografado 2x? Só é outra
+// com DUAS provas: nºs de documento diferentes E horas afastadas. O nº sozinho não chega: ao reler
+// 40 talões repetidos reais (2026-12-15), 6 vieram com o nº diferente por leitura; a hora nunca
+// divergiu mais de 6 min no mesmo dia. Exportada para teste.
+const MIN_OUTRA_COMPRA = 10;
+export function compraDistintaNoDia({ numero, instante }, cand) {
+  const norm = (n) => String(n || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const nA = norm(numero), nB = norm(cand?.numero_fatura);
+  if (!nA || !nB || nA === nB) return false;
+  const min = (s) => { const m = /T(\d{2}):(\d{2})/.exec(String(s || '')); return m && `${m[1]}${m[2]}` !== '0000' ? +m[1] * 60 + +m[2] : null; };
+  const a = min(instante), b = min(cand?.instante);
+  return a != null && b != null && Math.abs(a - b) > MIN_OUTRA_COMPRA;
 }
 
 // Rede 2 da dedup: um candidato com o mesmo cabaz só pode ser duplicado se nada prova que é

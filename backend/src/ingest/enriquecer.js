@@ -85,8 +85,12 @@ export async function enriquecerEansFatura(pool, faturaId) {
       await pool.query(
         `INSERT INTO produto_ean (ean, item_id, fonte, nome, marca, quantidade, categoria, ingredientes, alergenios, nutricao, off_json)
            VALUES (?,NULL,'off',?,?,?,?,?,?,?,?)
-         ON DUPLICATE KEY UPDATE nome=VALUES(nome), marca=VALUES(marca), quantidade=VALUES(quantidade), categoria=VALUES(categoria),
-           ingredientes=VALUES(ingredientes), alergenios=VALUES(alergenios), nutricao=VALUES(nutricao), nutricao_confirmada=1, off_json=VALUES(off_json)`,
+         -- só PREENCHE o que falta: o que já está na ficha (correção manual, foto, catálogo) não se troca
+         ON DUPLICATE KEY UPDATE nutricao_confirmada=IF(produto_ean.nutricao IS NULL AND VALUES(nutricao) IS NOT NULL, 1, produto_ean.nutricao_confirmada),
+           nome=COALESCE(produto_ean.nome, VALUES(nome)), marca=COALESCE(produto_ean.marca, VALUES(marca)),
+           quantidade=COALESCE(produto_ean.quantidade, VALUES(quantidade)), categoria=COALESCE(produto_ean.categoria, VALUES(categoria)),
+           ingredientes=COALESCE(produto_ean.ingredientes, VALUES(ingredientes)), alergenios=COALESCE(produto_ean.alergenios, VALUES(alergenios)),
+           nutricao=COALESCE(produto_ean.nutricao, VALUES(nutricao)), off_json=VALUES(off_json)`,
         [ean, lim(tituloProduto(off.nome), 200), lim(tituloProduto(off.marca), 120), lim(off.quantidade, 60), lim(off.categoria, 255), off.ingredientes, off.alergenios,
           off.nutricao_100g ? JSON.stringify(off.nutricao_100g) : null, JSON.stringify(off)],
       );

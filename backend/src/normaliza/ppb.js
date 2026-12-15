@@ -24,6 +24,16 @@ function pacoteFixoFiavel(r) {
   );
 }
 
+// Produto vendido à PEÇA cuja linha o talão imprime como peso ("15 kg x 0,15 EUR/kg" no pão):
+// os "kg" são peças, e o preço impresso é o da peça. Só quando a conta bate com o valor pago.
+export function precoPecaImpresso({ linha_peso, preco_liquido, unidade_base }) {
+  if (unidade_base !== 'un') return null;
+  const m = String(linha_peso || '').match(/^\s*(\d+)(?:[.,]0+)?\s*kg\s*[x×*]\s*(\d+(?:[.,]\d+)?)/i);
+  if (!m) return null;
+  const n = Number(m[1]), p = Number(m[2].replace(',', '.'));
+  return n >= 2 && p > 0 && Math.abs(n * p - Number(preco_liquido)) <= 0.011 ? p : null;
+}
+
 async function recomp(db, rows) {
   for (const r of rows) {
     if (r.ppb_inferido) continue; // valor inferido pela auto-correção — não sobrescrever
@@ -36,6 +46,7 @@ async function recomp(db, rows) {
     // Preços SEM IVA (grossista, precos_com_iva=0) → converte para o preço FINAL
     // (× (1+taxa)) para comparar com supermercados, que já imprimem com IVA.
     const comIva = (v) => (!r.precos_com_iva && r.taxa_iva != null ? round4(v * (1 + Number(r.taxa_iva))) : v);
+    ppb = precoPecaImpresso(r) ?? ppb;
     if (ppb != null) ppb = comIva(ppb);
     const embalagens = Number(r.quantidade) >= 1 ? Number(r.quantidade) : 1;
     const conteudo = Number(r.conteudo_valor) > 0 ? Number(r.conteudo_valor) : null;

@@ -11,6 +11,7 @@
 //   4) grava alias para a próxima vez.
 // `canonicalizar` e `confirmar` são injetados (testes usam stubs).
 import { extrairFormato } from './formato.js';
+import { recomputarPpbSku } from './ppb.js';
 import { canonicalizar as canonicalizarLLM, confirmarMesmoProduto } from './canonical.js';
 import { melhorCandidato, normalizarNome } from './similaridade.js';
 import { limparDescricao } from './mestre.js';
@@ -181,6 +182,43 @@ export async function normalizarItensFatura(db, faturaId, opts = {}) {
   return cont;
 }
 
+// Funde o SKU `de` no SKU `para`: move TUDO o que aponta para ele e apaga-o. Fonte ÚNICA da fusão
+// (botão do /admin e fusão automática). O chamador abre a transação.
+export async function fundirSku(conn, de, para) {
+  // unidades diferentes (€/un → SKU a €/kg): os itens movidos recalculam-se pela unidade que fica,
+  // e o que foi inferido na unidade antiga deixa de valer (senão ficava congelado)
+  const [us] = await conn.query('SELECT DISTINCT unidade_base FROM sku_normalizado WHERE id IN (?, ?)', [de, para]);
+  const mudaUnidade = us.length > 1;
+  if (mudaUnidade) await conn.query('UPDATE item SET ppb_inferido = 0 WHERE sku_id = ?', [de]);
+  const [up] = await conn.query('UPDATE item SET sku_id = ? WHERE sku_id = ?', [para, de]);
+  // descricao_original é única no alias → repontar não gera conflito de chave.
+  // PRESERVA os nomes de talão (alias) ligando-os ao SKU que fica → matching futuro intacto.
+  await conn.query("UPDATE sku_alias SET sku_id = ?, origem = 'manual', confianca = 100 WHERE sku_id = ?", [para, de]);
+  // variantes de nome (por EAN/SKU) e fichas por EAN também acompanham o SKU.
+  await conn.query('UPDATE produto_nome SET sku_id = ? WHERE sku_id = ?', [para, de]);
+  await conn.query('UPDATE produto_ean SET sku_id = ? WHERE sku_id = ?', [para, de]);
+  await conn.query('DELETE FROM nome_sugestao WHERE sku_id = ?', [de]); // regenerável
+  // produto_generico tem chave por sku_id: move se o destino não tiver, senão descarta o do 'de'.
+  const [[temGen]] = await conn.query('SELECT 1 AS x FROM produto_generico WHERE sku_id = ? LIMIT 1', [para]);
+  if (temGen) await conn.query('DELETE FROM produto_generico WHERE sku_id = ?', [de]);
+  else await conn.query('UPDATE produto_generico SET sku_id = ? WHERE sku_id = ?', [para, de]);
+  await conn.query('DELETE FROM sku_normalizado WHERE id = ?', [de]);
+  if (mudaUnidade) await recomputarPpbSku(conn, para);
+  return up.affectedRows;
+}
+
+// Corre `fn` numa transação; se já recebeu uma LIGAÇÃO (sem getConnection), a transação é do chamador.
+async function emTransacao(db, fn) {
+  if (typeof db.getConnection !== 'function') return fn(db);
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const r = await fn(conn);
+    await conn.commit();
+    return r;
+  } catch (e) { await conn.rollback(); throw e; } finally { conn.release(); }
+}
+
 // Funde SKUs com nome canónico IDÊNTICO (normalizado) num só (mantém o mais
 // usado), movendo itens e aliases. `soNomesRaw` (opcional) limita aos nomes
 // dados — usado na ingestão para juntar só os da nota nova; sem ele, varre tudo
@@ -188,7 +226,7 @@ export async function normalizarItensFatura(db, faturaId, opts = {}) {
 export async function mergeNomesIdenticos(db, soNomesRaw) {
   const filtro = soNomesRaw ? new Set([...soNomesRaw].map((x) => normalizarNome(x)).filter(Boolean)) : null;
   const [skus] = await db.query(
-    'SELECT s.id, s.nome_canonico, COUNT(i.id) AS n FROM sku_normalizado s LEFT JOIN item i ON i.sku_id = s.id GROUP BY s.id',
+    'SELECT s.id, s.nome_canonico, s.unidade_base, COUNT(i.id) AS n FROM sku_normalizado s LEFT JOIN item i ON i.sku_id = s.id GROUP BY s.id',
   );
   const grupos = new Map();
   for (const s of skus) {
@@ -203,10 +241,7 @@ export async function mergeNomesIdenticos(db, soNomesRaw) {
     arr.sort((a, b) => b.n - a.n);
     const para = arr[0].id;
     for (let i = 1; i < arr.length; i++) {
-      const de = arr[i].id;
-      await db.query('UPDATE item SET sku_id = ? WHERE sku_id = ?', [para, de]);
-      await db.query("UPDATE sku_alias SET sku_id = ?, origem = 'manual', confianca = 100 WHERE sku_id = ?", [para, de]);
-      await db.query('DELETE FROM sku_normalizado WHERE id = ?', [de]);
+      await emTransacao(db, (c) => fundirSku(c, arr[i].id, para));
       removidos++;
     }
     nGrupos++;
@@ -228,6 +263,9 @@ export async function limparSkusOrfaos(db) {
   const ids = orf.map((r) => r.id);
   const ph = ids.map(() => '?').join(',');
   await db.query(`DELETE FROM sku_alias WHERE sku_id IN (${ph})`, ids);
+  await db.query(`UPDATE produto_ean SET sku_id = NULL WHERE sku_id IN (${ph})`, ids);
+  await db.query(`UPDATE produto_nome SET sku_id = NULL WHERE sku_id IN (${ph})`, ids);
+  await db.query(`DELETE FROM produto_generico WHERE sku_id IN (${ph})`, ids);
   await db.query(`DELETE FROM sku_normalizado WHERE id IN (${ph})`, ids);
   return { removidos: ids.length };
 }

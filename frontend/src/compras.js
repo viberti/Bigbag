@@ -32,6 +32,8 @@ async function guardarLote(itens) {
   });
 }
 
+const contarLocal = () => txStore('compras', 'readonly', (s) => s.count()).catch(() => null);
+
 // Sincroniza o histórico de itens (fire-and-forget; auto-limitada a 1x/30min salvo forçar).
 export async function sincronizarCompras({ forcar = false } = {}) {
   try {
@@ -43,13 +45,25 @@ export async function sincronizarCompras({ forcar = false } = {}) {
     }
     const agora = Date.now();
     if (!forcar && agora - (Number(localStorage.getItem(KEY_TS)) || 0) < INTERVALO_MS) return;
-    let cursor = Number(localStorage.getItem(KEY_CURSOR)) || 0;
-    for (let i = 0; i < 20; i++) {
-      const d = await itensComprados(cursor);
-      await guardarLote(d.itens || []);
-      cursor = Number(d.cursor) || cursor;
-      localStorage.setItem(KEY_CURSOR, String(cursor));
-      if (d.fim) break;
+    const descer = async () => {
+      let cursor = Number(localStorage.getItem(KEY_CURSOR)) || 0;
+      for (let i = 0; i < 20; i++) {
+        const d = await itensComprados(cursor);
+        await guardarLote(d.itens || []);
+        cursor = Number(d.cursor) || cursor;
+        localStorage.setItem(KEY_CURSOR, String(cursor));
+        if (d.fim) return d.total;
+      }
+      return null;
+    };
+    const total = await descer();
+    // O cursor só traz itens NOVOS: um talão apagado/reprocessado deixava aqui os antigos (compras
+    // a dobrar). Se a contagem não bate com a do servidor, refaz a cópia de raiz (uma vez).
+    const local = total == null ? null : await contarLocal();
+    if (local != null && local !== total) {
+      await limparCompras();
+      localStorage.setItem(KEY_CURSOR, '0');
+      await descer();
     }
     localStorage.setItem(KEY_TS, String(agora));
   } catch {
