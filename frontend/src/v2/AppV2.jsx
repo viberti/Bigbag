@@ -1479,6 +1479,13 @@ function Notas({ go, back, partilhado, scanNotas }) {
   const [filtro, setFiltroRaw] = useState(() => { try { return localStorage.getItem('compras_filtro') || 'todas'; } catch { return 'todas'; } });
   const setFiltro = useCallback((v) => { setFiltroRaw(v); try { localStorage.setItem('compras_filtro', v); } catch { /* noop */ } }, []);
   const [jobs, setJobs] = useState([]);             // leituras em curso/falhadas (cartões)
+  // avisos de talão repetido já vistos (o servidor ainda os devolve uns minutos)
+  const [vistos, setVistos] = useState(() => { try { return JSON.parse(localStorage.getItem('taloes_repetidos_vistos')) || []; } catch { return []; } });
+  const dispensar = (id) => {
+    const v = [...vistos, id].slice(-20);
+    setVistos(v);
+    try { localStorage.setItem('taloes_repetidos_vistos', JSON.stringify(v)); } catch { /* noop */ }
+  };
   const fileRef = useRef(null);
   const partilhadoEnviado = useRef(false);
   const terminadosVistos = useRef(new Set());
@@ -1568,13 +1575,14 @@ function Notas({ go, back, partilhado, scanNotas }) {
           </div>
         )}
         {/* primeiros segundos, falhas e talões repetidos; o resto já está na lista, na sua data */}
-        {topo.map((j) => (
+        {topo.filter((j) => !(j.duplicada && vistos.includes(j.id))).map((j) => (
           <div className={`jobcard ${j.duplicada ? 'repetido' : j.estado}`} key={j.id}>
             {j.duplicada ? (
               <>
                 <span className="jc-dup"><Ico name="check" size={17} stroke={2.6} /></span>
                 <div className="jc-b"><div className="jc-t">{t('talao.repetido')}</div><div className="jc-s">{t('talao.repetidoSub', { loja: j.loja_nome || '', data: dataCurta(j.data_compra) })}</div></div>
-                <button className="jc-retry jc-ver" onClick={() => go('recibo', { id: j.fatura_id })}>{t('talao.ver')}</button>
+                <button className="jc-retry jc-ver" onClick={() => { dispensar(j.id); go('recibo', { id: j.fatura_id }); }}>{t('talao.ver')}</button>
+                <button className="jc-x" aria-label={t('talao.dispensar')} onClick={() => dispensar(j.id)}><Ico name="close" size={16} stroke={2.6} /></button>
               </>
             ) : j.estado === 'em_analise' ? (
               <>

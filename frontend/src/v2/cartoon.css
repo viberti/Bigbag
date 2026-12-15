@@ -267,6 +267,7 @@
 .v2 .jobcard.repetido{background:var(--leaf-soft);border:2px solid #fff}
 .v2 .jc-dup{width:30px;height:30px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;background:#fff;color:var(--leaf-d)}
 .v2 .jc-retry.jc-ver{background:var(--leaf-d)}
+.v2 .jc-x{flex:0 0 auto;width:36px;height:36px;margin:-4px -6px -4px -6px;border:0;background:transparent;color:var(--ink-2);display:grid;place-items:center;cursor:pointer}
 .v2 .frow.a-ler{cursor:default}
 .v2 .jc-b{flex:1;min-width:0}
 .v2 .jc-t{font:700 15px var(--font);color:var(--ink)}
