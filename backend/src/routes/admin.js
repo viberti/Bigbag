@@ -27,6 +27,7 @@ import { atualizarConteudoFicha } from '../normaliza/conteudo.js';
 import { panoramaDashboard } from '../dashboard.js';
 
 export const adminRouter = Router();
+adminRouter.use(requireAuth); // ANTES de qualquer rota: o Express corre por ordem (teste: rotasProtegidas)
 
 // Auto-correção de outliers de preco_por_base: corre uma "nova passada" que
 // deteta ppb muito fora da mediana do SKU e tenta corrigir (pack não capturado).
@@ -60,7 +61,6 @@ adminRouter.post('/precos/reverter/:itemId', async (req, res) => {
     res.status(500).json({ erro: 'Falha a reverter' });
   }
 });
-adminRouter.use(requireAuth);
 
 // DASHBOARD de gestão (/dash): panorama de fontes + países + visão global (cacheado 20 min;
 // ?forcar=1 recalcula). Custos de IA vêm de /admin/custos. Pesado a frio (~15s); cache torna-o instantâneo.

@@ -24,6 +24,11 @@ function limparDemografia(d) {
 // Lista os perfis (com o resumo + estado do editor de saúde) e marca qual está ativo.
 perfilRouter.get('/', async (req, res) => {
   try {
+    // Link da casa (app Lista): só quem são as pessoas, nunca os dados de saúde.
+    if (req.user?.via === 'lista') {
+      const [p] = await getPool().query('SELECT id, nome, ativo FROM perfil_membro ORDER BY ativo DESC, nome');
+      return res.json({ perfis: p });
+    }
     const [rows] = await getPool().query('SELECT id, nome, resumo, saude_estado, ativo, atualizado_em FROM perfil_membro ORDER BY ativo DESC, nome');
     res.json({ perfis: rows.map((r) => ({ ...r, resumo: parseJsonCol(r.resumo), saude_estado: parseJsonCol(r.saude_estado) })) });
   } catch (e) {
