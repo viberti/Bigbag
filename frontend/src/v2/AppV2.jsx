@@ -918,7 +918,7 @@ function VariantesSheet({ it, onFechar, onEscolher }) {
                 {v.imagem ? <img className="var-img" src={v.imagem} alt="" loading="lazy" /> : <span className="var-img ph"><Ico name="usual" size={18} color="var(--ink-3)" /></span>}
                 <div className="hr-b">
                   <div className="hr-n">{nomeTalao(v.nome)}</div>
-                  <div className="hr-s">{v.idas}× comprado{v.loja ? ` · ${v.loja}` : ''}{v.preco != null ? ` · ${eur(v.preco)}${v.unidade ? `/${v.unidade}` : ''}` : ''}</div>
+                  <div className="hr-s">{v.idas}× comprado{v.loja ? ` · ${v.loja}` : ''}{v.preco != null ? ` · ${eur(v.preco)}${v.unidade ? `/${v.unidade}` : ''}` : ''}{v.tamanho ? ` · ${v.tamanho}` : ''}</div>
                 </div>
                 <Ico name="chevron" size={16} stroke={2.4} color="var(--ink-3)" />
               </button>

@@ -3,6 +3,7 @@
 // updates otimistas. Cada item guarda quem o adicionou e quem o riscou (cor do
 // membro na UI). Preços: melhor preço unitário das ÚLTIMAS 3 compras do produto
 // (e onde), + último preço no mercado selecionado (?mercado=) quando existe.
+import { precosComparaveis } from '../precoVariantes.js';
 import { formaGeral, frescoGeral } from '../nomeGeral.js';
 import { Router } from 'express';
 import { createHash } from 'crypto';
@@ -619,31 +620,32 @@ listaRouter.get('/variantes', async (req, res) => {
         if (!imgPorSku.has(r.sku_id)) { const im = imgPorEan.get(String(r.ean)); if (im) imgPorSku.set(r.sku_id, im); }
       }
     }
-    // EMBALADO por SKU: dominado por EAN de FABRICANTE (prefixo ≠ 2; o 2 é balança) → preço do PACOTE,
-    // nunca €/kg (mesma regra da lista — requeijão/iogurte têm EAN, não se vendem a peso).
-    const [eanStats] = await pool.query(
-      `SELECT sku_id, COUNT(*) n, SUM(ean IS NOT NULL AND LEFT(ean, 1) <> '2') n_real
-         FROM item WHERE sku_id IN (${ph}) AND is_non_product = 0 GROUP BY sku_id`, ids);
-    const embPorSku = new Map(eanStats.map((r) => [r.sku_id, Number(r.n) > 0 && Number(r.n_real) / Number(r.n) >= 0.5]));
-    const variantes = matched
-      .map((s) => {
+    // só o que a casa já comprou; o preço sai na MESMA medida para todas (precoVariantes.js)
+    const compradas = matched.filter((s) => habito.get(s.id))
+      .sort((x, y) => habito.get(y.id).idas - habito.get(x.id).idas).slice(0, 8);
+    // SOLTO = pesado ao balcão ("0,432 kg x 2,5 EUR/kg") em boa parte das compras; o "1 kg" impresso num
+    // iogurte é tamanho, não pesagem. `ppb_kg` = €/kg mais recente conhecido (a última compra pode não o ter).
+    const [pesos] = await pool.query(
+      `SELECT i.sku_id, AVG(i.linha_peso LIKE '%x%' AND i.linha_peso IS NOT NULL) AS balcao,
+              SUBSTRING_INDEX(GROUP_CONCAT(i.preco_por_base ORDER BY f.data_compra DESC, i.id DESC), ',', 1) AS ppb_kg,
+              SUBSTRING_INDEX(GROUP_CONCAT(IF(i.preco_por_base IS NULL, NULL, COALESCE(l.cadeia, l.nome)) ORDER BY f.data_compra DESC, i.id DESC SEPARATOR '|'), '|', 1) AS loja_kg
+         FROM item i JOIN fatura f ON f.id = i.fatura_id JOIN loja l ON l.id = f.loja_id JOIN sku_normalizado s ON s.id = i.sku_id
+        WHERE i.sku_id IN (${ph}) AND i.is_non_product = 0 AND i.is_clearance = 0 AND s.unidade_base = 'kg' GROUP BY i.sku_id`, ids);
+    const pesoPorSku = new Map(pesos.map((r) => [r.sku_id, r]));
+    const precos = precosComparaveis(compradas.map((s) => {
+      const p = precoPorSku.get(s.id); const w = pesoPorSku.get(s.id);
+      return p && { ...p, ppb_kg: w?.ppb_kg, solto: Number(w?.balcao) >= 0.3, duzia: p.unidade === 'un' && !!unidadeVenda(p.sku_nome) };
+    }));
+    const variantes = compradas.map((s, i) => {
         const h = habito.get(s.id);
-        if (!h) return null; // só o que a casa já comprou
-        const p = precoPorSku.get(s.id);
-        const emb = embPorSku.get(s.id);
         return {
           sku_id: s.id, nome: s.nome_canonico, idas: h.idas,
           qtd_habitual: Math.max(1, Math.round(h.soma / h.idas)),
-          // embalado → preço do PACOTE (pu, sem unidade); a peso (genérico sem EAN) → €/base (€/kg) com unidade
-          preco: p ? (emb ? num(p.pu ?? p.ppb) : num(p.ppb ?? p.pu)) : null,
-          unidade: (!emb && p?.ppb != null) ? p.unidade : null,
-          loja: p?.loja || null,
+          ...precos[i], // preco, unidade, tamanho
+          loja: (precos[i].unidade === 'kg' && pesoPorSku.get(s.id)?.loja_kg) || precoPorSku.get(s.id)?.loja || null, // a loja DESTE preço
           imagem: imgPorSku.get(s.id) || null,
         };
-      })
-      .filter(Boolean)
-      .sort((a, b) => b.idas - a.idas)
-      .slice(0, 8);
+      });
     res.json({ variantes });
   } catch (e) {
     console.error('[lista/variantes] erro:', e.message);

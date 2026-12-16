@@ -517,3 +517,8 @@ Fruta e legumes sugerem-se sem a variedade ("Ameixa Roxa" → "Ameixa", "Tomate 
 `src/nomeGeral.js`, só quando todas as palavras a mais são variedade conhecida (Batata Doce e Tomate Cherry ficam). A folha
 Habituais (`/api/habituais`, `src/habituais.js`) junta as variedades num só hábito e mostra o preço por kg no que é pesado.
 O histórico e os talões mantêm o nome completo. "PACK 18-36" de papel higiénico conta 18 rolos (o talão cobra 18 × 0,383).
+
+### Folha "N formas": uma só medida (2026-12-16)
+`src/precoVariantes.js`: se nada ali se vende solto, todas mostram o preço de uma embalagem (com o tamanho quando o talão o
+diz); se há algo pesado ao balcão (≥30% das compras com "x kg × €/kg"), todas as que têm €/kg conhecido mostram €/kg. Sem
+peso conhecido fica o preço da embalagem — nunca se inventa o €/kg. Ovos à dúzia.
