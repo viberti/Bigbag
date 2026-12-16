@@ -10,7 +10,7 @@ export const FONTE_META = {
   auchan: { pais: 'PT', plataforma: 'Scrape HTML' },
   continente: { pais: 'PT', plataforma: 'Scrape HTML' },
   pingodoce: { pais: 'PT', plataforma: 'Scrape HTML' },
-  lidl: { pais: 'PT', plataforma: 'Scrape HTML' },
+  lidl: { pais: 'PT', plataforma: 'Pesquisa do site' },
   aldi: { pais: 'PT', plataforma: 'Scrape JSON' },
   nutripedia: { pais: 'PT', plataforma: 'Transfer-state' },
   // Espanha

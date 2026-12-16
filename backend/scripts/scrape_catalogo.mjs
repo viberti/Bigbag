@@ -228,29 +228,7 @@ const FONTES = {
       };
     },
   },
-  // Lidl: catálogo online pequeno (~390) e SEM EAN. Útil só para dar nome/marca
-  // oficiais aos itens de talões DO Lidl (melhora normalização e matching).
-  lidl: {
-    sitemapIndex: 'https://www.lidl.pt/static/sitemap.xml',
-    sitemapMatch: /product_sitemap/i,
-    filtros: [],
-    skuDoUrl: (u) => u.match(/\/p(\d+)(?:$|[/?#])/)?.[1] || null,
-    extrair(url, html) {
-      const p = jsonLdProduct(html); if (!p) return null;
-      const nome = String(p.name || '').trim(); if (!nome) return null;
-      const preco = num(Array.isArray(p.offers) ? p.offers[0]?.price : p.offers?.price);
-      let niveis = [];
-      if (p.category) niveis = String(p.category).split(/[>/]/).map((s) => decode(s).trim()).filter(Boolean);
-      return {
-        ean: null, // o Lidl não publica EAN
-        nome: nome.slice(0, 255), marca: ((typeof p.brand === 'object' ? p.brand?.name : p.brand) || null)?.toString().slice(0, 140) || null,
-        ...niveisToCat(niveis.map((n) => n.slice(0, 90))),
-        preco, moeda: (Array.isArray(p.offers) ? p.offers[0]?.priceCurrency : p.offers?.priceCurrency) || 'EUR',
-        imagem_url: ((Array.isArray(p.image) ? p.image[0] : p.image) || null)?.toString().slice(0, 600) || null,
-        ...comporFormatoPreco(p, nome, preco),
-      };
-    },
-  },
+  // Lidl: scripts/harvest_lidl.mjs (a página do produto não traz tamanho; a pesquisa do site traz).
   // Pingo Doce: SFCC (como Auchan/Continente), ~20k produtos, categoria no path
   // do URL, nome/marca no JSON-LD. SEM EAN (não o publica). Útil para nome+categoria
   // dos itens de talões DO Pingo Doce (cadeia grande). Aceita o nosso UA de bot.
