@@ -13,7 +13,7 @@ import {
   listarHistoricoProduto, registarHistoricoProduto, infoProduto, analiseProduto,
   avaliacaoPersonalizada, alternativasProduto, compararProdutos, consultarProdutoNome, consultarProdutoEan,
   listarPerfis, ativarPerfil, carregarPerfil, salvarSaude, matchFoto, vozParaProduto, buscarProduto, identificarProduto,
-  adicionarListaLote, vozParaLista, autocompleteProduto,
+  promocoesCasa, adicionarListaLote, vozParaLista, autocompleteProduto,
   adotarPorNome, definirPais, sugestoesLista, refeicoesLista, carregarHabituais, variantesLista,
   sugerirReceitas, avaliarReceita, receitasGostei,
   importarReceitaUrl, listarReceitasImportadas, apagarReceitaImportada,
@@ -26,7 +26,7 @@ import { posicionarTaloes, semCabecalho } from './talaoPosicao.js';
 import { fichaLocal, sincronizarFichasBulk, registarHitLocal } from '../baseLocal.js';
 import { sincronizarCompras, buscarCompras, sugestoesCompras, normBusca } from '../compras.js';
 import { limparMarca, nomeTalao, formatoProduto, agregarItensTalao } from '../produtoDisplay.js';
-import { setMoeda as setMoedaLista, agruparSec, fmtMedida, fmtTamanho, ehOvoDuzia, precoLista, promoTxt } from '../listaFormato.js';
+import { setMoeda as setMoedaLista, agruparSec, fmtMedida, fmtTamanho, ehOvoDuzia, precoLista, promoTxt, promoPartes } from '../listaFormato.js';
 import { lerLista, mudar, juntar as juntarFila, despachar } from './listaFila.js';
 import { enviarTalao, repetirTalao, descartarTalao, taloesPorEnviar } from './talaoEnvio.js';
 import { ICON } from './icons.js';
@@ -308,7 +308,7 @@ function Shell({ nome, onSair, pais }) {
   const Screen = {
     home: Home, lista: Lista, historico: Historico, perfil: Perfil,
     notas: Notas, gastos: Gastos, gastoscat: GastosCat, ficha: Ficha, comparar: Comparar,
-    texto: Texto, despensa: Despensa, recibo: Recibo, receitas: Receitas, perfilsaude: PerfilSaude,
+    texto: Texto, despensa: Despensa, recibo: Recibo, receitas: Receitas, promocoes: Promocoes, perfilsaude: PerfilSaude,
     scanner: Scanner, voz: Voz, busca: Busca,
   }[view.id] || Home;
   return (
@@ -325,12 +325,15 @@ function Shell({ nome, onSair, pais }) {
 }
 
 /* ── INÍCIO ──────────────────────────────────────────────────────────────── */
+let _promos = []; // última resposta: o ícone não pisca ao voltar ao Início
 function Home({ go, user, abrirConta }) {
+  const [promos, setPromos] = useState(_promos);
   const [nLista, setNLista] = useState(null);
   const [notas, setNotas] = useState(null);
   useEffect(() => {
     obterLista().then((d) => setNLista((d.itens || []).filter((i) => i.estado !== 'carrinho').length)).catch(() => setNLista(null));
     listarNotas().then((n) => setNotas(n.slice(0, 2))).catch(() => setNotas([]));
+    promocoesCasa().then((p) => { _promos = p; setPromos(p); }).catch(() => {});
   }, []);
   return (
     <>
@@ -348,9 +351,11 @@ function Home({ go, user, abrirConta }) {
             ['compare', 'Comparar', () => go('comparar'), undefined],
             ['talao', 'Despensa', () => go('despensa'), 'var(--amber-d)'],
             ['chart', 'Gastos', () => go('gastos'), '#3b86c4'],
-            ['search', 'Buscar', () => go('busca'), 'var(--leaf-d)']].map(([ic, lb, on, col]) => (
+            ['search', 'Buscar', () => go('busca'), 'var(--leaf-d)'],
+            // só aparece quando há promoção de algo que a casa já comprou (dono, 2026-12-16)
+            ...(promos.length ? [['promo', t('promo.icone'), () => go('promocoes', { promos }), '#c2553a', promos.length]] : [])].map(([ic, lb, on, col, n]) => (
             <button key={lb} className="round-act" onClick={on}>
-              <span className="circ" style={col ? { color: col } : undefined}><Ico name={ic} size={24} stroke={2} /></span><b>{lb}</b>
+              <span className="circ" style={col ? { color: col } : undefined}><Ico name={ic} size={24} stroke={2} />{n ? <i className="circ-n">{n}</i> : null}</span><b>{lb}</b>
             </button>
           ))}
         </div>
@@ -370,6 +375,41 @@ function Home({ go, user, abrirConta }) {
               <div className="fb"><div className="fn">{n.loja || n.mercado || 'Compra'}</div><div className="fs">{dataCurta(n.data)}{n.n_itens ? ` · ${n.n_itens} itens` : ''}</div></div>
               <span className="fp">{eur(n.total)}</span>
             </div>); })}
+      </div>
+    </>
+  );
+}
+
+/* ── PROMOÇÕES do que a casa já comprou (folhetos Aldi/Lidl, qualquer marca) ─ */
+function Promocoes({ back, promos = [] }) {
+  const [naLista, setNaLista] = useState(() => new Set());
+  const chave = (s) => normCat(s).trim();
+  useEffect(() => { lerLista().then(({ itens }) => setNaLista((s) => new Set([...s, ...itens.map((i) => chave(i.nome))]))); }, []);
+  const juntar = (nome) => { setNaLista((s) => new Set(s).add(chave(nome))); juntarFila([{ nome }]); };
+  const Linha = (p) => {
+    const x = promoPartes(p); const [cor, ini] = lojaCor(p.loja); const tem = naLista.has(chave(p.compramos));
+    return (
+      <div className="frow promo" key={`${p.loja}|${x.produto}|${p.de}`}>
+        <span className="fdot" style={{ background: cor }}>{ini}</span>
+        <div className="fb">
+          <div className="fn">{x.produto}</div>
+          <div className="fs">{x.loja} {x.quando}</div>
+          {x.comparar && <div className="fs">{x.comparar}</div>}
+        </div>
+        <div className="promo-p"><span className="fp">{x.preco}</span><s>{x.antes}</s></div>
+        <button className={`promo-add ${tem ? 'on' : ''}`} disabled={tem} aria-label={t(tem ? 'promo.naLista' : 'promo.juntar', { nome: p.compramos })}
+          onClick={() => juntar(p.compramos)}><Ico name={tem ? 'check' : 'plus'} size={18} stroke={2.6} /></button>
+      </div>
+    );
+  };
+  const agora = promos.filter((p) => !p.comeca_depois), breve = promos.filter((p) => p.comeca_depois);
+  return (
+    <>
+      <Ctop title={t('promo.titulo')} sub={t('promo.sub')} back onBack={back} />
+      <div className="scrollarea">
+        {!promos.length && <p className="empty">{t('promo.vazio')}</p>}
+        {agora.length > 0 && <><div className="sec">{t('promo.agora')}</div>{agora.map(Linha)}</>}
+        {breve.length > 0 && <><div className="sec">{t('promo.breve')}</div>{breve.map(Linha)}</>}
       </div>
     </>
   );

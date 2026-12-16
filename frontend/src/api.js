@@ -436,6 +436,12 @@ export async function sugestoesLista() {
   const { sugestoes } = await r.json();
   return sugestoes || [];
 }
+// Promoções de tipos de produto que a casa já comprou (qualquer marca).
+export async function promocoesCasa() {
+  const r = await call('/api/lista/promocoes');
+  if (!r.ok) throw new Error(`promocoes ${r.status}`);
+  return (await r.json()).promocoes || [];
+}
 // Refeições possíveis com a lista atual (LLM cacheado por hash da lista).
 export async function refeicoesLista() {
   const r = await call('/api/lista/refeicoes');

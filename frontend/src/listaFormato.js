@@ -103,15 +103,19 @@ export function qtdTxt(it) {
 // Promoção de folheto (Aldi/Lidl) ligada ao item: "Lidl Plus: 2,69 € até 20/12 · Batata Branca 3 kg".
 // Datas 'YYYY-MM-DD' são dias de calendário: formatam-se como texto.
 const diaMes = (d) => String(d).slice(0, 10).split('-').slice(1).reverse().join('/');
-export function promoTxt(it) {
-  const p = it.promo;
-  if (!p) return null;
+export function promoPartes(p) {
   const marca = p.marca && !p.nome.toLowerCase().includes(p.marca.toLowerCase()) ? p.marca : null;
   const por = p.por_kg ? '/kg' : '';
-  return t('lista.promo', {
+  return {
     loja: !p.condicao ? p.loja : p.condicao.startsWith(p.loja) ? p.condicao : t('lista.promoCond', { loja: p.loja, condicao: p.condicao }),
     produto: [p.nome, marca, fmtTamanho(p.tamanho)].filter(Boolean).join(' '),
     preco: eur(p.preco) + por,
+    antes: eur(p.antes) + por,
     quando: p.comeca_depois ? t('lista.promoDe', { de: diaMes(p.de), ate: diaMes(p.ate) }) : t('lista.promoAte', { ate: diaMes(p.ate) }),
-  });
+    // comparação com o que a casa pagou da última vez, por kg/L/un (só quando as duas são fiáveis)
+    comparar: p.pagamos ? [Math.abs(p.por_base - p.preco) < 0.01 ? null : porBase(p.por_base, p.unidade_base), t('promo.pagou', { preco: porBase(p.pagamos, p.unidade_base) })].filter(Boolean).join(' · ') : null,
+  };
 }
+// poucos cêntimos por unidade (guardanapos, cápsulas): 3 casas, senão 0,020 e 0,013 pareciam iguais
+const porBase = (v, u) => `${v < 0.1 ? `${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} €` : eur(v)}/${u}`;
+export const promoTxt = (it) => (it.promo ? t('lista.promo', promoPartes(it.promo)) : null);

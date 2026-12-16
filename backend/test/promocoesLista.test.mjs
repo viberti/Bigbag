@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { promoServe, melhorPromo } from '../src/normaliza/promocoesLista.js';
+import { promoServe, melhorPromo, promocoesDaCasa } from '../src/normaliza/promocoesLista.js';
 import { promoTxt } from '../../frontend/src/listaFormato.js';
 
 const HOJE = '2026-12-16';
@@ -36,4 +36,10 @@ test('texto do aviso: loja, preço, condição e datas', () => {
   const kg = { promo: melhorPromo(item('Banana'), [P({ nome: 'Banana', formato: null, preco: 0.99, preco_normal: 1.11, preco_por_base: 0.99, condicao: null, valido_de: '2026-12-18' })], HOJE) };
   assert.equal(promoTxt(kg), 'Lidl: 0,99 €/kg de 18/12 a 20/12 · Banana');
   assert.equal(promoTxt({}), null);
+});
+test('página inicial: promoção de algo já comprado, de qualquer marca, com o que a casa paga', () => {
+  const comprados = [{ nome: 'Batata', grupo: 'frutas', idas: 5, ppb: 0.8, unidade_base: 'kg' }, { nome: 'Batata Doce', grupo: 'frutas', idas: 2, ppb: 2, unidade_base: 'kg' }];
+  const r = promocoesDaCasa(comprados, [P({ sku_fonte: '1', marca: 'Outra' }), P({ sku_fonte: '1', valido_de: '2026-12-21', valido_ate: '2026-12-27' }), P({ sku_fonte: '2', nome: 'Champô', formato: '0.5L' })], HOJE);
+  assert.equal(r.length, 1);
+  assert.equal(r[0].compramos, 'Batata'); assert.equal(r[0].pagamos, 0.8); assert.equal(r[0].de, '2026-12-14');
 });

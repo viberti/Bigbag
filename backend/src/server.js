@@ -214,6 +214,9 @@ setTimeout(async () => {
     const n = await aquecerCatalogo(getPool());
     await carregarGazetteer(getPool());
     console.log(`[catalogo] em memória: ${n} linhas em ${Date.now() - t} ms`);
+    // promoções do que a casa já comprou (ícone na página inicial): o 1.º cálculo leva ~15 s
+    const [{ promocoesCompradas }, { formaGeral }] = await Promise.all([import('./normaliza/promocoesLista.js'), import('./nomeGeral.js')]);
+    console.log(`[promocoes] da casa: ${(await promocoesCompradas(getPool(), formaGeral)).length}`);
   } catch (e) { console.error('[catalogo] aquecer:', e.message); }
 }, 3000).unref();
 
