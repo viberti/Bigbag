@@ -20,6 +20,7 @@
 | **Auchan** | **Ter 01:00** | `scrape_catalogo.mjs auchan` | PT |
 | **Pingo Doce** | **Qua 01:00** | `scrape_catalogo.mjs pingodoce` (preço lido do HTML, `normaliza/precoPingoDoce.js`, desde 2026-12-16 — o JSON-LD não o traz; sem EAN) | PT |
 | **Lidl** | **Sex 02:00** | `scrape_catalogo.mjs lidl` | PT |
+| **Aldi** PT + ES | **Seg 05:30** | `harvest_aldi.mjs pt` e depois `es` (~1 h) | PT/ES |
 | **Mercadona** | **Qui 01:00** | `SO_NOVOS=0 scrape_mercadona.mjs` (sem `SO_NOVOS=0` só vê produtos novos e os preços congelam) | ES |
 | **Nutripédia (carregador)** | **Dom 05:00** | `carregar_nutripedia.mjs` (cond. ao NDJSON) | PT nutrição |
 | CMED | Qua 01:30 | `carregar_cmed.mjs` | identidade remédios BR |
@@ -55,5 +56,9 @@ SELECT c.fonte, COUNT(*) n, MAX(c.scraped_at) ult_scrape,
 Imports em massa: `MAX(importado_em)` (off_full), `MAX(atualizado_em)` (anvisa_registro/base_local), `MAX(cmed_versao)` (medicamento).
 
 > **Verificação de todas as fontes (16 dez 2026):** 45 de 67 em dia. Corrigido: preços da **Mercadona** (parados desde junho, o cron saltava os conhecidos) e do **Continente** (só entravam novos); **CMED** (o ficheiro passou a chamar-se `lista_pmc_…`); **Nissei** (esgotava a memória e não gravava nada → grava a cada 100); recusas 403 da **Araújo** contavam como "não tem"; colheita vazia agora sai com código 1 e aparece como falha no resumo. **Paradas por recusa do site (não contornar):** atacadao, comper, zonasul, paulistao, drogasil, drogaraia, araujo. **Paradas por o proxy BR não responder:** pacheco, drogariasaopaulo (e petz/petlove). **Sem agendamento:** lidl-fr, mercadona-off, consum, piccantino, leclerc, condor, mundial, paodeacucar, superprix, extra; nutripedia espera recolha no PC. **Aldi PT avaliado:** o site publica ~500 promoções da semana (nome, marca, tamanho, preço, €/kg, datas; ~metade não-alimentar), sem EAN nem nutrição, e as categorias normais estão vazias; a app mostra o mesmo folheto.
+
+> **Aldi (16 dez 2026, `harvest_aldi.mjs`, config `scripts/fontes_aldi.json`):** PT, ES e NL usam a mesma plataforma (Aldi Nord); só comida, higiene e limpeza, pelo departamento no caminho da imagem. 1.ª colheita: **PT 328** produtos e 536 preços; **ES 2.588**, só identificação. Sem EAN. **Preços com datas** em `catalogo_preco_datado` (migr. 100): o site mostra já a semana seguinte, por isso `catalogo_produto.preco` fica NULL e lê-se por `v_preco_vigente`. `tipo='normal'` = sem data de fim; `'promocao'` = preço de folheto com data de fim, só é desconto quando há `preco_normal` ou quando é menor que o normal. **Fora do reconhecimento de talões** (`FONTES_FORA_DO_MATCH`): medido com `medir_fonte_talao.mjs` em 151 linhas reais do Aldi, nunca deu melhor candidato que as fontes atuais (PT 0, ES 0). Aldi Süd (Irlanda, Suíça, Reino Unido) é outra empresa e outra API.
+>
+> **Pingo Doce (16 dez 2026):** releitura completa, 16.716 produtos, 11.962 com preço (os outros estão indisponíveis online).
 
 > **Frescura medida (30 jun 2026):** farmácias/VTEX-BR/Continente frescos (≤3 d, nos crons); PT retalho (auchan/pingodoce/lidl/mercadona) estava 2-3 semanas velho → agora agendado; off_full 15 d (import único).

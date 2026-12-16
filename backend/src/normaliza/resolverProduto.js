@@ -27,8 +27,10 @@ export { saborConflito };
 // responder entre lotes (de uma só vez, ficava parado vários segundos).
 const LOTE_CATALOGO = 10000;
 // Fontes que ainda NÃO entram no reconhecimento por nome (sem EAN nem categoria: podiam tirar o lugar
-// a um candidato que os tem). Só sair daqui depois de medir com scripts/medir_fonte_talao.mjs.
-export const FONTES_FORA_DO_MATCH = ['aldi', 'aldi-es'];
+// a um candidato que os tem). Medido em 2026-12-16 com scripts/medir_fonte_talao.mjs:
+// em 151 linhas do Aldi nunca deram melhor candidato. Medir de novo antes de as tirar daqui.
+// (o script de medição esvazia a lista por ambiente).
+export const FONTES_FORA_DO_MATCH = (process.env.FONTES_FORA_DO_MATCH ?? 'aldi,aldi-es').split(',');
 export async function* lotesCatalogo(pool, colunas, lote = LOTE_CATALOGO) {
   let ultimo = 0;
   for (;;) {
