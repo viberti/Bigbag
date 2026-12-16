@@ -33,6 +33,8 @@ const ADJACENTES = new Set([
   ['carne', 'mercearia'],       // conservas/patês
   ['peixe', 'mercearia'],       // atum em lata
   ['mercearia', 'padaria'],     // farinhas, massas
+  ['doces', 'mercearia'],       // frutos secos com chocolate, cereais
+  ['carne', 'padaria'],         // empadas, salgados
   ['bebidas', 'mercearia'],     // azeites/vinagres vs garrafas
 ].map(([a, b]) => parKey(a, b)));
 // LIMITE CONHECIDO: a guarda só atua quando o NOME DO TALÃO classifica ("NAN

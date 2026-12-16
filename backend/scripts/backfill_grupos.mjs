@@ -3,7 +3,7 @@
 // categoria do produto_generico → nome canónico. Idempotente.
 //   node scripts/backfill_grupos.mjs
 import { getPool } from '../src/db.js';
-import { grupoDe, GRUPO_OUTROS } from '../src/normaliza/categoria.js';
+import { grupoDe, grupoPorTipo, GRUPO_OUTROS } from '../src/normaliza/categoria.js';
 
 const pool = getPool();
 const [skus] = await pool.query(`
@@ -19,7 +19,7 @@ for (const s of skus) {
   let foodGroups = null;
   try { foodGroups = s.fg ? (typeof s.fg === 'string' ? JSON.parse(s.fg) : s.fg) : null; } catch { /* */ }
   let g = grupoDe({ foodGroups, categoria: s.categoria, nome: s.nome_canonico });
-  if (g === GRUPO_OUTROS && s.cat_gen) g = grupoDe({ categoria: s.cat_gen, nome: s.nome_canonico });
+  if (g === GRUPO_OUTROS && s.cat_gen && !grupoPorTipo(s.nome_canonico)) g = grupoDe({ categoria: s.cat_gen, nome: s.nome_canonico });
   await pool.query('UPDATE sku_normalizado SET grupo = ? WHERE id = ?', [g, s.id]);
   dist[g] = (dist[g] || 0) + 1;
   if (g === GRUPO_OUTROS) { outros++; if (semGrupo.length < 25) semGrupo.push(`${s.nome_canonico} (cat: ${s.categoria || '—'})`); }

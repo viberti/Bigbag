@@ -8,7 +8,7 @@
    "categoria": "Mercearia Doce",
    "cat_gen": "mistura para bolos e sobremesas",
    "foodGroups": null,
-   "ouro": "doces"
+   "ouro": "mercearia"
   },
   {
    "nome": "Bolacha My Cookies Tradicional",
@@ -32,7 +32,7 @@
    "categoria": "Mercearia Doce",
    "cat_gen": "Frutos/Sementes",
    "foodGroups": null,
-   "ouro": "doces"
+   "ouro": "mercearia"
   },
   {
    "nome": "Crepes Simples",
@@ -40,7 +40,7 @@
    "categoria": "Mercearia Doce",
    "cat_gen": "refeicoes_preparadas",
    "foodGroups": null,
-   "ouro": "doces"
+   "ouro": "padaria"
   },
   {
    "nome": "Brócolos",
@@ -211,7 +211,7 @@
    "categoria": "Frutas e Legumes",
    "cat_gen": "fruta desidratada",
    "foodGroups": null,
-   "ouro": "frutas"
+   "ouro": "mercearia"
   },
   {
    "nome": "Salada Exótica",
@@ -270,7 +270,7 @@
     "en:fruits-and-vegetables",
     "en:dried-fruits"
    ],
-   "ouro": "frutas"
+   "ouro": "mercearia"
   },
   {
    "nome": "Queijo Gouda Holandês",
@@ -366,7 +366,7 @@
    "categoria": "Mercearia Doce",
    "cat_gen": "Pastelaria",
    "foodGroups": null,
-   "ouro": "doces"
+   "ouro": "padaria"
   },
   {
    "nome": "Peito de Frango",
@@ -414,7 +414,7 @@
    "categoria": "Frutas e Legumes",
    "cat_gen": "fruta desidratada",
    "foodGroups": null,
-   "ouro": "frutas"
+   "ouro": "mercearia"
   },
   {
    "nome": "Iogurte Grego Natural",
@@ -484,7 +484,7 @@
    "categoria": "Mercearia Doce",
    "cat_gen": "fruta desidratada",
    "foodGroups": null,
-   "ouro": "doces"
+   "ouro": "mercearia"
   },
   {
    "nome": "Farinha de Trigo",
@@ -628,7 +628,7 @@
    "categoria": "Mercearia Doce",
    "cat_gen": "cereais de pequeno-almoço",
    "foodGroups": null,
-   "ouro": "doces"
+   "ouro": "mercearia"
   },
   {
    "nome": "Creme de Limpeza",
@@ -644,7 +644,7 @@
    "categoria": "Animal",
    "cat_gen": "alimento para animais",
    "foodGroups": null,
-   "ouro": "doces"
+   "ouro": "outros"
   },
   {
    "nome": "Baguete Rústica",
@@ -711,7 +711,7 @@
    "ouro": "higiene"
   },
   {
-   "nome": "Espinhafres em Folha",
+   "nome": "Espinafres em Folha",
    "simplificado": null,
    "categoria": "Frutas e Legumes",
    "cat_gen": "vegetal",
@@ -1530,7 +1530,7 @@
     "en:salty-snacks",
     "en:nuts"
    ],
-   "ouro": "doces"
+   "ouro": "mercearia"
   },
   {
    "nome": "Bombons de Chocolate Negro",
@@ -1666,7 +1666,7 @@
    "categoria": "Mercearia Salgada",
    "cat_gen": "utensílios de cozinha",
    "foodGroups": null,
-   "ouro": "mercearia"
+   "ouro": "higiene"
   },
   {
    "nome": "Fio Dentário",
@@ -1732,7 +1732,7 @@
    "categoria": "Mercearia Doce",
    "cat_gen": "bolachas e biscoitos",
    "foodGroups": null,
-   "ouro": "doces"
+   "ouro": "padaria"
   },
   {
    "nome": "Empada de Frango Thai",
@@ -1740,7 +1740,7 @@
    "categoria": "Mercearia Salgada",
    "cat_gen": "prato pronto",
    "foodGroups": null,
-   "ouro": "carne"
+   "ouro": "padaria"
   },
   {
    "nome": "Coxinha de Frango",
@@ -1748,7 +1748,7 @@
    "categoria": "Take Away / Pronto a Comer",
    "cat_gen": "salgado",
    "foodGroups": null,
-   "ouro": "carne"
+   "ouro": "padaria"
   },
   {
    "nome": "Rojões de Porco",
@@ -1847,20 +1847,20 @@
    "ouro": "mercearia"
   },
   {
-   "nome": "Torta de Missão Oriental",
+   "nome": "Tortilhas de Trigo Original",
    "simplificado": null,
-   "categoria": "Mercearia Doce",
+   "categoria": "Padaria",
    "cat_gen": "doçaria",
    "foodGroups": null,
-   "ouro": "doces"
+   "ouro": "padaria"
   },
   {
-   "nome": "Enfarinados",
+   "nome": "Enfarinhados",
    "simplificado": null,
-   "categoria": "Mercearia Salgada",
+   "categoria": "Padaria",
    "cat_gen": "outros",
    "foodGroups": null,
-   "ouro": "mercearia"
+   "ouro": "padaria"
   },
   {
    "nome": "Extrato de Tomate",
@@ -2031,12 +2031,12 @@
    "ouro": "mercearia"
   },
   {
-   "nome": "Grandes Frutas Frescas",
+   "nome": "Granola de Frutas e Frutos Secos",
    "simplificado": null,
-   "categoria": "Frutas e Legumes",
+   "categoria": "Mercearia",
    "cat_gen": "fruta",
    "foodGroups": null,
-   "ouro": "frutas"
+   "ouro": "mercearia"
   },
   {
    "nome": "Canela",
@@ -2044,7 +2044,7 @@
    "categoria": "Mercearia Doce",
    "cat_gen": "especiaria",
    "foodGroups": null,
-   "ouro": "doces"
+   "ouro": "mercearia"
   },
   {
    "nome": "Filete de Pescada derador",
@@ -2353,10 +2353,10 @@
   {
    "nome": "Enfarinhados",
    "simplificado": null,
-   "categoria": "Mercearia Doce",
+   "categoria": "Padaria",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "doces"
+   "ouro": "padaria"
   },
   {
    "nome": "Leite Desnatado com Lactose Meio-Gordo",
@@ -2372,7 +2372,7 @@
    "categoria": "Mercearia Salgada",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "mercearia"
+   "ouro": "padaria"
   },
   {
    "nome": "Café Moagem Intensa",
@@ -2396,7 +2396,7 @@
    "categoria": "Mercearia Salgada",
    "cat_gen": "cereais e derivados",
    "foodGroups": null,
-   "ouro": "padaria"
+   "ouro": "mercearia"
   },
   {
    "nome": "Pão Integral com Açúcar",
@@ -2436,7 +2436,7 @@
    "categoria": "Mercearia Doce",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "doces"
+   "ouro": "congelados"
   },
   {
    "nome": "Queijo Stracciatella",
@@ -2548,7 +2548,7 @@
    "categoria": "Higiene e Limpeza",
    "cat_gen": "não alimentar",
    "foodGroups": null,
-   "ouro": "higiene"
+   "ouro": "outros"
   },
   {
    "nome": "Queijo Cottage",
@@ -2645,12 +2645,12 @@
    "ouro": "padaria"
   },
   {
-   "nome": "Creme Extra",
+   "nome": "Cerveja Extra",
    "simplificado": null,
-   "categoria": "Mercearia Salgada",
+   "categoria": "Bebidas",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "mercearia"
+   "ouro": "bebidas"
   },
   {
    "nome": "Nata UHT Culinária",
@@ -2698,7 +2698,7 @@
    "categoria": "Mercearia Doce",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "doces"
+   "ouro": "mercearia"
   },
   {
    "nome": "Abóbora Machada",
@@ -2770,7 +2770,7 @@
    "categoria": "Mercearia Salgada",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "doces"
+   "ouro": "mercearia"
   },
   {
    "nome": "Requeijão Tipo Cottage",
@@ -2794,7 +2794,7 @@
    "categoria": "Casa e Organização",
    "cat_gen": "Não Alimentar",
    "foodGroups": null,
-   "ouro": "higiene"
+   "ouro": "outros"
   },
   {
    "nome": "Sultanas",
@@ -2802,7 +2802,7 @@
    "categoria": "Mercearia Doce",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "doces"
+   "ouro": "mercearia"
   },
   {
    "nome": "Pão Ralado com Alho e Salsa",
@@ -2810,7 +2810,7 @@
    "categoria": "Mercearia Salgada",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "padaria"
+   "ouro": "mercearia"
   },
   {
    "nome": "Levedura Fresca",
@@ -2818,7 +2818,7 @@
    "categoria": "Padaria",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "padaria"
+   "ouro": "mercearia"
   },
   {
    "nome": "Fermento Fresco",
@@ -2938,7 +2938,7 @@
    "categoria": "Mercearia Seca",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "frutas"
+   "ouro": "mercearia"
   },
   {
    "nome": "Cubo de Gelo",
@@ -2946,7 +2946,7 @@
    "categoria": "Mercearia Seca",
    "cat_gen": "bebidas e águas",
    "foodGroups": null,
-   "ouro": "mercearia"
+   "ouro": "congelados"
   },
   {
    "nome": "Coca-Cola Zero",
@@ -3026,7 +3026,7 @@
    "categoria": "Mercearia Salgada",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "peixe"
+   "ouro": "mercearia"
   },
   {
    "nome": "Fermento de Padeiro",
@@ -3237,12 +3237,12 @@
    "ouro": "mercearia"
   },
   {
-   "nome": "Pedras Sabão Limao",
+   "nome": "Água com Gás Sabor Limão",
    "simplificado": null,
-   "categoria": "Limpeza",
+   "categoria": "Bebidas",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "higiene"
+   "ouro": "bebidas"
   },
   {
    "nome": "Escova de Dentes Sensodyne",
@@ -3370,7 +3370,7 @@
    "categoria": "Mercearia Salgada",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "frutas"
+   "ouro": "congelados"
   },
   {
    "nome": "Baguete Integral",
@@ -3634,7 +3634,7 @@
    "categoria": "Higiene Oral",
    "cat_gen": "snack",
    "foodGroups": null,
-   "ouro": "higiene"
+   "ouro": "outros"
   },
   {
    "nome": "Detergente WC",
@@ -3658,7 +3658,7 @@
    "categoria": "Papelaria",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "higiene"
+   "ouro": "outros"
   },
   {
    "nome": "Pernas de Frango",
@@ -3762,7 +3762,7 @@
    "categoria": "Mercearia Doce",
    "cat_gen": "bebidas",
    "foodGroups": null,
-   "ouro": "doces"
+   "ouro": "bebidas"
   },
   {
    "nome": "Filetes de Pescada da Argentina",
@@ -3826,7 +3826,7 @@
    "categoria": "Mercearia Doce",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "doces"
+   "ouro": "mercearia"
   },
   {
    "nome": "Manga Desidratada",
@@ -3834,7 +3834,7 @@
    "categoria": "Frutas e Legumes",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "frutas"
+   "ouro": "mercearia"
   },
   {
    "nome": "Maionese",
@@ -3882,7 +3882,7 @@
    "categoria": "Mercearia Doce",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "doces"
+   "ouro": "mercearia"
   },
   {
    "nome": "Abacate",
@@ -3949,7 +3949,7 @@
    "categoria": "Mercearia Doce",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "mercearia"
+   "ouro": "doces"
   },
   {
    "nome": "Cereais com Açúcar",
@@ -3997,7 +3997,7 @@
    "categoria": "Frutas e Legumes",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "frutas"
+   "ouro": "mercearia"
   },
   {
    "nome": "Vitela Pá e Acém",
@@ -4157,7 +4157,7 @@
    "categoria": "Bebidas Alcoólicas",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "mercearia"
+   "ouro": "bebidas"
   },
   {
    "nome": "Chocolate Preto 70%",
@@ -4357,7 +4357,7 @@
    "categoria": "Mercearia Salgada",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "carne"
+   "ouro": "mercearia"
   },
   {
    "nome": "Pinsas",
@@ -4368,7 +4368,7 @@
     "en:composite-foods",
     "en:pizza-pies-and-quiches"
    ],
-   "ouro": "mercearia"
+   "ouro": "padaria"
   },
   {
    "nome": "Queijo Parmesão",
@@ -4403,7 +4403,7 @@
    "categoria": "Frutas e Legumes",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "frutas"
+   "ouro": "mercearia"
   },
   {
    "nome": "Chocolate Negro 72%",
@@ -4643,7 +4643,7 @@
    "categoria": "Higiene e Limpeza",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "higiene"
+   "ouro": "outros"
   },
   {
    "nome": "Toalhitas de Limpeza de Vidros",
@@ -4715,7 +4715,7 @@
    "categoria": "Mercearia Doce",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "mercearia"
+   "ouro": "doces"
   },
   {
    "nome": "Semente de Linhaça Bio",
@@ -4827,7 +4827,7 @@
    "categoria": "Mercearia Doce",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "doces"
+   "ouro": "mercearia"
   },
   {
    "nome": "Amêndoa Palitada sem Pele",
@@ -4867,7 +4867,7 @@
    "categoria": "Mercearia Doce",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "lacticinios"
+   "ouro": "mercearia"
   },
   {
    "nome": "Nectarinas",
@@ -4891,7 +4891,7 @@
    "categoria": "Laticínios",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "lacticinios"
+   "ouro": "mercearia"
   },
   {
    "nome": "Pão Integral com Miolo Fermentado",
@@ -5003,7 +5003,7 @@
    "categoria": "Mercearia Doce",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "doces"
+   "ouro": "padaria"
   },
   {
    "nome": "Queijo Semicurado",
@@ -5035,7 +5035,7 @@
    "categoria": "Mercearia Doce",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "doces"
+   "ouro": "mercearia"
   },
   {
    "nome": "Maçã Gala",
@@ -5091,7 +5091,7 @@
    "categoria": "Mercearia Doce",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "doces"
+   "ouro": "mercearia"
   },
   {
    "nome": "Iogurte Skyr de Mirtilo",
@@ -5134,12 +5134,12 @@
    "ouro": "mercearia"
   },
   {
-   "nome": "Cunhas Velhas",
+   "nome": "Queijo Velho em Cunhas",
    "simplificado": null,
-   "categoria": "Mercearia Salgada",
+   "categoria": "Laticínios",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "mercearia"
+   "ouro": "lacticinios"
   },
   {
    "nome": "Macarrons Sortidos",
@@ -5179,7 +5179,7 @@
    "categoria": "Frutas e Legumes",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "frutas"
+   "ouro": "congelados"
   },
   {
    "nome": "Leite Inteiro",
@@ -5238,9 +5238,9 @@
    "ouro": "frutas"
   },
   {
-   "nome": "Búfalo Autobronzeador Preto",
+   "nome": "Graxa Autobrilhante Preta para Calçado",
    "simplificado": null,
-   "categoria": "Higiene e Beleza",
+   "categoria": "Limpeza",
    "cat_gen": null,
    "foodGroups": null,
    "ouro": "higiene"
@@ -5291,7 +5291,7 @@
    "categoria": "Mercearia Doce",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "lacticinios"
+   "ouro": "doces"
   },
   {
    "nome": "Requeijão de Ovelha de Seia",
@@ -5347,7 +5347,7 @@
    "categoria": "Mercearia Doce",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "doces"
+   "ouro": "padaria"
   },
   {
    "nome": "Cebola com Casca Congelada",
@@ -5628,7 +5628,7 @@
    "categoria": "Mercearia Salgada",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "mercearia"
+   "ouro": "padaria"
   },
   {
    "nome": "Pastilha Ricola XL",
@@ -5708,7 +5708,7 @@
    "categoria": "Mercearia Salgada",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "padaria"
+   "ouro": "outros"
   },
   {
    "nome": "Massa de Letras",
@@ -5732,7 +5732,7 @@
    "categoria": "Mercearia Doce",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "doces"
+   "ouro": "mercearia"
   },
   {
    "nome": "Bloco de Foie Gras",
@@ -5828,7 +5828,7 @@
    "categoria": "Mercearia Salgada",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "doces"
+   "ouro": "mercearia"
   },
   {
    "nome": "Queijo Fresco para Barrar Light",
@@ -5844,7 +5844,7 @@
    "categoria": "Frutas e Legumes",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "frutas"
+   "ouro": "mercearia"
   },
   {
    "nome": "Pão de Trigo da Avó",
@@ -5924,7 +5924,7 @@
    "categoria": "Mercearia Doce",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "doces"
+   "ouro": "mercearia"
   },
   {
    "nome": "Pastilha Máquina Loiça Regular",
@@ -6132,7 +6132,7 @@
    "categoria": "Mercearia Doce",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "mercearia"
+   "ouro": "doces"
   },
   {
    "nome": "Requeijão Cottage",
@@ -6164,7 +6164,7 @@
    "categoria": "Mercearia Doce",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "frutas"
+   "ouro": "mercearia"
   },
   {
    "nome": "Confit de Cebola",
@@ -6247,7 +6247,7 @@
    "categoria": "Mercearia Doce",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "lacticinios"
+   "ouro": "doces"
   },
   {
    "nome": "Escovilhão Interdental",
@@ -6271,7 +6271,7 @@
    "categoria": "Higiene Pessoal",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "frutas"
+   "ouro": "higiene"
   },
   {
    "nome": "Azeite Virgem Extra com Spray",
@@ -6295,7 +6295,7 @@
    "categoria": "Talho",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "carne"
+   "ouro": "congelados"
   },
   {
    "nome": "Filete de Pescada do Cabo MSC",
@@ -6343,7 +6343,7 @@
    "categoria": "Mercearia Doce",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "frutas"
+   "ouro": "mercearia"
   },
   {
    "nome": "Mix de Frutas para Crianças",
@@ -6359,7 +6359,7 @@
    "categoria": "Mercearia Salgada",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "frutas"
+   "ouro": "mercearia"
   },
   {
    "nome": "Chocolate Preto Arriba",
@@ -6389,7 +6389,7 @@
    "nome": "Vinho Tinto Alentejo",
    "simplificado": null,
    "categoria": "Bebidas Alcoólicas",
-   "cat_gen": null,
+   "cat_gen": "bebidas alcoólicas",
    "foodGroups": null,
    "ouro": "bebidas"
   },
@@ -6480,6 +6480,30 @@
    "cat_gen": null,
    "foodGroups": null,
    "ouro": "lacticinios"
+  },
+  {
+   "nome": "Queijo de Ovelha DOP",
+   "simplificado": null,
+   "categoria": "Laticínios",
+   "cat_gen": "queijos",
+   "foodGroups": null,
+   "ouro": "lacticinios"
+  },
+  {
+   "nome": "Saco para Prendas",
+   "simplificado": null,
+   "categoria": "Papelaria e Escritório",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "outros"
+  },
+  {
+   "nome": "Espuma de Barbear",
+   "simplificado": null,
+   "categoria": "Higiene Pessoal",
+   "cat_gen": "higiene pessoal",
+   "foodGroups": null,
+   "ouro": "higiene"
   }
  ],
  "scan": [
@@ -6697,7 +6721,7 @@
   },
   {
    "nome": "Pães",
-   "esperado": "outros"
+   "esperado": "padaria"
   },
   {
    "nome": "Amendoim com Chocolate Negro",
@@ -6705,7 +6729,7 @@
   },
   {
    "nome": "Coca-Cola",
-   "esperado": "outros"
+   "esperado": "bebidas"
   },
   {
    "nome": "Pão de Forma Integral",
@@ -6725,7 +6749,7 @@
   },
   {
    "nome": "Bacon",
-   "esperado": "outros"
+   "esperado": "carne"
   },
   {
    "nome": "Detergente",
@@ -6749,7 +6773,7 @@
   },
   {
    "nome": "Quinoa",
-   "esperado": "outros"
+   "esperado": "mercearia"
   },
   {
    "nome": "Tomate Chucha",
@@ -6949,15 +6973,15 @@
   },
   {
    "nome": "Sésamo Ajonjolí",
-   "esperado": "outros"
+   "esperado": "mercearia"
   },
   {
    "nome": "Pimentão Doce",
-   "esperado": "doces"
+   "esperado": "mercearia"
   },
   {
    "nome": "Pimentão Picante",
-   "esperado": "outros"
+   "esperado": "mercearia"
   },
   {
    "nome": "Sal Grosso",
@@ -6977,7 +7001,7 @@
   },
   {
    "nome": "Tomilho",
-   "esperado": "outros"
+   "esperado": "mercearia"
   },
   {
    "nome": "Xícara",
@@ -6985,7 +7009,7 @@
   },
   {
    "nome": "Chia",
-   "esperado": "outros"
+   "esperado": "mercearia"
   },
   {
    "nome": "Leite Meio-Gordo",
@@ -6993,7 +7017,7 @@
   },
   {
    "nome": "Fermento para pizza",
-   "esperado": "outros"
+   "esperado": "mercearia"
   },
   {
    "nome": "Frutas",
@@ -7029,7 +7053,7 @@
   },
   {
    "nome": "Milho",
-   "esperado": "frutas"
+   "esperado": "mercearia"
   },
   {
    "nome": "Leite com Chocolate Agros",
@@ -7065,7 +7089,7 @@
   },
   {
    "nome": "Leite de Coco Hacendado",
-   "esperado": "lacticinios"
+   "esperado": "mercearia"
   },
   {
    "nome": "Café Solúvel Descafeinado",
@@ -7081,15 +7105,15 @@
   },
   {
    "nome": "Cominho Moído Hacendado",
-   "esperado": "outros"
+   "esperado": "mercearia"
   },
   {
    "nome": "Pimenta Branca",
-   "esperado": "outros"
+   "esperado": "mercearia"
   },
   {
    "nome": "Alho Granulado Hacendado",
-   "esperado": "outros"
+   "esperado": "mercearia"
   },
   {
    "nome": "Requeijão",
@@ -7185,11 +7209,11 @@
   },
   {
    "nome": "Atum",
-   "esperado": "peixe"
+   "esperado": "mercearia"
   },
   {
    "nome": "Lombinho",
-   "esperado": "outros"
+   "esperado": "carne"
   },
   {
    "nome": "Pao de hamburger",
@@ -7221,7 +7245,7 @@
   },
   {
    "nome": "Maminha A Vaco",
-   "esperado": "outros"
+   "esperado": "carne"
   },
   {
    "nome": "Cafe descafeinado",
@@ -7249,7 +7273,7 @@
   },
   {
    "nome": "Tomate pelati",
-   "esperado": "frutas"
+   "esperado": "mercearia"
   },
   {
    "nome": "Cogumelos",
@@ -7333,7 +7357,7 @@
   },
   {
    "nome": "Fermento para bolo",
-   "esperado": "outros"
+   "esperado": "mercearia"
   },
   {
    "nome": "Suco da merenta",
@@ -7373,7 +7397,7 @@
   },
   {
    "nome": "Limpa madeira",
-   "esperado": "outros"
+   "esperado": "higiene"
   },
   {
    "nome": "Detergente concentrado",
@@ -7405,7 +7429,7 @@
   },
   {
    "nome": "Claras",
-   "esperado": "outros"
+   "esperado": "lacticinios"
   },
   {
    "nome": "Sal fino",
@@ -7461,7 +7485,7 @@
   },
   {
    "nome": "Sésamo",
-   "esperado": "outros"
+   "esperado": "mercearia"
   },
   {
    "nome": "Creme de Leite Culinário",
@@ -7481,19 +7505,19 @@
   },
   {
    "nome": "Amêndoas Descascadas",
-   "esperado": "outros"
+   "esperado": "mercearia"
   },
   {
    "nome": "Amêndoa Torrada e Salgada com Casca",
-   "esperado": "outros"
+   "esperado": "mercearia"
   },
   {
    "nome": "Tâmaras",
-   "esperado": "outros"
+   "esperado": "mercearia"
   },
   {
    "nome": "Pimenta Preta Moída",
-   "esperado": "outros"
+   "esperado": "mercearia"
   },
   {
    "nome": "Alho e Salsa",
@@ -7501,19 +7525,19 @@
   },
   {
    "nome": "Orégãos",
-   "esperado": "outros"
+   "esperado": "mercearia"
   },
   {
    "nome": "Cebola em Pó",
-   "esperado": "outros"
+   "esperado": "mercearia"
   },
   {
    "nome": "Cominhos Moídos",
-   "esperado": "outros"
+   "esperado": "mercearia"
   },
   {
    "nome": "Pimenta Caiena Moída",
-   "esperado": "outros"
+   "esperado": "mercearia"
   },
   {
    "nome": "Coentros Grão em Frasco",
@@ -7521,23 +7545,23 @@
   },
   {
    "nome": "Gengibre Moído",
-   "esperado": "outros"
+   "esperado": "mercearia"
   },
   {
    "nome": "Alho Granulado",
-   "esperado": "outros"
+   "esperado": "mercearia"
   },
   {
    "nome": "Maçã Desidratada 100% Natural",
-   "esperado": "outros"
+   "esperado": "mercearia"
   },
   {
    "nome": "Miolo de Amêndoa sem Pele",
-   "esperado": "outros"
+   "esperado": "mercearia"
   },
   {
    "nome": "Amêndoas Natural",
-   "esperado": "outros"
+   "esperado": "mercearia"
   },
   {
    "nome": "Pêssego em Calda",
@@ -7549,7 +7573,7 @@
   },
   {
    "nome": "Fermento",
-   "esperado": "outros"
+   "esperado": "mercearia"
   },
   {
    "nome": "Allseasons",
@@ -7561,7 +7585,7 @@
   },
   {
    "nome": "Pão Ralado com Alho e Salsa",
-   "esperado": "padaria"
+   "esperado": "mercearia"
   },
   {
    "nome": "Farinha Centeio Integral",

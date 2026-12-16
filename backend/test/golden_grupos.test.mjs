@@ -12,14 +12,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { grupoDe, grupoDeNome, GRUPO_OUTROS } from '../src/normaliza/categoria.js';
+import { grupoDe, grupoPorTipo, grupoDeNome, GRUPO_OUTROS } from '../src/normaliza/categoria.js';
 
 const G = JSON.parse(readFileSync(new URL('./fixtures/golden_grupos.json', import.meta.url), 'utf8'));
 
 // replica fiel da cadeia do backfill_grupos.mjs (fontes por força)
 function classificar(c) {
   let g = grupoDe({ foodGroups: c.foodGroups || undefined, categoria: c.categoria || undefined, nome: c.nome });
-  if (g === GRUPO_OUTROS && c.cat_gen) g = grupoDe({ categoria: c.cat_gen, nome: c.nome });
+  if (g === GRUPO_OUTROS && c.cat_gen && !grupoPorTipo(c.nome)) g = grupoDe({ categoria: c.cat_gen, nome: c.nome });
   return g;
 }
 

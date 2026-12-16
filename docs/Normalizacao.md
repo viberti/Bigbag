@@ -491,3 +491,13 @@ A casa escreve "Abobrinha" e "Brócolis"; talões e catálogos dizem "Curgete"/"
 (`categoria.js`) leva todas as grafias à forma dos talões, só para COMPARAR (o nome mostrado fica como foi escrito): secção,
 preço, perguntas, busca no catálogo, junção de repetidos na lista e risco pelo talão. Ao contrário dos `SINONIMOS` (só
 matching), entra também em `chaveItemLista`. Só pares inequívocos: "presunto" e "pimentão" mudam de produto entre países.
+
+## Secção pelo TIPO do produto (2026-12-16)
+
+Regra do dono: classifica-se o **produto em si**, não o que foi comprado. "Creme dental" é higiene, seja qual for a marca, o tamanho ou a embalagem.
+
+- **Tabela:** `backend/src/normaliza/tiposProduto.js` (tipo → grupo; juízo humano, com data de revisão). Para ensinar um tipo novo, acrescenta-se aí, no singular.
+- **`grupoPorTipo(nome)`** (`categoria.js`) casa o INÍCIO do nome e ganha a frase mais longa ("leite de coco" vence "leite"). Exceções por classe: para animais → outros; congelado no nome → congelados; fruta seca, moída, em calda → mercearia; frutos secos com chocolate → doces; bife/lombo/hambúrguer de peixe → peixe.
+- **Na lista**, o tipo vence a secção do SKU comprado. **No SKU** (`grupoDe`) só a categoria de loja "Congelados" passa à frente, porque é o estado físico.
+- **Convenções:** fruta seca, frutos secos, sementes e especiarias = mercearia; pastelaria individual e salgados de balcão = padaria; bolos e tartes = doces; gelados, gelo e pizza = congelados; "atum" sozinho = lata (mercearia).
+- **Testes:** `tiposProduto.test.mjs` e o golden. Auditoria feita sobre os 807 SKUs.

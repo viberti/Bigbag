@@ -4,12 +4,13 @@
 // OS MESMOS para a UI usar o grupo do servidor diretamente. A `categoria` texto
 // livre mantém-se como detalhe; o grupo é o eixo estável para agrupar/filtrar.
 // NORMALIZADORES PARTILHADOS (unificação 2026-06-13 — a revisão achou norm()
-// redefinida em 7+ ficheiros). Este módulo é PURO (zero imports) e é importado
+// redefinida em 7+ ficheiros). Este módulo é PURO (só importa a tabela tiposProduto.js) e é importado
 // também pelo FRONTEND (App.jsx) — não acrescentar dependências de node aqui.
 //   norm     — minúsculas, sem acentos, espaços colapsados (pontuação PRESERVADA)
 //   normAlfa — idem, mas pontuação vira espaço (p/ tokenizar: marca, matching)
 // Variantes que FICAM próprias (de propósito): facetas.js (preserva %/),
 // verificarNomes.js (compacta tudo, sem espaços).
+import { TIPOS_PRODUTO } from './tiposProduto.js';
 export const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
 export const normAlfa = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -122,7 +123,7 @@ const RE_HIGIENE = new RegExp('(^|[^a-z0-9])(' + [
   '(creme|pasta|gel|fio|fita|escov\\w+|elixir|prot\\w+) (de |para )?(dentes?|dental|dentari[ao]|dentifric[ao])', 'dentifric\\w+', '(enxaguante|colutorio)( bucal)?', 'elixir (bucal|oral|dentario)', 'palitos? de dentes?',
   'cotonetes?', 'algodao', 'discos? (de )?(algodao|desmaquilhantes?)', 'desmaquilhante\\w*', 'demaquilante\\w*', 'acetona', 'verniz( de)? unhas?', '(corta|lima|tesoura)( de)? unhas?', 'bato(m|ns)', 'rimel', 'maquilhage\\w+', 'maquiage\\w+',
   'pensos?( higienicos?| rapidos?| diarios?)?', 'absorventes?', 'tampoes', 'copo menstrual', 'preservativos?', 'lubrificante intimo', 'fraldas?', 'toalh(it|et)as?', 'lencos? (umedecidos?|humidos?|de papel|de bolso)', 'resguardos?',
-  'agua (sanitaria|oxigenada)', 'alcool (etilico|gel|sanitario|isopropilico)', 'desinfetantes?', 'desinfe?ctantes?', 'limpa[- ]?(vidros?|chao|fornos?|moveis|metais|tudo|inox|fogao|canos|sanitas?|estofos|ecras?|casa de banho)', 'vinagre de limpeza', 'papel (vegetal|manteiga|(de )?(forno|aluminio))', 'limpador(es)?', 'multiusos', 'tira[- ]?(nodoas|manchas)', 'lava[- ]?(tudo|loica|louca|roupa)', 'abrilhantador', 'desentupidor', 'ambientador(es)?', 'insetici\\w+',
+  'agua (sanitaria|oxigenada)', 'alcool (etilico|gel|sanitario|isopropilico)', 'desinfetan\\w*', 'desinfe?ctantes?', 'limpa[- ]?(vidros?|chao|fornos?|moveis|metais|tudo|inox|fogao|canos|sanitas?|estofos|ecras?|casa de banho)', 'vinagre de limpeza', 'papel (vegetal|manteiga|(de )?(forno|aluminio))', 'limpador(es)?', 'multiusos', 'tira[- ]?(nodoas|manchas)', 'lava[- ]?(tudo|loica|louca|roupa)', 'abrilhantador', 'desentupidor', 'ambientador(es)?', 'insetici\\w+',
   'esfregona\\w*', 'esfregao', 'esfregoes', 'esponjas?', 'vassouras?', 'pano (de|do|multi)\\w* ?\\w*', 'panos? de (limpeza|chao|po|cozinha)', 'rodo', 'luvas? (de )?(latex|nitrilo|borracha|limpeza|loica)', 'sac(o|os|as) (de |do |para |p/ )?lixo',
 ].join('|') + ')(?![a-z0-9])');
 // comida que partilha palavras com a higiene (nunca classes de limpeza/beleza)
@@ -312,10 +313,41 @@ function frescoPelaCabeca(n) {
   return 'frutas';
 }
 
+// SECÇÃO PELO TIPO DO PRODUTO (tabela em tiposProduto.js) → grupo | null (tipo desconhecido).
+// 'outros' é uma resposta (vela, ração): o chamador não deve ir procurar mais.
+const _LIGACAO = new Set(['de', 'do', 'da', 'dos', 'das', 'a', 'o', 'mini', 'pack']);
+const tokensTipo = (s) => normAlfa(s).split(' ').filter((t) => t && !/^\d/.test(t) && !_LIGACAO.has(t)).map(tokenRegional).filter((t) => !_LIGACAO.has(t));
+const _tipos = new Map();
+for (const [g, frases] of Object.entries(TIPOS_PRODUTO)) for (const f of frases.split(',')) for (const v of [f, f.trim() + 's']) _tipos.set(tokensTipo(v).join(' '), g); // o plural também: singularizar('espinafres') ≠ 'espinafre'
+const MAX_PALAVRAS_TIPO = Math.max(...[..._tipos.keys()].map((k) => k.split(' ').length));
+const RE_PEIXE = /(^| )(peixe|bacalhau|salmao|atum|truta|dourada|robalo|sardinha|cavala|pescada|panga|polvo|lula|camarao|marisco|linguado|tamboril)( |$)/;
+const RE_FRUTO_SECO = /^(miolo )?(amendoa|amendoim|caju|avela|noz|pistacio|passa|uva passa|sultana|castanha)( |$)/;
+const RE_TRANSFORMADO = /(^|\s)(desidratad\w*|liofilizad\w*|granulad\w*|moid\w+|sec[oa]s?|confitad\w*|cristalizad\w*|(em |de )?calda|(em )?conserva|em lata|em po|(em )?vinagr\w+|em oleo|em azeite)(\s|$)/;
+const RE_ANIMAL = /(^| )(para|p) (animais|caes|cao|cachorros?|gatos?)( |$)/;
+export function grupoPorTipo(nome) {
+  const n = norm(nome);
+  if (!n) return null;
+  if (RE_ANIMAL.test(normAlfa(nome))) return GRUPO_OUTROS;
+  if (ehHigiene(n)) return 'higiene';
+  if (/(^|[^a-z])(ultra)?congelad[oa]s?([^a-z]|$)/.test(n)) return 'congelados';
+  const toks = tokensTipo(nome);
+  for (let i = Math.min(MAX_PALAVRAS_TIPO, toks.length); i > 0; i--) {
+    const g = _tipos.get(toks.slice(0, i).join(' '));
+    if (!g) continue;
+    const t = toks.join(' ');
+    if (g === 'carne' && /^(bife|lombo|lombinho|hamburguer|espetada|almondega)( |$)/.test(t) && RE_PEIXE.test(t)) return conservaReroteia('peixe', n);
+    if (g === 'frutas' && RE_TRANSFORMADO.test(n)) return 'mercearia';                       // figo seco, gengibre moído, ananás em calda
+    if (g === 'mercearia' && RE_FRUTO_SECO.test(t) && /choco|caramel/.test(n)) return 'doces'; // amêndoa com chocolate
+    return conservaReroteia(g, n);
+  }
+  return null;
+}
+
 export function grupoDeNome(nome) {
   const n = norm(nome);
   if (!n) return GRUPO_OUTROS;
-  if (ehHigiene(n)) return 'higiene'; // antes da cabeça: "Água de colónia" não é bebida
+  const tipo = grupoPorTipo(nome);
+  if (tipo) return tipo;
   const fresco = frescoPelaCabeca(n);
   if (fresco) return fresco;
   const cabeca = n.split(/\s(?:de|do|da|dos|das|com|em|para|e)\s/)[0].trim();
@@ -371,6 +403,9 @@ export function grupoDe({ foodGroups = null, categoria = null, nome = null } = {
   // congelados: a categoria de loja "Congelados" é um sinal FÍSICO inequívoco
   // (batata palitos congelada organiza-se nos congelados) — vence até o nome.
   if (grupoDeTexto(categoria) === 'congelados') return 'congelados';
+  // o TIPO do produto manda sobre o corredor onde uma loja o arruma (e sobre o que foi comprado)
+  const tipo = grupoPorTipo(nome);
+  if (tipo) return tipo;
   const porNome = grupoDeNome(nome);
   if (porNome !== GRUPO_OUTROS) return porNome;
   for (const fg of Array.isArray(foodGroups) ? foodGroups : []) {

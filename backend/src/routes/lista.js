@@ -9,7 +9,7 @@ import { createHash } from 'crypto';
 import { requireAuth } from '../auth.js';
 import { listaDe } from '../listaId.js';
 import { getPool } from '../db.js';
-import { grupoDeTexto, grupoDeNome, tokenCasa, tokenCanon, singularizar, chaveItemLista, norm, tipoConsumidor, TIPOS_NOME, nomeSemMarca, marcaEhTipo } from '../normaliza/categoria.js';
+import { grupoDeTexto, grupoDeNome, grupoPorTipo, tokenCasa, tokenCanon, singularizar, chaveItemLista, norm, tipoConsumidor, TIPOS_NOME, nomeSemMarca, marcaEhTipo } from '../normaliza/categoria.js';
 import { classificarPorCatalogo } from '../normaliza/classificarCatalogo.js';
 import { marcaDeterministica } from '../normaliza/marca.js';
 import { aplicarPrecoCatalogo, aplicarSeccaoCatalogo } from '../normaliza/referenciaCatalogo.js';
@@ -125,7 +125,7 @@ async function resolverComHistorico(pool, itens, mercado, opts) {
     // GRUPO (ponto 3): do SKU casado (1.º com grupo definido); senão do NOME
     // por grupoDeNome (substantivo-CABEÇA: "Massa … com Ovo" é massa, não ovo —
     // grupoDeTexto pegava o 'ovo' do meio e mandava p/ lacticínios).
-    it.grupo = matched.find((s) => s.grupo && s.grupo !== 'outros')?.grupo || grupoDeNome(it.nome);
+    it.grupo = grupoPorTipo(it.nome) || matched.find((s) => s.grupo && s.grupo !== 'outros')?.grupo || grupoDeNome(it.nome);
     it.melhor_preco = null; it.melhor_loja = null; it.preco_mercado = null; it.unidade_base = null;
     it.preco_pago = null; // preço PAGO por embalagem (facto do talão) — p/ produtos com EAN a lista mostra isto, não €/base
     it.preco_ref = null; it.preco_ref_loja = null; // referência de catálogo (sem talão)
