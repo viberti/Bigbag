@@ -5,12 +5,14 @@
 //
 // Uso:
 //   node scripts/scrape_catalogo.mjs <fonte> [limite]
+//   PROMOCOES=1 node scripts/scrape_catalogo.mjs continente   (só as promoções: categorias → páginas dos produtos com preço riscado)
 //   AUCHAN_POOL=4 AUCHAN_DELAY=250 SO_NOVOS=1 node scripts/scrape_catalogo.mjs continente 30
 import { gunzipSync } from 'node:zlib';
 import { getPool } from '../src/db.js';
 import { tamanhoCatalogo, zonaAuchan, zonaContinente } from '../src/normaliza/tamanhoCatalogo.js';
 import { tituloProduto } from '../src/normaliza/titulo.js';
 import { lerPrecoPD } from '../src/normaliza/precoPingoDoce.js';
+import { promoPingoDoce, promoContinente, promosDaCategoria, categoriasContinente } from '../src/normaliza/promocaoPagina.js';
 import { urlTabNutricional, extrairNutricaoContinente } from '../src/ingest/nutricaoContinente.js';
 
 // NB: sem acentos — o Continente devolve HTTP 400 se o User-Agent tiver chars não-ASCII.
@@ -23,6 +25,8 @@ const SO_NOVOS = process.env.SO_NOVOS !== '0';
 // Com SO_NOVOS e LIMITE: o que sobra do limite relê produtos já guardados há mais de N dias (0 = não relê).
 // Sem isto, num site lido gota a gota (Continente) cada preço ficava para sempre o do 1.º dia.
 const RELER_DIAS = Number(process.env.RELER_DIAS || 0);
+const PROMOCOES = process.env.PROMOCOES === '1';
+const HOJE = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Lisbon' }).format(new Date());
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);
@@ -215,6 +219,7 @@ const FONTES = {
         preco, moeda: (Array.isArray(p.offers) ? p.offers[0]?.priceCurrency : p.offers?.priceCurrency) || 'EUR',
         imagem_url: ((Array.isArray(p.image) ? p.image[0] : p.image) || null)?.toString().slice(0, 600) || null,
         ...tamanhoCatalogo({ nome, preco, ...zonaContinente(html) }),
+        promo: promoContinente(html, HOJE),
         ...nutri,
       };
     },
@@ -254,6 +259,7 @@ const FONTES = {
         preco, moeda: (Array.isArray(p.offers) ? p.offers[0]?.priceCurrency : p.offers?.priceCurrency) || 'EUR',
         imagem_url: ((Array.isArray(p.image) ? p.image[0] : p.image) || null)?.toString().slice(0, 600) || null,
         formato: fmt.formato, unidade_base: fmt.unidade_base, formato_valor: fmt.formato_valor, preco_por_base: fmt.preco_por_base,
+        promo: promoPingoDoce(html, HOJE),
         ...extrairNutricaoPD(html),
       };
     },
@@ -290,14 +296,70 @@ async function upsert(pool, fonte, sku, url, f) {
   );
 }
 
+// PROMOÇÃO com data (catalogo_preco_datado). A mesma promoção vista outra vez só renova `visto_em`;
+// a que deixou de estar na página acaba ontem (a linha fica: histórico nunca se apaga).
+async function gravarPromo(pool, fonte, sku, f) {
+  const p = f.preco > 0 ? f.promo : null;
+  let id = null;
+  if (p) {
+    const normal = Number((f.preco * p.fator).toFixed(2));
+    const [[ja]] = await pool.query(
+      "SELECT id FROM catalogo_preco_datado WHERE fonte=? AND sku_fonte=? AND tipo='promocao' AND preco=? AND valido_ate=? LIMIT 1", [fonte, sku, f.preco, p.valido_ate]);
+    if (ja) {
+      id = ja.id;
+      await pool.query('UPDATE catalogo_preco_datado SET preco_normal=?, preco_por_base=?, visto_em=NOW() WHERE id=?', [normal, f.preco_por_base, id]);
+    } else {
+      // o site não diz quando começou: conta desde o dia em que a vimos
+      const [r] = await pool.query(
+        `INSERT INTO catalogo_preco_datado (fonte, sku_fonte, tipo, preco, preco_normal, preco_por_base, moeda, valido_de, valido_ate, visto_em)
+         VALUES (?,?,'promocao',?,?,?,?,?,?,NOW())
+         ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id), preco_normal=VALUES(preco_normal), preco_por_base=VALUES(preco_por_base), valido_ate=VALUES(valido_ate), visto_em=NOW()`,
+        [fonte, sku, f.preco, normal, f.preco_por_base, f.moeda || 'EUR', HOJE, p.valido_ate]);
+      id = r.insertId;
+    }
+  }
+  await pool.query("UPDATE catalogo_preco_datado SET valido_ate = ? - INTERVAL 1 DAY WHERE fonte=? AND sku_fonte=? AND tipo='promocao' AND valido_ate >= ? AND id <> ?", [HOJE, fonte, sku, HOJE, id || 0]);
+  return !!id;
+}
+
+// Continente: as categorias mostram 36 produtos por página, com o preço riscado. Só se abre a página do
+// produto quando a promoção é nova (é lá que está a data de fim); a já conhecida só renova `visto_em`.
+async function promocoesPorVer(pool, cfg) {
+  const inicio = await fetchText('https://www.continente.pt/supermercado/mercearia/');
+  let cats = categoriasContinente(inicio);
+  if (cats.length < 100) throw new Error(`só ${cats.length} categorias: a página mudou`);
+  if (LIMITE > 0) cats = cats.slice(0, LIMITE);
+  const [ativas] = await pool.query("SELECT id, sku_fonte, preco FROM catalogo_preco_datado WHERE fonte=? AND tipo='promocao' AND valido_ate >= ?", [FONTE, HOJE]);
+  const conhecidas = new Map(ativas.map((a) => [`${a.sku_fonte}|${Number(a.preco)}`, a.id]));
+  const novas = new Set(), vistas = new Set();
+  let erros = 0, seguidos = 0;
+  for (const c of cats) {
+    try {
+      for (const p of promosDaCategoria(await fetchText(c))) {
+        const id = conhecidas.get(`${cfg.skuDoUrl(p.url)}|${p.preco}`);
+        if (id) vistas.add(id); else novas.add(p.url);
+      }
+      seguidos = 0;
+    } catch (e) { erros++; if (++seguidos >= 10) throw new Error(`10 categorias seguidas com erro (${e.message}): bloqueio ativo, paro`); }
+    await sleep(DELAY);
+  }
+  if (vistas.size) await pool.query('UPDATE catalogo_preco_datado SET visto_em=NOW() WHERE id IN (?)', [[...vistas]]);
+  console.log(`[${FONTE}] promoções: ${cats.length} categorias (${erros} erros), ${vistas.size} já conhecidas, ${novas.size} por abrir.`);
+  return [...novas];
+}
+
 async function main() {
   const cfg = FONTES[FONTE];
   if (!cfg) { console.error(`fonte inválida. usa: ${Object.keys(FONTES).join(' | ')}`); process.exit(1); }
   const pool = getPool();
+  let urls = [];
+  if (PROMOCOES) {
+    if (FONTE !== 'continente') { console.error('PROMOCOES=1 só existe para o continente (nas outras, a leitura normal já as traz)'); process.exit(1); }
+    urls = await promocoesPorVer(pool, cfg);
+  } else {
   console.log(`[${FONTE}] a ler sitemaps…`);
   const idx = await fetchSitemap(cfg.sitemapIndex);
   const sms = locs(idx).filter((u) => cfg.sitemapMatch.test(u));
-  let urls = [];
   for (const sm of sms) urls.push(...locs(await fetchSitemap(sm)));
   const total = urls.length;
   if (cfg.filtros.length) urls = urls.filter((u) => cfg.filtros.some((f) => u.includes(f)));
@@ -320,9 +382,10 @@ async function main() {
     }
   }
   if (LIMITE > 0) urls = urls.slice(0, LIMITE);
+  }
   console.log(`[${FONTE}] a processar ${urls.length} (pool=${POOL}, delay=${DELAY}ms)…\n`);
 
-  let ok = 0, semFicha = 0, semEan = 0, erro = 0, feitos = 0, errosSeguidos = 0;
+  let promos = 0, ok = 0, semFicha = 0, semEan = 0, erro = 0, feitos = 0, errosSeguidos = 0;
   async function worker(lista) {
     for (const url of lista) {
       // CIRCUIT-BREAKER: 25 erros SEGUIDOS = anti-bot ativo (Continente devolve
@@ -335,7 +398,7 @@ async function main() {
         else {
           const f = await cfg.extrair(url, html);
           if (!f) { semFicha++; }
-          else { await upsert(pool, FONTE, sku, url, f); ok++; if (!f.ean) semEan++; }
+          else { await upsert(pool, FONTE, sku, url, f); ok++; if ('promo' in f && await gravarPromo(pool, FONTE, sku, f)) promos++; if (!f.ean) semEan++; }
         }
         errosSeguidos = 0;
       } catch (e) { erro++; errosSeguidos++; if (erro <= 5) console.error('  erro:', url.split('/').pop(), e.message); }
@@ -348,7 +411,7 @@ async function main() {
   urls.forEach((u, i) => baldes[i % POOL].push(u));
   await Promise.all(baldes.map(worker));
 
-  console.log(`\n✅ [${FONTE}] ${ok} guardados (${semEan} sem EAN), ${semFicha} sem ficha, ${erro} erros.`);
+  console.log(`\n✅ [${FONTE}] ${ok} guardados (${semEan} sem EAN), ${semFicha} sem ficha, ${erro} erros, ${promos} em promoção.`);
   const [[c]] = await pool.query('SELECT COUNT(*) n, COUNT(ean) com_ean FROM catalogo_produto WHERE fonte=?', [FONTE]);
   console.log(`[${FONTE}] no catálogo: ${c.n} (${c.com_ean} com EAN).`);
   process.exit(0);

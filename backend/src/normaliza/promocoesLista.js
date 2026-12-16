@@ -1,5 +1,5 @@
 // PROMOÇÕES na lista de compras: "Leite" → "Promo: Nova Açores 1 L · 0,79 € no Lidl com Lidl Plus".
-// Lê os folhetos com datas (catalogo_preco_datado: Aldi e Lidl) e liga-os ao que está escrito na lista.
+// Lê as promoções com datas (catalogo_preco_datado: Aldi, Lidl, Pingo Doce e Continente) e liga-os ao que está escrito na lista.
 // É só um aviso: nunca entra no histórico nem substitui o preço do talão. Na dúvida, não avisa:
 //  - só descontos verdadeiros (a loja mostra o preço anterior, mais alto);
 //  - mesma palavra-cabeça, todas as palavras pedidas, mesma secção e mesma família;
@@ -14,7 +14,7 @@ import { chaveMarca } from '../marcaCompra.js';
 
 export const DIAS_ANTES = 7;      // avisa de promoções que começam até daqui a uma semana
 export const MAX_DURACAO = 45;    // "promoção" de meses é o preço normal da loja
-const CADEIA = { aldi: 'Aldi', lidl: 'Lidl' };
+const CADEIA = { aldi: 'Aldi', lidl: 'Lidl', pingodoce: 'Pingo Doce', continente: 'Continente' };
 // "com X" muda o produto (lixívia com detergente, pão com chouriço); "sem grainha/pele/espinha" não.
 const OUTRO_PRODUTO = /\b(com|sem(?! (?:grainha|pele|espinha|osso))|forma|queijo|chourico|detergente|preta|ralad[oa]s?|condensado|evaporado|po|vegetal|culinaria|bebe|infantil|solave[il]|soluvel|liquid[oa]s?|panad[oa]s?|recheado?a?s?|recheio|aromatizad[oa]s?|pre|cozid[oa]s?|frit[oa]s?|assad[oa]s?|fumad[oa]s?|congelad[oa]s?|mini|gato|cao|capsulas?|cevada|doce|biscoitos?|zero|light|biologic[oa]s?|bio|integral|sabor|para|molho|desfiad[oa]|preparad[oa]|especiarias|amido|tonica|temperad[oa]s?)\b/g;
 
