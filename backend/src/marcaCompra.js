@@ -10,7 +10,14 @@ import { marcaEhTipo, normAlfa } from './normaliza/categoria.js';
 const CASAS = [['continente', 'Continente'], ['cnt', 'Continente'], ['pingo doce', 'Pingo Doce'], ['auchan', 'Auchan'],
   ['heinz', 'Heinz'], ['oikos', 'Oikos'], ['campo largo', 'Campo Largo'], ['campolargo', 'Campo Largo']];
 // palavras de talão que existem como "marca" nalgum catálogo mas descrevem o produto ("OVOS SOLO", "GOUDA FATIAS")
-const NAO_MARCA = new Set(['solo', 'choco', 'fatias', 'slim', 'gold', 'arab', 'sublime', 'rossio', 'serra', 'saleiro', 'inteiro', 'campo']);
+const NAO_MARCA = new Set(['solo', 'choco', 'fatias', 'slim', 'gold', 'arab', 'sublime', 'rossio', 'serra', 'saleiro', 'inteiro', 'campo',
+  // revisão de 2026-12-16 (marcas guardadas nos produtos da casa): descritores, variedades, origens e linhas, não marcas
+  ...`al sabor|america do sul|angus|alentejano|artesanal|azul|banho banho|bio|brioche|c chocolate|cacau|caracol|castanha|cherry
+  |choco leite|classic|clementina|coca|cuida|cuida t|curado|desodor|double|familiar|fiambre|flor|forma|fruta|frutos vermelhos|fuji
+  |gala|general|gorgonzola dop|h|jardim|laranja|lima|longevidas|ls|medjoul|modena|muesli|multi|mundo|munique|n 1|n a|naco
+  |natura|noruega|oriental|ovos|paixao|pao de queijo|para|pele|penteia facil|pernil|pescada|pinho|portuguesa|prem|premium|protein
+  |quantum|rama premium|red globe|reserva|rola|roll|rustica|sabor|salada|salgado|salmao|seia|selecao|sensitive|serras|serrano
+  |skyr|soja|solar|spray|ultra|velvet|yo`.split('|').map((x) => x.trim())]);
 const SO_LOJA = new Set(['mercadona', 'lidl', 'aldi', 'makro']); // insígnia sem linha própria com esse nome: já se mostra a loja
 
 // Produtos em que a marca não costuma importar (dono, 2026-12-16: "no leite não precisa"): uma forma só, sem
@@ -21,10 +28,17 @@ export function marcaIndiferente(nome) {
   return MARCA_INDIFERENTE.some((m) => m.cabeca === c && r.every((t) => m.resto.has(t)));
 }
 
+// "Marca" que não é marca nenhuma: não se guarda no produto (separava o mesmo produto em dois, porque a
+// procura de iguais compara a marca). A insígnia sem linha própria também não é marca do produto.
+export function marcaFalsa(marca) {
+  const k = normAlfa(marca || '').trim();
+  return k.length < 2 || SO_LOJA.has(k) || NAO_MARCA.has(k);
+}
+
 // Marca limpa ou null. Rejeita a "marca" que é o próprio produto ("Fiambre", "Pinsa", "Queijo Minas Frescal").
 export function marcaLimpa(marca, nomeProduto = '') {
   const m = String(marca || '').split(/[,/;(]/)[0].trim(); const k = normAlfa(m).trim();
-  if (k.length < 2 || SO_LOJA.has(k) || NAO_MARCA.has(k) || marcaEhTipo(m)) return null;
+  if (marcaFalsa(m) || marcaEhTipo(m)) return null;
   for (const [ini, nome] of CASAS) if (k === ini || k.startsWith(`${ini} `)) return nome;
   const doNome = new Set(normAlfa(nomeProduto).split(' '));
   return k.split(' ').every((t) => doNome.has(t)) ? null : m;

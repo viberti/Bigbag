@@ -11,7 +11,7 @@
 //   4) grava alias para a próxima vez.
 // `canonicalizar` e `confirmar` são injetados (testes usam stubs).
 import { extrairFormato, comparaPorUnidade } from './formato.js';
-import { recomputarPpbSku } from './ppb.js';
+import { recomputarPpbFatura, recomputarPpbSku } from './ppb.js';
 import { canonicalizar as canonicalizarLLM, confirmarMesmoProduto } from './canonical.js';
 import { melhorCandidato, normalizarNome } from './similaridade.js';
 import { limparDescricao } from './mestre.js';
@@ -19,6 +19,7 @@ import { buscarCatalogo } from './resolverProduto.js';
 import { marcaDeterministica } from './marca.js';
 import { compararFacetas } from './facetas.js';
 import { grupoDe } from './categoria.js';
+import { marcaFalsa } from '../marcaCompra.js';
 
 const formatoProximo = (a, b) => {
   if (a == null || b == null) return a == null && b == null;
@@ -61,7 +62,9 @@ export async function prepararCanonico(db, descRaw, { canonicalizar = canonicali
   let marcaDet = null;
   try { marcaDet = await marcaDeterministica(db, descRaw); } catch { /* segue p/ LLM */ }
   const c = await canonicalizar(desc, { cadeia, pistaCatalogo, marcaDetetada: marcaDet?.marca });
+  if (marcaDet && marcaFalsa(marcaDet.marca)) marcaDet = null;
   if (c && marcaDet) c.marca = marcaDet.marca;
+  if (c?.marca && marcaFalsa(c.marca)) c.marca = null;
   return { c, marcaDet };
 }
 
@@ -212,6 +215,23 @@ export async function normalizarItensFatura(db, faturaId, opts = {}) {
     }
   }
   return cont;
+}
+
+// Linhas que ficaram sem produto (a IA falhou ou não teve certeza na altura): voltar a tentar. Antes só se
+// tentava à entrada do talão, e uma falha de minutos deixava as linhas sem produto para sempre (talão Aldi
+// de 2026-10-25: 7 linhas). Só talões recentes e já acabados de processar.
+export async function repescarSemProduto(db, { dias = 7, ...opts } = {}) {
+  const [fs] = await db.query(
+    `SELECT DISTINCT f.id, l.cadeia FROM item i JOIN fatura f ON f.id = i.fatura_id JOIN loja l ON l.id = f.loja_id
+      WHERE i.sku_id IS NULL AND i.is_non_product = 0
+        AND f.criado_em BETWEEN NOW() - INTERVAL ? DAY AND NOW() - INTERVAL 1 HOUR`, [dias]);
+  let ligadas = 0;
+  for (const f of fs) {
+    const r = await normalizarItensFatura(db, f.id, { ...opts, cadeia: f.cadeia });
+    const n = r.novo + r.match + r['match-llm'] + r.alias;
+    if (n) { ligadas += n; await recomputarPpbFatura(db, f.id); }
+  }
+  return ligadas;
 }
 
 // Funde o SKU `de` no SKU `para`: move TUDO o que aponta para ele e apaga-o. Fonte ÚNICA da fusão

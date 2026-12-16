@@ -196,6 +196,14 @@ import('./ingest/filaNotas.js').then(({ varrerPendentes }) => {
   setInterval(tick, 60000).unref();
 }).catch((e) => console.error('[fila-notas] não arrancou:', e.message));
 
+// Linhas de talão que ficaram sem produto (IA indisponível na altura): nova tentativa a cada 12 h.
+import('./normaliza/matcher.js').then(({ repescarSemProduto }) => {
+  const tick = () => repescarSemProduto(getPool())
+    .then((n) => n && console.log(`[sem-produto] ${n} descrições ligadas`)).catch((e) => console.error('[sem-produto]', e.message));
+  setTimeout(tick, 10 * 60 * 1000).unref();
+  setInterval(tick, 12 * 3600 * 1000).unref();
+}).catch((e) => console.error('[sem-produto] não arrancou:', e.message));
+
 // Catálogo em memória (usado para reconhecer os produtos do talão): carregar já, em lotes, para
 // o 1.º talão depois de um reinício não esperar ~14 s. Falhou → carrega no 1.º uso, como antes.
 setTimeout(async () => {

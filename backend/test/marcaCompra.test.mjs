@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { agruparFormas, marcaIndiferente, marcaLimpa, tamanhoSimples } from '../src/marcaCompra.js';
+import { agruparFormas, marcaFalsa, marcaIndiferente, marcaLimpa, tamanhoSimples } from '../src/marcaCompra.js';
 const r = (ls, j) => agruparFormas(ls, j).map((g) => `${g.marca}:${g.linhas.length}`);
 
 test('marcas diferentes são formas diferentes; sem marca separa-se pela loja (ketchup)', () => {
@@ -24,4 +24,11 @@ test('tamanho só quando é um número com unidade', () => {
 test('leite simples: a marca não importa; achocolatado, proteína e coco sim', () => {
   for (const n of ['Leite Meio Gordo', 'Leite Meio-Gordo UHT', 'Leite Magro', 'Leite sem Lactose Magro']) assert.ok(marcaIndiferente(n), n);
   for (const n of ['Leite Achocolatado', 'Leite Magro com Proteínas', 'Leite de Coco', 'Leite Condensado', 'Ketchup']) assert.ok(!marcaIndiferente(n), n);
+});
+
+test('marcaFalsa: descritores e insígnias não são marca; marcas reais ficam', () => {
+  for (const m of ['Para', 'Ultra', 'Nº1', 'N/A', 'H.', 'C/ Chocolate', 'Cuida-T+', 'Seleção', 'América do Sul', 'LS', 'Mercadona', 'Pão De Queijo', '', null])
+    assert.equal(marcaFalsa(m), true, String(m));
+  for (const m of ['Milka', 'Nivea', 'Magnum', 'Nutella', 'Coca-Cola', 'Finish', 'Pingo Doce', 'Continente', 'Aro', 'W5', 'Rio Maior', 'Go Active'])
+    assert.equal(marcaFalsa(m), false, m);
 });
