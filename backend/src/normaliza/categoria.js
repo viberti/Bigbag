@@ -64,7 +64,7 @@ export const GRUPOS = [
   { id: 'doces', t: ['chocolate', 'doce', 'sweet', 'guloseima', 'candy', 'gelado', 'ice cream', 'snack', 'bolacha', 'biscuit', 'biscoito', 'cookie', 'sobremesa', 'dessert', 'mel', 'honey', 'compota', 'marmelada', 'jam'] },
   { id: 'congelados', t: ['congelado', 'frozen', 'ultracongelado'] },
   { id: 'higiene', t: ['higiene', 'hygiene', 'limpeza', 'cleaning', 'nao alimentar', 'detergente', 'detergent', 'papel', 'paper', 'cosmetic', 'sabonete', 'champo', 'beleza', 'lixivia', 'amaciador', 'champu', 'maquillaje', 'perfume', 'desodor', 'jabon', 'colonia', 'cabello', 'parafarmacia', 'guardanapo', 'servilleta'] },
-  { id: 'mercearia', t: ['mercearia', 'grocery', 'conserva', 'azeite', 'olive oil', 'oleo', 'oil', 'molho', 'sauce', 'tempero', 'especiaria', 'spice', 'enlatado', 'canned', 'sal', 'salt', 'acucar', 'sugar', 'leguminosa', 'feijao', 'grao', 'lentilha', 'lenteja', 'tofu', 'massa', 'macarrao', 'penne', 'fusilli', 'talharim', 'esparguete', 'espaguete', 'noodles', 'lasanha', 'gnocchi', 'nhoque', 'arroz', 'rice', 'farinha', 'flour', 'cuscuz', 'cereai', 'cereal', 'breakfast', 'muesli', 'granola', 'aveia', 'cotovelo', 'cotovelinho', 'conchigli', 'capellini', 'vermicell', 'aletria', 'linguine', 'pappardel', 'paccheri', 'bucatini', 'rigaton', 'tagliatel', 'fettuccin', 'farfalle', 'tortelin', 'raviol', 'cannellon', 'canelone', 'orecchiet', 'ditalini', 'fideo', 'azeitona', 'aceituna', 'encurtido', 'aperitivo', 'picles', 'pickles', 'passata', 'palmito', 'cafe', 'coffee', 'cha', 'tea', 'infus', 'descafeinado'] },
+  { id: 'mercearia', t: ['mercearia', 'grocery', 'conserva', 'azeite', 'olive oil', 'vinagre', 'oleo', 'oil', 'molho', 'sauce', 'tempero', 'especiaria', 'spice', 'enlatado', 'canned', 'sal', 'salt', 'acucar', 'sugar', 'leguminosa', 'feijao', 'grao', 'lentilha', 'lenteja', 'tofu', 'massa', 'macarrao', 'penne', 'fusilli', 'talharim', 'esparguete', 'espaguete', 'noodles', 'lasanha', 'gnocchi', 'nhoque', 'arroz', 'rice', 'farinha', 'flour', 'cuscuz', 'cereai', 'cereal', 'breakfast', 'muesli', 'granola', 'aveia', 'cotovelo', 'cotovelinho', 'conchigli', 'capellini', 'vermicell', 'aletria', 'linguine', 'pappardel', 'paccheri', 'bucatini', 'rigaton', 'tagliatel', 'fettuccin', 'farfalle', 'tortelin', 'raviol', 'cannellon', 'canelone', 'orecchiet', 'ditalini', 'fideo', 'azeitona', 'aceituna', 'encurtido', 'aperitivo', 'picles', 'pickles', 'passata', 'palmito', 'cafe', 'coffee', 'cha', 'tea', 'infus', 'descafeinado'] },
 ];
 export const GRUPO_OUTROS = 'outros';
 export const GRUPOS_IDS = [...GRUPOS.map((g) => g.id), GRUPO_OUTROS];
@@ -109,6 +109,26 @@ function termRe(term) {
 //    casava "fruta desecada" e "frutos secos" e mandava tudo para Frutas.)
 //  - milho/maíz DOCE = a conserva de milho (produto de prateleira, o corredor da
 //    loja é "Conservas"), distinta do milho fresco/espiga → mercearia.
+// HIGIENE, BELEZA E LIMPEZA pelo nome (2026-12-16, caso "Creme de barbear" → Outros). O vocabulário
+// por termo solto só tinha detergente/papel/sabonete…, e a cabeça enganava ("Água de colónia" → bebidas,
+// "Álcool etílico" → bebidas). Frases por CLASSE de produto, testadas ANTES de tudo o resto.
+// Palavras ambíguas só entram acompanhadas (creme DE barbear ≠ creme de leite; pasta de DENTES ≠ pasta).
+// Lista de juízo humano. Revisão: 2026-12-16, dono.
+const RE_HIGIENE = new RegExp('(^|[^a-z0-9])(' + [
+  'barbear', 'barbeador\\w*', 'after ?shave', 'pos[- ]barba', 'afeitar', 'depila\\w*', 'cera depil\\w*',
+  '(creme|leite|locao|gel|oleo|serum|mascara|agua|tonico|balsamo|esfoliante)( \\w+)? (de |para |p/ )?(as |o )?(maos?|rosto|corpo|corporal|facial|pes|olhos|hidratante|solar|micelar|capilar|cabelos?|banho|limpeza|assaduras?|fraldas?|colonia|termal|sanitari[ao])',
+  'creme anti[- ]?(rugas|idade|celulite)', 'hidratante', 'prote(tor|cao) solar', 'filtro solar', 'bronzeador', 'autobronzeador',
+  'condicionador(es)?', 'shampoo', 'champ[ou]s?', 'tinta (para|de|do) cabelo', 'coloracao', 'laca', 'gel de (banho|duche)', 'sabao', 'saboes',
+  '(creme|pasta|gel|fio|fita|escov\\w+|elixir|prot\\w+) (de |para )?(dentes?|dental|dentari[ao]|dentifric[ao])', 'dentifric\\w+', '(enxaguante|colutorio)( bucal)?', 'elixir (bucal|oral|dentario)', 'palitos? de dentes?',
+  'cotonetes?', 'algodao', 'discos? (de )?(algodao|desmaquilhantes?)', 'desmaquilhante\\w*', 'demaquilante\\w*', 'acetona', 'verniz( de)? unhas?', '(corta|lima|tesoura)( de)? unhas?', 'bato(m|ns)', 'rimel', 'maquilhage\\w+', 'maquiage\\w+',
+  'pensos?( higienicos?| rapidos?| diarios?)?', 'absorventes?', 'tampoes', 'copo menstrual', 'preservativos?', 'lubrificante intimo', 'fraldas?', 'toalh(it|et)as?', 'lencos? (umedecidos?|humidos?|de papel|de bolso)', 'resguardos?',
+  'agua (sanitaria|oxigenada)', 'alcool (etilico|gel|sanitario|isopropilico)', 'desinfetantes?', 'desinfe?ctantes?', 'limpa[- ]?(vidros?|chao|fornos?|moveis|metais|tudo|inox|fogao|canos|sanitas?|estofos|ecras?|casa de banho)', 'vinagre de limpeza', 'papel (vegetal|manteiga|(de )?(forno|aluminio))', 'limpador(es)?', 'multiusos', 'tira[- ]?(nodoas|manchas)', 'lava[- ]?(tudo|loica|louca|roupa)', 'abrilhantador', 'desentupidor', 'ambientador(es)?', 'insetici\\w+',
+  'esfregona\\w*', 'esfregao', 'esfregoes', 'esponjas?', 'vassouras?', 'pano (de|do|multi)\\w* ?\\w*', 'panos? de (limpeza|chao|po|cozinha)', 'rodo', 'luvas? (de )?(latex|nitrilo|borracha|limpeza|loica)', 'sac(o|os|as) (de |do |para |p/ )?lixo',
+].join('|') + ')(?![a-z0-9])');
+// comida que partilha palavras com a higiene (nunca classes de limpeza/beleza)
+const RE_HIGIENE_NAO = /algodao doce|bolo de|bolachas?|chocolate|gelado|esponja (de )?chocolate/;
+export const ehHigiene = (s) => RE_HIGIENE.test(s) && !RE_HIGIENE_NAO.test(s);
+
 const FRASE_GRUPO = [
   // pastelaria/pão: a CABEÇA manda mesmo com recheio que confunde (croissant MANTEIGA → padaria, não lacticínios).
   [/(^|[^a-z])(croissants?|brioche|folar|bagels?|scones?|baguete|ciabatta|focaccia)/, 'padaria'],
@@ -134,6 +154,7 @@ const conservaReroteia = (g, s) => ((g === 'peixe' || g === 'carne') && RE_CONSE
 export function grupoDeTexto(texto) {
   const s = norm(texto);
   if (!s) return GRUPO_OUTROS;
+  if (ehHigiene(s)) return 'higiene';
   for (const [re, g] of FRASE_GRUPO) if (re.test(s)) return g;
   for (const g of GRUPOS) if (g.t.some((term) => termRe(term).test(s))) return conservaReroteia(g.id, s);
   return GRUPO_OUTROS;
@@ -267,6 +288,7 @@ function frescoPelaCabeca(n) {
 export function grupoDeNome(nome) {
   const n = norm(nome);
   if (!n) return GRUPO_OUTROS;
+  if (ehHigiene(n)) return 'higiene'; // antes da cabeça: "Água de colónia" não é bebida
   const fresco = frescoPelaCabeca(n);
   if (fresco) return fresco;
   const cabeca = n.split(/\s(?:de|do|da|dos|das|com|em|para|e)\s/)[0].trim();

@@ -12,6 +12,7 @@ import { getPool } from '../db.js';
 import { grupoDeTexto, grupoDeNome, tokenCasa, singularizar, chaveItemLista, norm, tipoConsumidor, TIPOS_NOME, nomeSemMarca, marcaEhTipo } from '../normaliza/categoria.js';
 import { classificarPorCatalogo } from '../normaliza/classificarCatalogo.js';
 import { marcaDeterministica } from '../normaliza/marca.js';
+import { aplicarPrecoCatalogo, aplicarSeccaoCatalogo } from '../normaliza/referenciaCatalogo.js';
 import { pesoPelaImagem, versaoPesoImg } from '../ingest/pesoImagem.js';
 import { chatCompletion } from '../openrouter.js';
 import { config } from '../config.js';
@@ -37,6 +38,10 @@ function unidadeVenda(nome) {
 // igualdade exata — "Leite" tem de casar "Leite Meio Gordo"). Prioriza o
 // SUBSTANTIVO-CABEÇA: "Leite" prefere SKUs que COMEÇAM por "Leite", não "Doce de
 // Leite" (mesma regra do matchProduto da consulta). Fracos só se não houver fortes.
+// Na lista escrevem-se palavras INTEIRAS e os SKUs têm nomes completos: a tolerância a abreviaturas
+// do tokenCasa (nome = raiz do pedido, p/ talões) aqui só enganava — "Granola" casava o presunto
+// "GRAN Reserva" e herdava-lhe a secção e o preço. Aceita-se a raiz só com até 2 letras de diferença.
+const casaNaLista = (w, qt) => tokenCasa(w, qt) && !(qt.startsWith(w) && qt.length - w.length > 2 && singularizar(w) !== singularizar(qt));
 function skusDoNome(nome, skus) {
   const q = norm(nome).split(' ').filter((t) => t.length >= 2);
   if (!q.length) return [];
@@ -44,12 +49,15 @@ function skusDoNome(nome, skus) {
   const fortes = [], fracos = [];
   for (const s of skus) {
     const nt = s._toks || norm(`${s.nome_canonico} ${s.nome_simplificado || ''}`).split(' ').filter(Boolean);
-    const casa = q.every((qt) => nt.some((w) => tokenCasa(w, qt)));
+    const casa = q.every((qt) => nt.some((w) => casaNaLista(w, qt)));
     if (!casa) continue;
     const head = s._head || singularizar(norm(s.nome_canonico).split(' ')[0] || '');
     (head.startsWith(q0s) ? fortes : fracos).push(s);
   }
-  return fortes.length ? fortes : fracos;
+  const r = fortes.length ? fortes : fracos;
+  // comida não herda de limpeza: "Vinagre" ≠ "Vinagre de Limpeza" (secção e preço)
+  const g = grupoDeNome(nome);
+  return g !== 'outros' && g !== 'higiene' ? r.filter((s) => s.grupo !== 'higiene') : r;
 }
 
 // A tabela sku_normalizado é lida inteira a cada resolução de lista e a cada
@@ -94,6 +102,11 @@ async function habitosDosSkus(pool, skuIds) {
 // pequena), casa por tokens, e pede os preços recentes desses SKUs numa query só.
 export async function resolverItensLista(pool, itens, mercado, opts = {}) {
   if (!itens.length) return;
+  await resolverComHistorico(pool, itens, mercado, opts);
+  // por ÚLTIMO: só quem ficou mesmo sem preço (nem talão, nem EAN) recebe a aproximação do catálogo
+  if (!opts.leve) await aplicarPrecoCatalogo(pool, itens, opts.pais);
+}
+async function resolverComHistorico(pool, itens, mercado, opts) {
   // `leve` (despensa/inventário): salta a estimativa de preço pelo IRMÃO (nível 2
   // faz `nome LIKE '%...%'` por item órfão, não-indexável — ~1,7s) que só serve p/
   // DECIDIR a compra. O inventário mostra grupo/marca/tamanho/validade + preço-facto.
@@ -155,6 +168,7 @@ export async function resolverItensLista(pool, itens, mercado, opts = {}) {
   mark('ean-sku');
   await aplicarDadosEan(pool, itens); // preço-ref + marca da ficha (corre haja ou não SKU casado)
   mark('dadosEan');
+  await aplicarSeccaoCatalogo(pool, itens, opts.pais); // nome desconhecido → o corredor onde as lojas arrumam esse tipo
   await aplicarCatalogoLista(pool, itens); // voto do catálogo: cat_exib (folha p/ seção) + grupo-fallback
   mark('catalogo');
   await aplicarTamanhoPorNome(pool, itens); // peso em falta → match por nome no catálogo
@@ -399,7 +413,7 @@ async function aplicarCatalogoLista(pool, itens) {
     const v = _gvCache.get(k);
     if (!v) continue;
     if (v.folha) it.cat_exib = v.folha;
-    if ((!it.grupo || it.grupo === 'outros') && v.grupo) it.grupo = v.grupo;
+    if ((!it.grupo || it.grupo === 'outros') && !it.grupo_catalogo && v.grupo) it.grupo = v.grupo;
   }
 }
 
@@ -768,13 +782,13 @@ listaRouter.get('/sugestoes', async (req, res) => {
 
 // Monta a lista completa (itens enriquecidos + lojas) — partilhado pelo GET e
 // pelo POST /lote (que devolve a lista atualizada num só round-trip).
-async function montarLista(pool, mercado, lista) {
+async function montarLista(pool, mercado, lista, pais) {
   const [itens] = await pool.query(
     `SELECT id, nome, ean, quantidade, unidade, qtd_medida, categoria, estado, adicionado_por, marcado_por
        FROM lista_item WHERE lista = ? AND estado IN ('ativo','carrinho') ORDER BY criado_em, id`,
     [lista],
   );
-  await resolverItensLista(pool, itens, mercado);
+  await resolverItensLista(pool, itens, mercado, { pais });
   const [lojas] = await pool.query(
     `SELECT DISTINCT COALESCE(l.cadeia, l.nome) AS loja FROM fatura f JOIN loja l ON l.id = f.loja_id ORDER BY 1`,
   );
@@ -786,7 +800,7 @@ async function montarLista(pool, mercado, lista) {
 // compra nova (maxItemId: invalida os preços). É a base do 304.
 // Versão do RESOLVER: incrementar quando o cálculo derivado (preço/marca/tamanho)
 // muda de lógica — senão clientes com ETag antigo ficam em 304 sem ver o novo output.
-const RESOLVER_V = 14; // 14: peso fantasma reparado; 13: €/kg de linhas sem peso (peso_em_falta) não conta; 12: peso↔preço coerente (€/kg em modo peso) + preço ≤0 ignorado + marca plausível; 11: guard marcaEhTipo (Fiambre não é marca); 10: EAN fabricante→embalado + peso à grelha 500g; 9: modo PESO derivado
+const RESOLVER_V = 15; // 15: higiene pelo nome + secção e preço aproximado do catálogo; 14: peso fantasma reparado; 13: €/kg de linhas sem peso (peso_em_falta) não conta; 12: peso↔preço coerente (€/kg em modo peso) + preço ≤0 ignorado + marca plausível; 11: guard marcaEhTipo (Fiambre não é marca); 10: EAN fabricante→embalado + peso à grelha 500g; 9: modo PESO derivado
 function listaSig(itens, mercado, maxItemId, lista = '') {
   const s = `${lista}|${mercado || ''}|${maxItemId || 0}|p${versaoPesoImg()}|r${RESOLVER_V}|` +
     itens.map((i) => `${i.id}:${i.quantidade}:${i.unidade || ''}:${i.qtd_medida || ''}:${i.estado}:${i.marcado_por || ''}:${i.ean || ''}:${i.nome}`).join(';');
@@ -814,7 +828,7 @@ listaRouter.get('/', async (req, res) => {
     res.set('Vary', 'X-Lista'); // a resposta depende da lista pedida
     res.set('ETag', etag);
     if ((req.headers['if-none-match'] || '') === etag) return res.status(304).end();
-    await resolverItensLista(pool, itens, mercado);
+    await resolverItensLista(pool, itens, mercado, { pais: req.user?.pais });
     const [lojas] = await pool.query(
       `SELECT DISTINCT COALESCE(l.cadeia, l.nome) AS loja FROM fatura f JOIN loja l ON l.id = f.loja_id ORDER BY 1`,
     );
@@ -955,7 +969,7 @@ listaRouter.post('/lote', async (req, res) => {
       adicionados.push({ id: r.id, nome, quantidade: Math.max(1, Math.min(99, Number(p?.quantidade) || 1)), consolidado: r.consolidado });
     }
     const mercado = String(req.body?.mercado || '').trim() || null;
-    res.json({ ...(await montarLista(pool, mercado, lista)), adicionados });
+    res.json({ ...(await montarLista(pool, mercado, lista, req.user?.pais)), adicionados });
   } catch (e) {
     console.error('[lista/lote] erro:', e.message);
     res.status(500).json({ erro: 'Falha a adicionar os itens' });

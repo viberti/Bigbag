@@ -1,5 +1,5 @@
 {
- "gerado": "2026-10-16",
+ "gerado": "2026-12-16",
  "nota": "Regenerar com backend/scripts/gerar_golden_grupos.mjs (ver cabeçalho). Mudança INTENCIONAL de vocabulário => regenerar e commitar o diff no mesmo commit.",
  "casos": [
   {
@@ -2527,14 +2527,6 @@
    "ouro": "lacticinios"
   },
   {
-   "nome": "Proteínas Natural",
-   "simplificado": null,
-   "categoria": "Mercearia Salgada",
-   "cat_gen": null,
-   "foodGroups": null,
-   "ouro": "mercearia"
-  },
-  {
    "nome": "Biqueirões Temperados",
    "simplificado": null,
    "categoria": "Mercearia Salgada",
@@ -2738,7 +2730,7 @@
    "categoria": "Higiene e Beleza",
    "cat_gen": null,
    "foodGroups": null,
-   "ouro": "lacticinios"
+   "ouro": "higiene"
   },
   {
    "nome": "Batom Protetor Solar",
@@ -3186,7 +3178,7 @@
    "categoria": "Mercearia Seca",
    "cat_gen": "utensílio de cozinha",
    "foodGroups": null,
-   "ouro": "frutas"
+   "ouro": "higiene"
   },
   {
    "nome": "Papel de Alumínio",
@@ -3525,7 +3517,7 @@
    "ouro": "lacticinios"
   },
   {
-   "nome": "Laticínios + Proteínas Natural",
+   "nome": "Sobremesa Láctea Natural + Proteínas",
    "simplificado": null,
    "categoria": "Laticínios",
    "cat_gen": null,
@@ -5396,16 +5388,1104 @@
    "cat_gen": null,
    "foodGroups": null,
    "ouro": "carne"
+  },
+  {
+   "nome": "Leite UHT Meio-Gordo",
+   "simplificado": null,
+   "categoria": "Laticínios",
+   "cat_gen": null,
+   "foodGroups": [
+    "en:milk-and-dairy-products",
+    "en:milk-and-yogurt"
+   ],
+   "ouro": "lacticinios"
+  },
+  {
+   "nome": "Ovo L",
+   "simplificado": null,
+   "categoria": "Laticínios e Ovos",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "lacticinios"
+  },
+  {
+   "nome": "Massa Tenra",
+   "simplificado": null,
+   "categoria": "Mercearia Seca",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "mercearia"
+  },
+  {
+   "nome": "Petit Gateau de Chocolate",
+   "simplificado": null,
+   "categoria": "Mercearia Doce",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "doces"
+  },
+  {
+   "nome": "Fiambre Presunto Extra Fatiado Fino",
+   "simplificado": null,
+   "categoria": "Charcutaria",
+   "cat_gen": null,
+   "foodGroups": [
+    "en:fish-meat-eggs",
+    "en:processed-meat"
+   ],
+   "ouro": "carne"
+  },
+  {
+   "nome": "Espargos Brancos",
+   "simplificado": null,
+   "categoria": "Frutas e Legumes",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "frutas"
+  },
+  {
+   "nome": "Alcachofras",
+   "simplificado": null,
+   "categoria": "Mercearia Salgada",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "frutas"
+  },
+  {
+   "nome": "Molho de Soja com Menos Sal",
+   "simplificado": null,
+   "categoria": "Mercearia Salgada",
+   "cat_gen": null,
+   "foodGroups": [
+    "en:fats-and-sauces",
+    "en:dressings-and-sauces"
+   ],
+   "ouro": "mercearia"
+  },
+  {
+   "nome": "Bolo de Maçã",
+   "simplificado": null,
+   "categoria": "Mercearia Doce",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "doces"
+  },
+  {
+   "nome": "Cookie Recheada",
+   "simplificado": null,
+   "categoria": "Mercearia Doce",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "doces"
+  },
+  {
+   "nome": "Coco Fresco Biológico",
+   "simplificado": null,
+   "categoria": "Frutas e Legumes",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "frutas"
+  },
+  {
+   "nome": "Alheira de Galinha",
+   "simplificado": null,
+   "categoria": "Charcutaria",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "carne"
+  },
+  {
+   "nome": "Sudadera Mine",
+   "simplificado": null,
+   "categoria": "Roupa",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "outros"
+  },
+  {
+   "nome": "Pepino",
+   "simplificado": null,
+   "categoria": "Frutas e Legumes",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "frutas"
+  },
+  {
+   "nome": "Cacau Puro",
+   "simplificado": null,
+   "categoria": "Mercearia Doce",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "doces"
+  },
+  {
+   "nome": "Sumo de Laranja",
+   "simplificado": null,
+   "categoria": "Bebidas",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "bebidas"
+  },
+  {
+   "nome": "Granulado de Chocolate",
+   "simplificado": null,
+   "categoria": "Mercearia Doce",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "doces"
+  },
+  {
+   "nome": "Framboesa",
+   "simplificado": null,
+   "categoria": "Frutas e Legumes",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "frutas"
+  },
+  {
+   "nome": "Arroz Thai",
+   "simplificado": null,
+   "categoria": "Mercearia Salgada",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "mercearia"
+  },
+  {
+   "nome": "Gel de Banho Recarga",
+   "simplificado": null,
+   "categoria": "Higiene Pessoal",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "higiene"
+  },
+  {
+   "nome": "Muesli 0%",
+   "simplificado": null,
+   "categoria": "Mercearia Doce",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "mercearia"
+  },
+  {
+   "nome": "Café Moído",
+   "simplificado": null,
+   "categoria": "Mercearia Salgada",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "mercearia"
+  },
+  {
+   "nome": "Pera Mini",
+   "simplificado": null,
+   "categoria": "Frutas e Legumes",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "frutas"
+  },
+  {
+   "nome": "Ameixa Roxa",
+   "simplificado": null,
+   "categoria": "Frutas e Legumes",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "frutas"
+  },
+  {
+   "nome": "Cogumelos Marron",
+   "simplificado": null,
+   "categoria": "Frutas e Legumes",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "frutas"
+  },
+  {
+   "nome": "Uva Roxa",
+   "simplificado": null,
+   "categoria": "Frutas e Legumes",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "frutas"
+  },
+  {
+   "nome": "Fiambre Duroc",
+   "simplificado": null,
+   "categoria": "Charcutaria",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "carne"
+  },
+  {
+   "nome": "Fiambre de Perna de Forno",
+   "simplificado": null,
+   "categoria": "Charcutaria",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "carne"
+  },
+  {
+   "nome": "Pinsa",
+   "simplificado": null,
+   "categoria": "Mercearia Salgada",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "mercearia"
+  },
+  {
+   "nome": "Pastilha Ricola XL",
+   "simplificado": null,
+   "categoria": "Mercearia Doce",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "doces"
+  },
+  {
+   "nome": "Ovos de Solo Classe M",
+   "simplificado": null,
+   "categoria": "Laticínios, Ovos e Charcutaria",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "lacticinios"
+  },
+  {
+   "nome": "Queijo de Cabra Requeijão",
+   "simplificado": null,
+   "categoria": "Charcutaria e Laticínios",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "lacticinios"
+  },
+  {
+   "nome": "Queijo Emmental",
+   "simplificado": null,
+   "categoria": "Laticínios",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "lacticinios"
+  },
+  {
+   "nome": "Cerveja Lager",
+   "simplificado": null,
+   "categoria": "Bebidas",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "bebidas"
+  },
+  {
+   "nome": "Doce de Figo",
+   "simplificado": null,
+   "categoria": "Mercearia Doce",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "doces"
+  },
+  {
+   "nome": "Natas Ácidas",
+   "simplificado": null,
+   "categoria": "Laticínios",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "lacticinios"
+  },
+  {
+   "nome": "Pastrami",
+   "simplificado": null,
+   "categoria": "Charcutaria",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "carne"
+  },
+  {
+   "nome": "Fiambre Trufado ou de Porchetta",
+   "simplificado": null,
+   "categoria": "Charcutaria",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "carne"
+  },
+  {
+   "nome": "Saco de Pão Reutilizável",
+   "simplificado": null,
+   "categoria": "Mercearia Salgada",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "padaria"
+  },
+  {
+   "nome": "Massa de Letras",
+   "simplificado": null,
+   "categoria": "Mercearia Salgada",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "mercearia"
+  },
+  {
+   "nome": "Chocolate Preto 85%",
+   "simplificado": null,
+   "categoria": "Mercearia Doce",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "doces"
+  },
+  {
+   "nome": "Ameixa Seca sem Caroço",
+   "simplificado": null,
+   "categoria": "Mercearia Doce",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "doces"
+  },
+  {
+   "nome": "Bloco de Foie Gras",
+   "simplificado": null,
+   "categoria": "Charcutaria",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "carne"
+  },
+  {
+   "nome": "Dentífrico Sensodyne",
+   "simplificado": null,
+   "categoria": "Higiene Oral",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "higiene"
+  },
+  {
+   "nome": "Champô",
+   "simplificado": null,
+   "categoria": "Higiene Pessoal",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "higiene"
+  },
+  {
+   "nome": "Massa Recheada",
+   "simplificado": null,
+   "categoria": "Mercearia Salgada",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "mercearia"
+  },
+  {
+   "nome": "Queijo para Barrar Natural",
+   "simplificado": null,
+   "categoria": "Laticínios",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "lacticinios"
+  },
+  {
+   "nome": "Pasta de Dentes Brilhante",
+   "simplificado": null,
+   "categoria": "Higiene Oral",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "higiene"
+  },
+  {
+   "nome": "Leite UHT Magro com Tampa",
+   "simplificado": null,
+   "categoria": "Laticínios",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "lacticinios"
+  },
+  {
+   "nome": "Quinoa Branca",
+   "simplificado": null,
+   "categoria": "Mercearia Seca",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "mercearia"
+  },
+  {
+   "nome": "Mistura de Brócolos e Couve-flor",
+   "simplificado": null,
+   "categoria": "Frutas e Legumes",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "frutas"
+  },
+  {
+   "nome": "Espinafres Picados",
+   "simplificado": null,
+   "categoria": "Frutas e Legumes",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "frutas"
+  },
+  {
+   "nome": "Farinha com Fermento",
+   "simplificado": null,
+   "categoria": "Mercearia Seca",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "mercearia"
+  },
+  {
+   "nome": "Mostarda Mel",
+   "simplificado": null,
+   "categoria": "Mercearia Salgada",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "doces"
+  },
+  {
+   "nome": "Queijo Fresco para Barrar Light",
+   "simplificado": null,
+   "categoria": "Laticínios",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "lacticinios"
+  },
+  {
+   "nome": "Tâmaras Medjool",
+   "simplificado": null,
+   "categoria": "Frutas e Legumes",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "frutas"
+  },
+  {
+   "nome": "Pão de Trigo da Avó",
+   "simplificado": null,
+   "categoria": "Padaria",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "padaria"
+  },
+  {
+   "nome": "Pera",
+   "simplificado": null,
+   "categoria": "Frutas e Legumes",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "frutas"
+  },
+  {
+   "nome": "Drageias com Cobertura de Chocolate",
+   "simplificado": null,
+   "categoria": "Mercearia Doce",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "doces"
+  },
+  {
+   "nome": "Cantuccini de Avelã",
+   "simplificado": null,
+   "categoria": "Mercearia Doce",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "doces"
+  },
+  {
+   "nome": "Queijo de Ovelha Amanteigado",
+   "simplificado": null,
+   "categoria": "Charcutaria e Queijos",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "lacticinios"
+  },
+  {
+   "nome": "Salsichas Típicas Munique",
+   "simplificado": null,
+   "categoria": "Charcutaria e Talho",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "carne"
+  },
+  {
+   "nome": "Pão Artesanal Massa Mãe de Trigo",
+   "simplificado": null,
+   "categoria": "Padaria e Pastelaria",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "padaria"
+  },
+  {
+   "nome": "Laranja de Mesa",
+   "simplificado": null,
+   "categoria": "Frutas e Legumes",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "frutas"
+  },
+  {
+   "nome": "Vinho Tinto Douro DOC",
+   "simplificado": null,
+   "categoria": "Vinhos e Bebidas Alcoólicas",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "bebidas"
+  },
+  {
+   "nome": "Tâmaras Desidratadas",
+   "simplificado": null,
+   "categoria": "Mercearia Doce",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "doces"
+  },
+  {
+   "nome": "Pastilha Máquina Loiça Regular",
+   "simplificado": null,
+   "categoria": "Limpeza Casa",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "higiene"
+  },
+  {
+   "nome": "Leite Magro com Proteína",
+   "simplificado": null,
+   "categoria": "Laticínios",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "lacticinios"
+  },
+  {
+   "nome": "Abrilhantador",
+   "simplificado": null,
+   "categoria": "Limpeza da Casa",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "higiene"
+  },
+  {
+   "nome": "Sal Fino",
+   "simplificado": null,
+   "categoria": "Mercearia Salgada",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "mercearia"
+  },
+  {
+   "nome": "Iogurte Skyr de Framboesa",
+   "simplificado": null,
+   "categoria": "Laticínios",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "lacticinios"
+  },
+  {
+   "nome": "Iogurte Skyr Pêssego-Maracuja",
+   "simplificado": null,
+   "categoria": "Laticínios",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "lacticinios"
+  },
+  {
+   "nome": "Brócolo",
+   "simplificado": null,
+   "categoria": "Frutas e Legumes",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "frutas"
+  },
+  {
+   "nome": "Passata de Tomate Bio",
+   "simplificado": null,
+   "categoria": "Mercearia Salgada",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "mercearia"
+  },
+  {
+   "nome": "Baguete",
+   "simplificado": null,
+   "categoria": "Padaria",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "padaria"
+  },
+  {
+   "nome": "Detergente Concentrado",
+   "simplificado": null,
+   "categoria": "Limpeza Casa",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "higiene"
+  },
+  {
+   "nome": "Amaciador Azul",
+   "simplificado": null,
+   "categoria": "Higiene e Limpeza",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "higiene"
+  },
+  {
+   "nome": "Detergente Roupa Frescura",
+   "simplificado": null,
+   "categoria": "Limpeza Lar",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "higiene"
+  },
+  {
+   "nome": "Saco de Lixo",
+   "simplificado": null,
+   "categoria": "Despensa e Limpeza",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "higiene"
+  },
+  {
+   "nome": "Sumo de Laranja 100%",
+   "simplificado": null,
+   "categoria": "Laticínios",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "bebidas"
+  },
+  {
+   "nome": "Cola Zero",
+   "simplificado": null,
+   "categoria": "Bebidas",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "bebidas"
+  },
+  {
+   "nome": "Acendalhas",
+   "simplificado": null,
+   "categoria": "Outros",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "outros"
+  },
+  {
+   "nome": "Pão Hot Dog",
+   "simplificado": null,
+   "categoria": "Padaria",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "padaria"
+  },
+  {
+   "nome": "Mini-Salsichas",
+   "simplificado": null,
+   "categoria": "Charcutaria",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "carne"
+  },
+  {
+   "nome": "Hambúrguer de Vazia",
+   "simplificado": null,
+   "categoria": "Talho",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "carne"
+  },
+  {
+   "nome": "Maminha Bovina",
+   "simplificado": null,
+   "categoria": "Talho",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "carne"
+  },
+  {
+   "nome": "Cogumelos Portobello",
+   "simplificado": null,
+   "categoria": "Frutas e Legumes",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "frutas"
+  },
+  {
+   "nome": "Malagueta Picante",
+   "simplificado": null,
+   "categoria": "Mercearia Salgada",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "mercearia"
+  },
+  {
+   "nome": "Guardanapo de Papel",
+   "simplificado": null,
+   "categoria": "Casa e Limpeza",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "higiene"
+  },
+  {
+   "nome": "Rolos de Cozinha Compactos",
+   "simplificado": null,
+   "categoria": "Higiene e Limpeza",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "higiene"
+  },
+  {
+   "nome": "Trufas de Cacau",
+   "simplificado": null,
+   "categoria": "Mercearia Doce",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "doces"
+  },
+  {
+   "nome": "Bolo de Açúcar",
+   "simplificado": null,
+   "categoria": "Mercearia Doce",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "mercearia"
+  },
+  {
+   "nome": "Requeijão Cottage",
+   "simplificado": null,
+   "categoria": "Laticínios",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "lacticinios"
+  },
+  {
+   "nome": "Bolachas Sortidas",
+   "simplificado": null,
+   "categoria": "Mercearia Doce",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "doces"
+  },
+  {
+   "nome": "Brioche Pretzel Rolo",
+   "simplificado": null,
+   "categoria": "Mercearia Doce",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "padaria"
+  },
+  {
+   "nome": "Figo Confitado",
+   "simplificado": null,
+   "categoria": "Mercearia Doce",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "frutas"
+  },
+  {
+   "nome": "Confit de Cebola",
+   "simplificado": null,
+   "categoria": "Mercearia Salgada",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "mercearia"
+  },
+  {
+   "nome": "Café Forte Normal",
+   "simplificado": null,
+   "categoria": "Mercearia Salgada",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "mercearia"
+  },
+  {
+   "nome": "Spaghetti Nº 3",
+   "simplificado": null,
+   "categoria": "Mercearia Seca",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "mercearia"
+  },
+  {
+   "nome": "Fusilli",
+   "simplificado": null,
+   "categoria": "Mercearia Seca",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "mercearia"
+  },
+  {
+   "nome": "Chá com Limão",
+   "simplificado": null,
+   "categoria": "Mercearia Doce",
+   "cat_gen": null,
+   "foodGroups": [
+    "en:beverages",
+    "en:unsweetened-beverages"
+   ],
+   "ouro": "mercearia"
+  },
+  {
+   "nome": "Borrego Perna",
+   "simplificado": null,
+   "categoria": "Talho",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "carne"
+  },
+  {
+   "nome": "Vinho do Porto",
+   "simplificado": null,
+   "categoria": "Vinhos",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "bebidas"
+  },
+  {
+   "nome": "Espumante Br de Blancs Bruto Branco",
+   "simplificado": null,
+   "categoria": "Vinhos",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "bebidas"
+  },
+  {
+   "nome": "Espumante Bruto",
+   "simplificado": null,
+   "categoria": "Vinho e Espumante",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "bebidas"
+  },
+  {
+   "nome": "Tarte de Nata",
+   "simplificado": null,
+   "categoria": "Mercearia Doce",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "lacticinios"
+  },
+  {
+   "nome": "Escovilhão Interdental",
+   "simplificado": null,
+   "categoria": "Higiene Oral",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "higiene"
+  },
+  {
+   "nome": "Água Micelar",
+   "simplificado": null,
+   "categoria": "Higiene e Beleza",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "higiene"
+  },
+  {
+   "nome": "Lima para Unhas",
+   "simplificado": null,
+   "categoria": "Higiene Pessoal",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "frutas"
+  },
+  {
+   "nome": "Azeite Virgem Extra com Spray",
+   "simplificado": null,
+   "categoria": "Mercearia Líquida",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "mercearia"
+  },
+  {
+   "nome": "Porco Rojões",
+   "simplificado": null,
+   "categoria": "Talho",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "carne"
+  },
+  {
+   "nome": "Perna de Frango Inteira Congelada",
+   "simplificado": null,
+   "categoria": "Talho",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "carne"
+  },
+  {
+   "nome": "Filete de Pescada do Cabo MSC",
+   "simplificado": null,
+   "categoria": "Peixe e Marisco",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "peixe"
+  },
+  {
+   "nome": "Ricota",
+   "simplificado": null,
+   "categoria": "Laticínios",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "lacticinios"
+  },
+  {
+   "nome": "Doce de Frutos Vermelhos com 30% menos Açúcar",
+   "simplificado": null,
+   "categoria": "Mercearia Doce",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "doces"
+  },
+  {
+   "nome": "Café Desc. Ristretto",
+   "simplificado": null,
+   "categoria": "Mercearia Doce",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "mercearia"
+  },
+  {
+   "nome": "Café Moído Descafeinado Integral",
+   "simplificado": null,
+   "categoria": "Mercearia Seca",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "mercearia"
+  },
+  {
+   "nome": "Far milho e arroz sem lactose",
+   "simplificado": null,
+   "categoria": "Mercearia Doce",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "frutas"
+  },
+  {
+   "nome": "Mix de Frutas para Crianças",
+   "simplificado": null,
+   "categoria": "Frutas e Legumes",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "frutas"
+  },
+  {
+   "nome": "Creme de Couve Flor e Cenoura",
+   "simplificado": null,
+   "categoria": "Mercearia Salgada",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "frutas"
+  },
+  {
+   "nome": "Chocolate Preto Arriba",
+   "simplificado": null,
+   "categoria": "Mercearia Doce",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "doces"
+  },
+  {
+   "nome": "Truta",
+   "simplificado": null,
+   "categoria": "Peixe",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "peixe"
+  },
+  {
+   "nome": "Perna de Pato Confit",
+   "simplificado": null,
+   "categoria": "Talho",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "carne"
+  },
+  {
+   "nome": "Vinho Tinto Alentejo",
+   "simplificado": null,
+   "categoria": "Bebidas Alcoólicas",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "bebidas"
+  },
+  {
+   "nome": "Azeitonas sem caroço",
+   "simplificado": null,
+   "categoria": "Mercearia Salgada",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "mercearia"
+  },
+  {
+   "nome": "Bebida com Proteína de Morango",
+   "simplificado": null,
+   "categoria": "Laticínios",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "bebidas"
+  },
+  {
+   "nome": "Café Moído Platinum",
+   "simplificado": null,
+   "categoria": "Mercearia Salgada",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "mercearia"
+  },
+  {
+   "nome": "Champô Reparação",
+   "simplificado": null,
+   "categoria": "Higiene e Beleza",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "higiene"
+  },
+  {
+   "nome": "Goiabada",
+   "simplificado": null,
+   "categoria": "Mercearia Doce",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "doces"
+  },
+  {
+   "nome": "Massa Chinesa com Ovo",
+   "simplificado": null,
+   "categoria": "Mercearia Seca",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "mercearia"
+  },
+  {
+   "nome": "Noz-moscada moída",
+   "simplificado": null,
+   "categoria": "Mercearia Salgada",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "mercearia"
+  },
+  {
+   "nome": "Gengibre Moído",
+   "simplificado": null,
+   "categoria": "Mercearia Salgada",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "mercearia"
+  },
+  {
+   "nome": "Salteado Tradicional",
+   "simplificado": null,
+   "categoria": "Congelados",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "congelados"
+  },
+  {
+   "nome": "Mistura de legumes",
+   "simplificado": null,
+   "categoria": "Congelados",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "congelados"
+  },
+  {
+   "nome": "Leite Magro com Proteína sem Lactose",
+   "simplificado": null,
+   "categoria": "Laticínios",
+   "cat_gen": null,
+   "foodGroups": null,
+   "ouro": "lacticinios"
   }
  ],
  "scan": [
   {
    "nome": "Leite Meio Gordo",
    "esperado": "lacticinios"
-  },
-  {
-   "nome": "Detergente Teste",
-   "esperado": "higiene"
   },
   {
    "nome": "Banana",
@@ -5634,14 +6714,6 @@
   {
    "nome": "[object Object]",
    "esperado": "outros"
-  },
-  {
-   "nome": "Banana TesteE2E",
-   "esperado": "frutas"
-  },
-  {
-   "nome": "Cebola TesteE2E",
-   "esperado": "frutas"
   },
   {
    "nome": "Esparguete",
@@ -5933,7 +7005,7 @@
   },
   {
    "nome": "Filtro Solar",
-   "esperado": "outros"
+   "esperado": "higiene"
   },
   {
    "nome": "Leite UHT Gordo",
@@ -6105,7 +7177,7 @@
   },
   {
    "nome": "Sabão líquido roupas",
-   "esperado": "outros"
+   "esperado": "higiene"
   },
   {
    "nome": "Abobrinha",
@@ -6133,7 +7205,7 @@
   },
   {
    "nome": "Escova de dente",
-   "esperado": "outros"
+   "esperado": "higiene"
   },
   {
    "nome": "Escoba de dente",
@@ -6246,6 +7318,106 @@
   {
    "nome": "Carne Picada Bovina",
    "esperado": "carne"
+  },
+  {
+   "nome": "Sobremesa Láctea Natural + Proteínas",
+   "esperado": "lacticinios"
+  },
+  {
+   "nome": "Brócolis",
+   "esperado": "outros"
+  },
+  {
+   "nome": "Couve flor",
+   "esperado": "frutas"
+  },
+  {
+   "nome": "Fermento para bolo",
+   "esperado": "outros"
+  },
+  {
+   "nome": "Suco da merenta",
+   "esperado": "outros"
+  },
+  {
+   "nome": "Leite com proteína",
+   "esperado": "lacticinios"
+  },
+  {
+   "nome": "Cereal normal do tigre",
+   "esperado": "mercearia"
+  },
+  {
+   "nome": "Papel higiénico",
+   "esperado": "higiene"
+  },
+  {
+   "nome": "Biscoito de aveia",
+   "esperado": "doces"
+  },
+  {
+   "nome": "Paninho para esfregão",
+   "esperado": "higiene"
+  },
+  {
+   "nome": "Sabão para máquina de lavar louça",
+   "esperado": "higiene"
+  },
+  {
+   "nome": "Sabão para máquina de lavar roupa",
+   "esperado": "higiene"
+  },
+  {
+   "nome": "Abrilhantador",
+   "esperado": "higiene"
+  },
+  {
+   "nome": "Limpa madeira",
+   "esperado": "outros"
+  },
+  {
+   "nome": "Detergente concentrado",
+   "esperado": "higiene"
+  },
+  {
+   "nome": "Mozzarella Light",
+   "esperado": "lacticinios"
+  },
+  {
+   "nome": "Mozzarella de búfala",
+   "esperado": "lacticinios"
+  },
+  {
+   "nome": "Dilastina para Gabriel",
+   "esperado": "outros"
+  },
+  {
+   "nome": "Pasta de dente para Gabriel",
+   "esperado": "higiene"
+  },
+  {
+   "nome": "Oikos grande",
+   "esperado": "outros"
+  },
+  {
+   "nome": "Granola para o Antonio",
+   "esperado": "mercearia"
+  },
+  {
+   "nome": "Claras",
+   "esperado": "outros"
+  },
+  {
+   "nome": "Sal fino",
+   "esperado": "mercearia"
+  },
+  {
+   "nome": "Creme de barbear",
+   "esperado": "higiene"
+  },
+  {
+   "nome": "Espuma de barbear",
+   "esperado": "higiene"
   },
   {
    "nome": "Conchiglioni",
@@ -6405,7 +7577,7 @@
   },
   {
    "nome": "Limpador Cremoso",
-   "esperado": "outros"
+   "esperado": "higiene"
   },
   {
    "nome": "Detergente Manual Loiça Concentrado Power+ Maçã",
