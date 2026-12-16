@@ -527,4 +527,5 @@ peso conhecido fica o preço da embalagem — nunca se inventa o €/kg. Ovos à
 `src/marcaCompra.js`: uma forma = produto + marca. A marca vem da COMPRA (ficha do EAN, senão o que o talão imprime), nunca do
 SKU, que por vezes junta marcas; sem marca, separa-se pela loja e não se inventa. Fruta, legumes e o que se pesa ao balcão ficam
 numa forma só. Escolher uma forma põe a marca no nome do item ("Ketchup Heinz") e o preço da lista passa a contar só as compras
-dessa marca (`RESOLVER_V` 16). Tamanho: valor pago ÷ €/base, senão a ficha.
+dessa marca (`RESOLVER_V` 16). Tamanho: valor pago ÷ €/base, senão a ficha. No leite simples a marca não
+importa (`MARCA_INDIFERENTE`): uma forma só.

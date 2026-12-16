@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { agruparFormas, marcaLimpa, tamanhoSimples } from '../src/marcaCompra.js';
+import { agruparFormas, marcaIndiferente, marcaLimpa, tamanhoSimples } from '../src/marcaCompra.js';
 const r = (ls, j) => agruparFormas(ls, j).map((g) => `${g.marca}:${g.linhas.length}`);
 
 test('marcas diferentes são formas diferentes; sem marca separa-se pela loja (ketchup)', () => {
@@ -20,4 +20,8 @@ test('marca que é o próprio produto ou só a loja não conta', () => {
 });
 test('tamanho só quando é um número com unidade', () => {
   assert.equal(tamanhoSimples('250 g'), '250 g'); assert.equal(tamanhoSimples('500 g (2 x 250 g)'), null); assert.equal(tamanhoSimples(null), null);
+});
+test('leite simples: a marca não importa; achocolatado, proteína e coco sim', () => {
+  for (const n of ['Leite Meio Gordo', 'Leite Meio-Gordo UHT', 'Leite Magro', 'Leite sem Lactose Magro']) assert.ok(marcaIndiferente(n), n);
+  for (const n of ['Leite Achocolatado', 'Leite Magro com Proteínas', 'Leite de Coco', 'Leite Condensado', 'Ketchup']) assert.ok(!marcaIndiferente(n), n);
 });

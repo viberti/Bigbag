@@ -13,6 +13,14 @@ const CASAS = [['continente', 'Continente'], ['cnt', 'Continente'], ['pingo doce
 const NAO_MARCA = new Set(['solo', 'choco', 'fatias', 'slim', 'gold', 'arab', 'sublime', 'rossio', 'serra', 'saleiro', 'inteiro', 'campo']);
 const SO_LOJA = new Set(['mercadona', 'lidl', 'aldi', 'makro']); // insígnia sem linha própria com esse nome: já se mostra a loja
 
+// Produtos em que a marca não costuma importar (dono, 2026-12-16: "no leite não precisa"): uma forma só, sem
+// marca. Só o leite SIMPLES, com todas as palavras nesta lista — achocolatado, proteína ou coco já são outra escolha.
+const MARCA_INDIFERENTE = [{ cabeca: 'leite', resto: new Set('de do dia vaca uht magro meio gordo inteiro fresco pasteurizado sem lactose com tampa'.split(' ')) }];
+export function marcaIndiferente(nome) {
+  const [c, ...r] = normAlfa(nome).split(' ').filter(Boolean);
+  return MARCA_INDIFERENTE.some((m) => m.cabeca === c && r.every((t) => m.resto.has(t)));
+}
+
 // Marca limpa ou null. Rejeita a "marca" que é o próprio produto ("Fiambre", "Pinsa", "Queijo Minas Frescal").
 export function marcaLimpa(marca, nomeProduto = '') {
   const m = String(marca || '').split(/[,/;(]/)[0].trim(); const k = normAlfa(m).trim();

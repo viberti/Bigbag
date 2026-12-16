@@ -3,7 +3,7 @@
 // updates otimistas. Cada item guarda quem o adicionou e quem o riscou (cor do
 // membro na UI). Preços: melhor preço unitário das ÚLTIMAS 3 compras do produto
 // (e onde), + último preço no mercado selecionado (?mercado=) quando existe.
-import { agruparFormas, chaveMarca, marcarCompras } from '../marcaCompra.js';
+import { agruparFormas, chaveMarca, marcaIndiferente, marcarCompras } from '../marcaCompra.js';
 import { precosComparaveis } from '../precoVariantes.js';
 import { formaGeral, frescoGeral } from '../nomeGeral.js';
 import { Router } from 'express';
@@ -629,7 +629,7 @@ listaRouter.get('/variantes', async (req, res) => {
       // SOLTO = pesado ao balcão ("0,432 kg x 2,5 EUR/kg") em boa parte das compras; o "1 kg" impresso num
       // iogurte é tamanho, não pesagem.
       const solto = ls[0].unidade === 'kg' && ls.filter((l) => /x/i.test(l.lp || '')).length / ls.length >= 0.3;
-      for (const g of agruparFormas(ls, solto || s.grupo === 'frutas')) {
+      for (const g of agruparFormas(ls, solto || s.grupo === 'frutas' || marcaIndiferente(s.nome_canonico))) {
         const idas = new Set(g.linhas.map((l) => l.fatura_id)).size;
         const unidades = g.linhas.reduce((t, l) => t + (Number(l.q) || 1) * l.pecas, 0);
         formas.push({ s, g, solto, idas, unidades, ult: g.linhas.find((l) => !l.saldo) || g.linhas[0], kg: g.linhas.find((l) => l.unidade === 'kg' && Number(l.ppb) > 0 && !l.saldo) });
