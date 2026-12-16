@@ -41,6 +41,8 @@ const ABREV = [
   ['CHAMP', /\bCHAMP\b/gi, 'Champô'],
   ['SAB', /\bSAB\b\.?/gi, 'Sabonete'],
   ['PAP', /\bPAP\b\.?/gi, 'Papel'],
+  // café da loja (take-away, IVA 13%): "MLEITE DESC C/LEI MG" 1,29 € é uma MEIA DE LEITE, não um litro de leite
+  ['MLEITE', /\bM\.?\s?LEITE\b/gi, 'Meia de Leite'],
   ['HIG', /\bHIG\b\.?/gi, 'Higiénico'],
 ];
 

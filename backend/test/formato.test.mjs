@@ -152,3 +152,11 @@ test('precoPorBase: produce a balcão com peso na quantidade (sem peso na descri
   const f = extrairFormato('ALPERCE'); // sem peso → un
   assert.equal(precoPorBase({ preco_liquido: 2.05, quantidade: 0.514 }, f, 'kg'), 3.9883); // 2,05 / 0,514
 });
+
+test('MLEITE é meia de leite (café da loja), não leite de embalagem', async () => {
+  const { grupoDeNome } = await import('../src/normaliza/categoria.js');
+  assert.match(expandirAbreviaturas('MLEITE DESC C/LEI MG'), /^Meia de Leite/);
+  assert.doesNotMatch(expandirAbreviaturas('LEITE M/GORDO CNT 6*1L'), /Meia/);
+  assert.equal(grupoDeNome('Meia de Leite Descafeinado'), 'bebidas');
+  assert.equal(grupoDeNome('Leite Meio Gordo'), 'lacticinios');
+});

@@ -131,6 +131,7 @@ const RE_HIGIENE_NAO = /algodao doce|bolo de|bolachas?|chocolate|gelado|esponja 
 export const ehHigiene = (s) => RE_HIGIENE.test(s) && !RE_HIGIENE_NAO.test(s);
 
 const FRASE_GRUPO = [
+  [/(^|[^a-z])meia\s+de\s+leite([^a-z]|$)/, 'bebidas'], // café com leite servido na loja, não leite
   // pastelaria/pão: a CABEÇA manda mesmo com recheio que confunde (croissant MANTEIGA → padaria, não lacticínios).
   [/(^|[^a-z])(croissants?|brioche|folar|bagels?|scones?|baguete|ciabatta|focaccia)/, 'padaria'],
   [/(^|[^a-z])(frutos?\s+secos?|frutos?\s+desecad\w*|fruta\s+(seca|desecada|deshidratada|desidratada))/, 'mercearia'],

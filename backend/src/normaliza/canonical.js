@@ -31,6 +31,8 @@ Regras:
   SAB=Sabonete, DET=Detergente, CHAMP=Champô, DIG=Digestive, INT/INTEG=Integral,
   NAT=Natural, M/G ou MG (em laticínios)=Meio-Gordo, MAGRO/MG (light)=Magro,
   EMB=Embalado, CONG=Congelado, FRESC=Fresco. (Ambiguidades resolve-as pelo contexto.)
+- BEBIDAS SERVIDAS no café da loja não são o ingrediente: "MLEITE"/"M LEITE" = Meia de Leite, "GALAO" = Galão, e aí
+  DESC = Descafeinado (não "desnatado"). Categoria Bebidas, unidade_base "un".
 - Os marcadores de CADEIA no nome (CNT/CONT=Continente, PD=Pingo Doce, MIN/M.PRECO=Minipreço,
   AUCH=Auchan) NÃO entram no nome_canonico — se forem a insígnia do produto, vão para a "marca".
 - NÃO transformes produtos de HIGIENE/BELEZA/LIMPEZA em alimentos: "SAB." é Sabonete (não "Arroz"); palavras como sabonete, champô, gel, creme, serum, detergente, lixívia, amaciador indicam que NÃO é comida — mantém a categoria certa.
