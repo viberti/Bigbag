@@ -134,7 +134,7 @@ const FAM_RE = [
   ['natas',              /(^|[^a-z])(natas?|creme de leite|creme fresco|creme fraiche|creme para cozinhar|nata para)/],
   ['leite',              /(^|[^a-z])(leite|leche)([^a-z]|$)/],
   // — DOCES — gelado/bolacha/cacau antes de chocolate (bolacha/gelado/achocolatado DE chocolate → o tipo) —
-  ['bolo',               /(^|[^a-z])(bolos?|tortas?|queques?|madalenas?|muffins?|cupcakes?|brownies?|pastel de nata|pasteis de nata)/],
+  ['bolo',               /(^|[^a-z])(bolos?|panett?on[ei]s?|pandoros?|colombas? pascal|tortas?|queques?|madalenas?|muffins?|cupcakes?|brownies?|pastel de nata|pasteis de nata)/],
   ['gelado',             /(^|[^a-z])(gelados?|helados?|sorvetes?|gelato|ice ?cream)/],
   ['bolacha',            /(^|[^a-z])(bolachas?|biscoitos?|biscuits?|cookies?|galletas?|wafer|crackers?|tostas? )/],
   ['cacau',              /(^|[^a-z])(achocolatad[oa]|\bcacau\b|cacau em po|chocolate (em po|soluvel|instantaneo|granulado)|bebida de chocolate|nesquik|ovomaltine|nescau)/], // NÃO \bcacao\b: "cação" (peixe) normaliza p/ "cacao"
