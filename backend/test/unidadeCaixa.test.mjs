@@ -46,7 +46,7 @@ test('contagens e packs que o talão escreve à sua maneira (auditoria de preço
   const casos = [
     ['LT UHT MG 1LT*6 MIMOSA', 'L', 6], ['SUMO 200ML X4', 'L', 0.8], ['FIAMB PER EXT FF 120+30G IZIDO', 'kg', 0.15],
     ['CAFE NICOLA DESCAFEINADO 10 CAP', 'un', 10], ['ROLO COZINHA CONTINENTE 4R 2F', 'un', 4], ['PAP HIG 3F SCOT 9R', 'un', 9],
-    ['PAPEL HIG. CNT 3F DECORADO 12R', 'un', 12], ['ROLO COZ CNT COMPACTO 2=4 2F', 'un', 4], ['PAP.HIG.AMOOS 3FOL. PACK 18-36', 'un', 36],
+    ['PAPEL HIG. CNT 3F DECORADO 12R', 'un', 12], ['ROLO COZ CNT COMPACTO 2=4 2F', 'un', 4], ['PAP.HIG.AMOOS 3FOL. PACK 18-36', 'un', 18],
     ['WRAPS CLASSIC 6X25 CM', 'un', 6], ['CERV.C/ALC.CARLSBERG LATA 33', 'L', 0.33],
     // não confundir
     ['ARROZ 0,597 kg x 6,59', 'kg', 0.597], ['TOALHA 30X40 CM', 'un', 1], ['VELA 9R', 'un', 1], ['PAO 12-18', 'un', 1],

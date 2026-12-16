@@ -107,11 +107,13 @@ function formatoDe(s) {
   if (m) return { unidade_base: 'un', formato_valor: num(m[1]) };
 
   // 4a) Contagens próprias do produto: "10 CAP" (cápsulas); rolos "9R", "4R 2F" e compactos
-  // "2=4", "PACK 18-36" (2 compactos valem 4 normais: conta-se o equivalente, como em "3=9 UN");
+  // "2=4" (2 compactos valem 4 normais: conta-se o equivalente, como em "3=9 UN");
   // wraps "6X25 CM" (6 de 25 cm); bebida "LATA 33" / "TP 25" (cl).
   m = s.match(/\b(\d{1,3})\s*c[aá]p(?:s|sulas?)?\b/i);
   if (m && num(m[1]) > 1) return { unidade_base: 'un', formato_valor: num(m[1]) };
   if (ROLOS.test(s)) {
+    m = s.match(/\bpack\s*(\d{1,2})\b/i); // "PACK 18-36": o talão cobra 18 × 0,383
+    if (m && num(m[1]) > 1) return { unidade_base: 'un', formato_valor: num(m[1]) };
     m = s.match(/\b(\d{1,2})\s*[=-]\s*(\d{1,2})\b/);
     if (m && num(m[2]) > num(m[1])) return { unidade_base: 'un', formato_valor: num(m[2]) };
     m = s.match(/\b(\d{1,2})\s*(?:r|rolos?)\b/i);

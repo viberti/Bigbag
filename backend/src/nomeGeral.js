@@ -20,10 +20,33 @@ export function limparFormaGeral(nome) {
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 }
 
+// FRUTA E LEGUMES FRESCOS: na lista diz-se "ameixa" e "tomate"; a variedade (roxa, cacho, rocha…)
+// escolhe-se na loja (dono, 2026-12-16). Só se corta quando TODAS as outras palavras são variedade
+// conhecida: "Batata Doce", "Tomate Cherry" ou "Cenoura Ralada" são outro produto e ficam.
+// Cebola, couve e pimento ficam de fora: ali a cor muda o que se leva.
+// Tabelas de juízo humano. Revisão: dono, 2026-12-16.
+const FRESCO_SIMPLES = new Set(`ameixa tomate batata curgete pera maca uva pessego nectarina alperce melao meloa melancia manga
+  abacate laranja tangerina clementina lima limao cereja figo diospiro kiwi papaia mamao banana morango abobora cogumelo espargo
+  pitaya toranja beringela pepino`.split(/\s+/));
+const VARIEDADE = new Set(`vermelha vermelho roxa roxo amarela amarelo verde verdes branca branco brancos preta preto rosa
+  cacho chuca chucha rama alongado redondo coracao cocktail mini mole maduro madura extra nacional kids mesa algarve citrinos igp
+  gala fuji golden starking reineta rocha conference general leclerc hass galia cantaloupe paraguaio honey red globe grainha
+  marrom marron butternut machada manteiga hokkaido sem com de do da em bio biologico biologica fresco fresca`.split(/\s+/));
+const VARIEDADE_DE = { melao: ['doce'], meloa: ['doce'], tomate: ['pera'] };
+const semAcento = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+export function frescoGeral(nome) {
+  const toks = String(nome || '').replace(/[()]/g, ' ').trim().split(/\s+/);
+  if (toks.length < 2) return nome;
+  const t = toks.map(semAcento);
+  const cabeca = FRESCO_SIMPLES.has(t[0]) ? t[0] : t[0].replace(/s$/, '');
+  if (!FRESCO_SIMPLES.has(cabeca)) return nome;
+  return t.slice(1).every((w) => VARIEDADE.has(w) || VARIEDADE_DE[cabeca]?.includes(w)) ? toks[0] : nome;
+}
+
 // Forma geral completa: tira a MARCA quando o detetor a reconhece com posição plausível e não é
 // um TIPO (ver marcaPlausivelNoNome), depois limpa tamanhos/maiúsculas. Nunca devolve vazio.
 export async function formaGeral(pool, nome) {
   const md = (await marcaDeterministica(pool, nome).catch(() => null))?.marca || null;
   const semMarca = md && !marcaEhTipo(md) ? nomeSemMarca(nome, md) : nome;
-  return limparFormaGeral(semMarca) || limparFormaGeral(nome) || String(nome || '');
+  return frescoGeral(limparFormaGeral(semMarca) || limparFormaGeral(nome) || String(nome || ''));
 }

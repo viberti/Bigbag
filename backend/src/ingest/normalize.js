@@ -86,7 +86,7 @@ export function normalizarItens(itens) {
     const u = Number(it.preco_unitario);
     const porPreco = u > 0 && Math.abs(u * 100 - Math.round(u * 100)) < 1e-6 ? Math.round(valor / u) : 0;
     if (pecasNoPeso) novo.quantidade = n;
-    else if ((Number(it.quantidade) || 1) === 1 && it.peso_kg == null && !Number(it.desconto_direto)
+    else if ((Number(it.quantidade) || 1) === 1 && it.peso_kg == null
       && porPreco >= 2 && porPreco <= 99 && Math.abs(porPreco * u - valor) < 0.005) novo.quantidade = porPreco;
     if (it.peso_kg != null && n > 0 && !pesoFantasma && !pecasNoPeso) {
       const v = (n) => String(n).replace('.', ',');

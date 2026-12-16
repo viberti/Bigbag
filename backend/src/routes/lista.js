@@ -3,7 +3,7 @@
 // updates otimistas. Cada item guarda quem o adicionou e quem o riscou (cor do
 // membro na UI). Preços: melhor preço unitário das ÚLTIMAS 3 compras do produto
 // (e onde), + último preço no mercado selecionado (?mercado=) quando existe.
-import { formaGeral } from '../nomeGeral.js';
+import { formaGeral, frescoGeral } from '../nomeGeral.js';
 import { Router } from 'express';
 import { createHash } from 'crypto';
 import { requireAuth } from '../auth.js';
@@ -781,7 +781,7 @@ listaRouter.get('/habituais', async (req, res) => {
       const e = porChave.get(k) || porChave.set(k, { produto, vezes: 0 }).get(k);
       e.vezes += vezes;
     };
-    for (const x of daLista) somar(Number(x.so_scan) ? await nomeGeral(pool, x.produto) : x.produto, Number(x.dias) || 1); // escrito pela casa fica como está
+    for (const x of daLista) somar(Number(x.so_scan) ? await nomeGeral(pool, x.produto) : frescoGeral(x.produto), Number(x.dias) || 1); // escrito pela casa fica como está (salvo a variedade dos frescos)
     for (const h of hab) somar(await nomeGeral(pool, h.produto), Number(h.idas) || 1);
     const produtos = [...porChave.values()].sort((a, b) => b.vezes - a.vezes).slice(0, 40);
     res.json({ produtos });

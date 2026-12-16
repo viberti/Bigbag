@@ -511,3 +511,9 @@ Revistas as 2.387 linhas compradas. Regras que ficaram (gerais, com testes em `u
 - **Preço por embalagem da Makro** na lista passa a incluir o IVA, como o €/base já incluía.
 - ⚠️ Não recalcular o €/base de todas as linhas às cegas: ~170 têm valor conferido/deduzido que as regras sozinhas apagariam.
 - **Pesagem colada à linha de cima** (Aldi imprime o peso antes do produto): desce para o produto cujo valor bate (`realinharPesos`).
+
+### Habituais na forma geral (2026-12-16)
+Fruta e legumes sugerem-se sem a variedade ("Ameixa Roxa" → "Ameixa", "Tomate Cacho" → "Tomate"): `frescoGeral` em
+`src/nomeGeral.js`, só quando todas as palavras a mais são variedade conhecida (Batata Doce e Tomate Cherry ficam). A folha
+Habituais (`/api/habituais`, `src/habituais.js`) junta as variedades num só hábito e mostra o preço por kg no que é pesado.
+O histórico e os talões mantêm o nome completo. "PACK 18-36" de papel higiénico conta 18 rolos (o talão cobra 18 × 0,383).

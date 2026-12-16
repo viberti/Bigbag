@@ -972,7 +972,7 @@ function HabituaisSheet({ onFechar, onAdd }) {
                 <div className="hab-row" key={p.produto}>
                   <div className="hr-b">
                     <div className="hr-n">{nomeTalao(p.produto)}</div>
-                    <div className="hr-s">{p.idas}× comprado{p.ultimo_preco != null ? ` · ${eur(p.ultimo_preco)}` : ''}</div>
+                    <div className="hr-s">{p.idas}× comprado{p.ultimo_preco != null ? ` · ${eur(p.ultimo_preco)}${p.unidade ? `/${p.unidade}` : ''}` : ''}</div>
                   </div>
                   <button className={`hr-add ${ok ? 'done' : ''}`} onClick={() => !ok && add(p)} disabled={ok}>
                     <Ico name={ok ? 'check' : 'plus'} size={16} stroke={2.6} color={ok ? '#fff' : 'var(--leaf-d)'} />
