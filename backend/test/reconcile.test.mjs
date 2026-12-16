@@ -2,7 +2,7 @@
 // (22/05/2026): subtotal 43,06, Desconto Cartão 4,96, TOTAL A PAGAR 38,10.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { distribuirDesconto, pistaCirurgica, validarLinhas } from '../src/ingest/reconcile.js';
+import { distribuirDesconto, separarCupao, pistaCirurgica, validarLinhas } from '../src/ingest/reconcile.js';
 
 const valores = [
   0.99, 1.38, 1.39, 1.99, 3.99, 1.89, 1.69, 1.99, 1.51, 0.99, 2.98, 4.69, 1.79, 0.99, 1.19, 1.34, 1.29, 1.99, 8.99,
@@ -160,4 +160,35 @@ test('iva REAL de grossista é mantido: linhas sem IVA + IVA somado = total', ()
   const r = distribuirDesconto(its, { descontoGlobal: 0, totalImpresso: 10.6, iva: 0.6 });
   assert.equal(r.iva, 0.6); // mantido
   assert.equal(r.discrepancia, 0);
+});
+
+// Talão real Lidl 16/12/2026: cupão de 10 € espalhado por todas as linhas + framboesa a −1,00 €.
+const LIDL = [[7.99, 1.96], [4.99, 1.23], [3.49, 0.86], [2.99, 0.73], [3.99, 1.73], [2.49, 0.61], [2.49, 0.61], [2.09, 0.51],
+  [1.99, 0.49], [1.99, 0.49], [1.95, 0.48], [1.55, 0.38], [1.29, 0.32], [1.26, 0.32], [1.15, 0.28]];
+test('cupão da compra espalhado pelas linhas: o preço dos produtos não muda', () => {
+  const r = distribuirDesconto(LIDL.map(([valor, desconto_direto]) => ({ valor, desconto_direto })), { totalImpresso: 30.7 });
+  assert.equal(r.descontoGlobal, 10);
+  assert.equal(r.totalReconciliado, 30.7);
+  assert.equal(r.extracaoBate, true);
+  assert.equal(r.itens[0].preco_liquido, 7.99);
+  assert.equal(r.itens[4].preco_liquido, 2.99); // promoção própria mantém-se
+  assert.equal(r.itens[4].desconto_direto, 1);
+  assert.equal(r.itens[0].desconto_direto, 0);
+});
+test('cupão com devolução de vasilhame (linha negativa) — talão real de 10/07/2026', () => {
+  const r = separarCupao([[9.99, 1.68], [9.38, 1.58], [3.99, 0.67], [2.99, 0.5], [1.79, 0.3], [0.79, 0.13], [0.1, 0.02], [0.75, 0.12], [-0.2, 0]]
+    .map(([valor, desconto]) => ({ valor, desconto })));
+  assert.equal(r.cupao, 5);
+  assert.ok(r.proprios.every((p) => p === 0));
+});
+test('promoções normais NÃO são cupão', () => {
+  const f = (ls) => separarCupao(ls.map(([valor, desconto]) => ({ valor, desconto })));
+  // metade com a mesma campanha de 15%, o resto sem desconto
+  assert.equal(f([[2, 0.3], [4, 0.6], [6, 0.9], [8, 1.2], [3, 0], [5, 0], [1, 0], [2, 0]]), null);
+  assert.equal(f([[2, 0.2], [4, 1], [6, 0.9], [8, 3], [3, 1]]), null); // taxas diferentes
+  assert.equal(f([[2, 0.5], [4, 1]]), null); // poucas linhas
+});
+test('leitura que não fecha não separa cupão', () => {
+  const r = distribuirDesconto(LIDL.map(([valor, desconto_direto]) => ({ valor, desconto_direto })), { totalImpresso: 25 });
+  assert.equal(r.descontoGlobal, 0);
 });

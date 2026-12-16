@@ -28,6 +28,7 @@ export async function ingerirFaturaEstruturada(pool, dados, { metodo = 'digital'
   };
   dados.itens = rec.itens;
   dados.iva = rec.iva;
+  dados.desconto_global = rec.descontoGlobal;
 
   // 2) Camada 1: formato → preco_por_base (€/kg, €/L, €/un).
   for (const it of dados.itens) {

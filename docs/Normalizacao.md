@@ -477,3 +477,10 @@ Caso: "Creme de barbear" escrito à mão caía em *Outros* e *sem preço*.
 - **Preço aproximado** (mesma busca): mediana desses produtos, "~", nunca no histórico; sem consenso fica "sem preço".
 - **Casamento com o histórico:** uma raiz curta já não casa ("Granola" ≠ presunto "Gran Reserva") e comida não herda de
   limpeza ("Vinagre" ≠ "Vinagre de Limpeza").
+
+## Cupão da compra espalhado pelas linhas (2026-12-16)
+
+O Lidl Plus aplica um cupão ("−10 € numa compra de 30 €") baixando TODAS as linhas na mesma proporção, impressas como
+"Promoção Lidl Plus". Não é promoção de produto: `separarCupao` (`ingest/reconcile.js`) reconhece a taxa igual em ≥80% das
+linhas (mínimo 4), repõe o preço e põe o valor em `fatura.desconto_global`, como o Desconto Cartão do Continente. Uma linha com
+desconto maior tem promoção própria, que fica nela (framboesa: −1,00 €). Talões antigos: `scripts/separar_cupao.mjs`.

@@ -216,7 +216,7 @@ faturasRouter.get('/:id', requireAuth, async (req, res) => {
   try {
     const id = Number(req.params.id);
     const [[nota]] = await getPool().query(
-      `SELECT f.id, DATE_FORMAT(f.data_compra, '%Y-%m-%d') AS data, COALESCE(l.cadeia, l.nome) AS loja, f.total_impresso AS total,
+      `SELECT f.id, DATE_FORMAT(f.data_compra, '%Y-%m-%d') AS data, COALESCE(l.cadeia, l.nome) AS loja, f.total_impresso AS total, f.desconto_global,
               NOT (${ACABADA}) AS a_concluir
          FROM fatura f JOIN loja l ON l.id = f.loja_id WHERE f.id = ?`,
       [id],

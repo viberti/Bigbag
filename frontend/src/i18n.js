@@ -57,6 +57,8 @@ const STRINGS = {
     'talao.repetidoSub': '{loja}, {data} — você já tinha guardado',
     'talao.ver': 'Ver',
     'talao.dispensar': 'Dispensar aviso',
+    'talao.descontoCompra': 'Desconto da compra',
+    'talao.descontoCompraSub': 'cupom ou cartão, não muda o preço dos produtos',
     'talao.aConcluir': 'Conferindo valores e reconhecendo os produtos…',
     'nota.duplicate': 'Você já me enviou essa nota ({loja}, {data}).',
     'nota.emAnalise': '📄 Recebi sua nota — estou lendo. Vai aparecer em "As minhas compras" daqui a pouco.',

@@ -85,7 +85,7 @@ export async function processarNotaDeFicheiro(
       total_impresso: d.total_impresso,
       itens: d.itens,
     };
-    const dados = { ...d, itens: rec.itens, iva: rec.iva };
+    const dados = { ...d, itens: rec.itens, iva: rec.iva, desconto_global: rec.descontoGlobal };
     for (const it of dados.itens) {
       if (it.is_non_product) { it.preco_por_base = null; continue; }
       const f = extrairFormato([it.descricao_original, it.linha_peso].filter(Boolean).join(' '));

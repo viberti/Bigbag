@@ -1782,6 +1782,12 @@ function Recibo({ go, back, id }) {
                 </div>
               );
             })}
+            {Number(nota?.desconto_global) > 0 && (
+              <div className="rec-item" style={{ cursor: 'default' }}>
+                <span className="ri-nm">{t('talao.descontoCompra')}<small className="ri-sub">{t('talao.descontoCompraSub')}</small></span>
+                <span className="ri-p">−{eur(Number(nota.desconto_global))}</span>
+              </div>
+            )}
           </>
         )}
       </div>

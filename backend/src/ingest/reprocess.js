@@ -190,6 +190,7 @@ export async function reprocessarFatura(pool, faturaId) {
   const dataPorConfirmar = !dados.data_compra || String(dados.data_compra).slice(0, 10) !== String(f.data_compra).slice(0, 10);
   const needsReview = !rec.extracaoBate || linhasInc.length > 0 || dataPorConfirmar;
 
+  dados.desconto_global = rec.descontoGlobal; // inclui o cupão que vinha espalhado pelas linhas
   await substituirLeitura(pool, faturaId, { dados, rec, itens, needsReview, extracaoJson });
 
   // Re-resolve os SKUs (com contexto da cadeia) e recomputa o preco_por_base

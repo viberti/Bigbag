@@ -12,6 +12,49 @@
 // Saída:  { itens (com preco_unitario e preco_liquido), subtotal, convencao,
 //           totalReconciliado, discrepancia, extracaoBate }
 
+// CUPÃO DA COMPRA espalhado pelas linhas (Lidl Plus "-10€ numa compra mín. de 30€", 2026-12-16): a
+// caixa baixa TODAS as linhas na mesma proporção até perfazer o valor do cupão. Não é promoção de
+// nenhum produto: o queijo de 7,99 € não passou a custar 6,03 €. É o mesmo caso do Desconto Cartão
+// (desconto da NOTA), só que impresso linha a linha → separa-se e vai para o desconto_global.
+// Reconhece-se pela TAXA IGUAL em quase todas as linhas (promoções reais têm taxas diferentes e
+// só em alguns produtos). Uma linha com desconto MAIOR tem também promoção própria, que fica nela.
+// Limiares (juízo): 4 linhas e 80% à mesma taxa. Revisão: 2026-12-16, dono.
+const CUPAO_MIN_LINHAS = 4;
+const CUPAO_MIN_FRACAO = 0.8;
+const cent = (x) => Math.round(x * 100) / 100;
+// Puro: linhas [{ valor, desconto }] → { cupao, proprios: [promoção própria por linha] } | null
+export function separarCupao(linhas) {
+  const uteis = linhas.map((l, i) => ({ i, v: Number(l.valor) || 0, d: Math.abs(Number(l.desconto) || 0) })).filter((l) => l.v > 0);
+  const comDesc = uteis.filter((l) => l.d > 0);
+  if (comDesc.length < CUPAO_MIN_LINHAS) return null;
+  const taxas = comDesc.map((l) => l.d / l.v).sort((a, b) => a - b);
+  const mediana = taxas[Math.floor(taxas.length / 2)];
+  // a taxa exata sai da soma das linhas típicas (cada uma, sozinha, está arredondada ao cêntimo)
+  const folga = 0.025; // arredondamentos da caixa (o último cêntimo vai para uma linha qualquer)
+  const tipicas = comDesc.filter((l) => Math.abs(l.d - mediana * l.v) <= folga);
+  const taxa = tipicas.reduce((s, l) => s + l.d, 0) / tipicas.reduce((s, l) => s + l.v, 0);
+  const iguais = new Set(comDesc.filter((l) => Math.abs(l.d - taxa * l.v) <= folga).map((l) => l.i));
+  if (iguais.size < CUPAO_MIN_LINHAS || iguais.size / uteis.length < CUPAO_MIN_FRACAO) return null;
+  const proprios = linhas.map((l) => Math.abs(Number(l.desconto) || 0));
+  let cupao = 0;
+  const comPromo = [];
+  for (const l of comDesc) {
+    if (iguais.has(l.i)) { proprios[l.i] = 0; cupao += l.d; continue; }
+    if (l.d < taxa * l.v) continue; // abaixo da taxa: não levou o cupão, o desconto é só dela
+    // promoção primeiro, cupão sobre o que sobra: d = p + taxa × (v − p)
+    const p = cent((l.d - taxa * l.v) / (1 - taxa));
+    proprios[l.i] = p; cupao += l.d - p; comPromo.push(l.i);
+  }
+  cupao = cent(cupao);
+  // os cupões são de valor redondo: o cêntimo estimado a mais volta à única linha com promoção
+  const acerto = cent(Math.round(cupao * 2) / 2 - cupao);
+  if (comPromo.length === 1 && acerto && Math.abs(acerto) <= 0.05) {
+    proprios[comPromo[0]] = cent(proprios[comPromo[0]] - acerto);
+    cupao = cent(cupao + acerto);
+  }
+  return { cupao, proprios };
+}
+
 export function distribuirDesconto(itens, { descontoGlobal = 0, totalImpresso, iva = 0 }) {
   const valor = (it) => Number(it.valor || 0);
   const descLinha = (it) => Math.abs(Number(it.desconto_direto || 0));
@@ -44,6 +87,14 @@ export function distribuirDesconto(itens, { descontoGlobal = 0, totalImpresso, i
   const alvo = totalImpresso != null ? Number(totalImpresso) - ivaAdd : subtotalBruto - somaDescLinha - descontoGlobal;
   const convencao = Math.abs(candB - alvo) < Math.abs(candA - alvo) ? 'B' : 'A';
 
+  // Cupão da compra espalhado pelas linhas: só se a leitura fecha (senão não se sabe o que falta).
+  const fecha = totalImpresso != null && Math.abs(candB - alvo) < 0.015;
+  const cup = convencao === 'B' && fecha ? separarCupao(itens.map((it) => ({ valor: valor(it), desconto: descLinha(it) }))) : null;
+  if (cup) {
+    descontoGlobal += cup.cupao;
+    itens = itens.map((it, i) => ({ ...it, desconto_direto: cup.proprios[i] }));
+  }
+
   // Base líquida por item (antes do desconto global).
   const base = itens.map((it) => (convencao === 'B' ? valor(it) - descLinha(it) : valor(it)));
   const baseSubtotal = base.reduce((s, v) => s + v, 0);
@@ -74,6 +125,7 @@ export function distribuirDesconto(itens, { descontoGlobal = 0, totalImpresso, i
     itens: out,
     subtotal: subtotalBruto,
     convencao,
+    descontoGlobal: cent(descontoGlobal), // EFETIVO: o lido + o cupão que vinha espalhado pelas linhas
     iva: ivaAdd, // IVA somado EFETIVO (0 se espúrio) — para precos_com_iva
     totalReconciliado,
     discrepancia,
