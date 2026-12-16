@@ -26,6 +26,24 @@ const RE_PESO_INLINE = new RegExp(`[\\s\\n]+(${PESO}|${PESO_SEMUNID})\\s*$`, 'i'
 // (reprocess.js calcula o ppb de descricao_original+linha_peso juntos).
 const RE_TEM_PESO = /\d+[.,]\d+\s*kg|kg\s*[x×X]\s*\d|eur\s*\/\s*kg|€\s*\/\s*kg/i;
 
+// O Aldi imprime a pesagem POR CIMA do produto e a leitura às vezes cola-a à linha anterior (arroz com
+// o peso do frango). Se a conta não bate com a própria linha mas bate com a seguinte, o peso desce uma.
+const pesagem = (it) => {
+  const m = String(it?.linha_peso || '').match(/^(\d+(?:[.,]\d+)?) kg x (\d+(?:[.,]\d+)?) EUR\/kg$/);
+  return m ? Number(m[1].replace(',', '.')) * Number(m[2].replace(',', '.')) : null;
+};
+const bate = (conta, it) => [0, Number(it.desconto_direto) || 0].some((d) => Math.abs(conta - (Number(it.valor) + d)) < 0.015);
+function realinharPesos(itens) {
+  for (let i = itens.length - 2; i >= 0; i--) { // de baixo para cima: a de baixo liberta o lugar
+    const it = itens[i]; const prox = itens[i + 1];
+    const conta = pesagem(it);
+    if (conta == null || prox.linha_peso || bate(conta, it) || !bate(conta, prox)) continue;
+    prox.linha_peso = it.linha_peso;
+    delete it.linha_peso;
+  }
+  return itens;
+}
+
 export function normalizarItens(itens) {
   const out = [];
   for (const it of itens) {
@@ -91,5 +109,5 @@ export function normalizarItens(itens) {
     novo.descricao_original = desc;
     out.push(novo);
   }
-  return out;
+  return realinharPesos(out);
 }

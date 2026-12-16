@@ -510,3 +510,4 @@ Revistas as 2.387 linhas compradas. Regras que ficaram (gerais, com testes em `u
 - **Auto-correção de packs** não mexe em doses < 0,5 com tamanho impresso.
 - **Preço por embalagem da Makro** na lista passa a incluir o IVA, como o €/base já incluía.
 - ⚠️ Não recalcular o €/base de todas as linhas às cegas: ~170 têm valor conferido/deduzido que as regras sozinhas apagariam.
+- **Pesagem colada à linha de cima** (Aldi imprime o peso antes do produto): desce para o produto cujo valor bate (`realinharPesos`).

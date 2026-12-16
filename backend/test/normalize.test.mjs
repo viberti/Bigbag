@@ -127,3 +127,14 @@ test('"16,000 X 0,15" são 16 unidades, não 16 kg nem 1', () => {
   assert.equal(c.quantidade, 1); assert.equal(d.quantidade, 1);
   assert.equal(e.quantidade, 1); assert.match(e.linha_peso, /2,02 kg/);
 });
+
+test('pesagem colada à linha de cima desce para o produto certo', () => {
+  const o = normalizarItens([
+    { descricao_original: 'PESSEGO 500G', valor: 2.29, peso_kg: 0.618, preco_base_impresso: 3.59 },
+    { descricao_original: 'PERA CONFERENCE', valor: 2.22, peso_kg: 0.478, preco_base_impresso: 4.99 },
+    { descricao_original: 'ALPERCE', valor: 2.39 },
+    { descricao_original: 'BATATA', valor: 1.39, peso_kg: 1.244, preco_base_impresso: 1.39 },
+    { descricao_original: 'UVA', valor: 2.79 },
+  ]);
+  assert.deepEqual(o.map((i) => i.linha_peso?.split(' ')[0]), [undefined, '0,618', '0,478', '1,244', undefined]);
+});
