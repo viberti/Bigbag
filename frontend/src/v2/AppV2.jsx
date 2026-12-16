@@ -355,7 +355,7 @@ function Home({ go, user, abrirConta }) {
             // só aparece quando há promoção de algo que a casa já comprou (dono, 2026-12-16)
             ...(promos.length ? [['promo', t('promo.icone'), () => go('promocoes', { promos }), '#c2553a', promos.length]] : [])].map(([ic, lb, on, col, n]) => (
             <button key={lb} className="round-act" onClick={on}>
-              <span className="circ" style={col ? { color: col } : undefined}><Ico name={ic} size={24} stroke={2} />{n ? <i className="circ-n">{n}</i> : null}</span><b>{lb}</b>
+              <span className="circ" style={col ? { color: col } : undefined}><Ico name={ic} size={24} stroke={2} />{n ? <i className="circ-n">{n > 99 ? '99+' : n}</i> : null}</span><b>{lb}</b>
             </button>
           ))}
         </div>
@@ -380,9 +380,10 @@ function Home({ go, user, abrirConta }) {
   );
 }
 
-/* ── PROMOÇÕES do que a casa já comprou (folhetos Aldi/Lidl, qualquer marca) ─ */
+/* ── PROMOÇÕES do que a casa já comprou (qualquer marca) ─ */
 function Promocoes({ back, promos = [] }) {
   const [naLista, setNaLista] = useState(() => new Set());
+  const [loja, setLoja] = useState(null);
   const chave = (s) => normCat(s).trim();
   useEffect(() => { lerLista().then(({ itens }) => setNaLista((s) => new Set([...s, ...itens.map((i) => chave(i.nome))]))); }, []);
   const juntar = (nome) => { setNaLista((s) => new Set(s).add(chave(nome))); juntarFila([{ nome }]); };
@@ -395,6 +396,7 @@ function Promocoes({ back, promos = [] }) {
           <div className="fn">{x.produto}</div>
           <div className="fs">{x.loja} {x.quando}</div>
           {x.comparar && <div className="fs">{x.comparar}</div>}
+          {p.mais > 0 && <div className="fs">{t(p.mais === 1 ? 'promo.mais1' : 'promo.mais', { n: p.mais, nome: p.compramos })}</div>}
         </div>
         <div className="promo-p"><span className="fp">{x.preco}</span><s>{x.antes}</s></div>
         <button className={`promo-add ${tem ? 'on' : ''}`} disabled={tem} aria-label={t(tem ? 'promo.naLista' : 'promo.juntar', { nome: p.compramos })}
@@ -402,12 +404,16 @@ function Promocoes({ back, promos = [] }) {
       </div>
     );
   };
-  const agora = promos.filter((p) => !p.comeca_depois), breve = promos.filter((p) => p.comeca_depois);
+  const lojas = [...new Set(promos.map((p) => p.loja))].sort();
+  const doFiltro = promos.filter((p) => !loja || p.loja === loja);
+  const agora = doFiltro.filter((p) => !p.comeca_depois), breve = doFiltro.filter((p) => p.comeca_depois);
   return (
     <>
       <Ctop title={t('promo.titulo')} sub={t('promo.sub')} back onBack={back} />
       <div className="scrollarea">
         {!promos.length && <p className="empty">{t('promo.vazio')}</p>}
+        {lojas.length > 1 && <div className="promo-lojas">{[null, ...lojas].map((l) => (
+          <button key={l || 'todas'} className={loja === l ? 'on' : ''} aria-pressed={loja === l} onClick={() => setLoja(l)}>{l || t('promo.todas')}</button>))}</div>}
         {agora.length > 0 && <><div className="sec">{t('promo.agora')}</div>{agora.map(Linha)}</>}
         {breve.length > 0 && <><div className="sec">{t('promo.breve')}</div>{breve.map(Linha)}</>}
       </div>

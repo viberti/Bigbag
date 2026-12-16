@@ -301,6 +301,9 @@
 .v2 .quick .circ{position:relative}
 .v2 .circ-n{position:absolute;top:-4px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#c2553a;color:#fff;font:800 11px/20px var(--disp);text-align:center}
 .v2 .frow.promo{cursor:default}
+.v2 .promo-lojas{display:flex;gap:7px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+.v2 .promo-lojas button{flex:none;min-height:40px;padding:0 14px;border-radius:20px;border:1.5px solid var(--leaf);background:var(--card);color:var(--leaf-d);font:700 13.5px var(--font);cursor:pointer}
+.v2 .promo-lojas button.on{background:var(--leaf-d);color:#fff}
 .v2 .promo-p{display:flex;flex-direction:column;align-items:flex-end;white-space:nowrap}
 .v2 .promo-p s{font:500 11px var(--font);color:var(--ink-2)}
 .v2 .promo-add{flex:none;width:40px;height:40px;border-radius:50%;border:1.5px solid var(--leaf);background:var(--leaf-soft);color:var(--leaf-d);display:grid;place-items:center;cursor:pointer}

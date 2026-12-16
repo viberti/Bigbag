@@ -65,4 +65,6 @@ Imports em massa: `MAX(importado_em)` (off_full), `MAX(atualizado_em)` (anvisa_r
 >
 > **Pingo Doce (16 dez 2026):** releitura completa, 16.716 produtos, 11.962 com preço (os outros estão indisponíveis online).
 
+> **Promoções do Pingo Doce e do Continente (16 dez 2026, `normaliza/promocaoPagina.js`):** a página do produto traz o preço anterior e a data de fim; a data de início não é publicada (grava-se o dia em que foi vista). Pingo Doce: vem na leitura semanal (Qua 01:00); de balança grava-se o €/kg. Continente: **Ter e Sex 13:00**, `PROMOCOES=1` — percorre as páginas de categoria e abre só os produtos em promoção ainda não conhecidos; cada categoria mostra só os primeiros 36 produtos. Promoções com saldo em cartão ficam de fora. O radarsuper.com foi avaliado e não adotado: folhetos só em imagem, recolhidos dos sites das próprias lojas.
+
 > **Frescura medida (30 jun 2026):** farmácias/VTEX-BR/Continente frescos (≤3 d, nos crons); PT retalho (auchan/pingodoce/lidl/mercadona) estava 2-3 semanas velho → agora agendado; off_full 15 d (import único).

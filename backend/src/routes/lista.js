@@ -141,7 +141,7 @@ export async function resolverItensLista(pool, itens, mercado, opts = {}) {
   await resolverComHistorico(pool, itens, mercado, opts);
   // por ÚLTIMO: só quem ficou mesmo sem preço (nem talão, nem EAN) recebe a aproximação do catálogo
   if (!opts.leve) await aplicarPrecoCatalogo(pool, itens, opts.pais);
-  if (!opts.leve && (opts.pais || 'PT') === 'PT') await aplicarPromocoes(pool, itens); // folhetos Aldi/Lidl (só Portugal)
+  if (!opts.leve && (opts.pais || 'PT') === 'PT') await aplicarPromocoes(pool, itens); // Aldi, Lidl, Pingo Doce, Continente (só Portugal)
 }
 async function resolverComHistorico(pool, itens, mercado, opts) {
   // `leve` (despensa/inventário): salta a estimativa de preço pelo IRMÃO (nível 2
@@ -815,7 +815,7 @@ listaRouter.get('/habituais', async (req, res) => {
   }
 });
 
-// Promoções (Aldi/Lidl) de produtos que a casa já comprou, de qualquer marca → ícone na página inicial.
+// Promoções (Aldi, Lidl, Pingo Doce, Continente) de produtos que a casa já comprou, de qualquer marca → ícone na página inicial.
 listaRouter.get('/promocoes', async (req, res) => {
   try {
     res.json({ promocoes: (req.user?.pais || 'PT') === 'PT' ? await promocoesCompradas(getPool(), nomeGeral) : [] });

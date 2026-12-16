@@ -100,7 +100,7 @@ export function qtdTxt(it) {
   return `${q} un`;
 }
 
-// Promoção de folheto (Aldi/Lidl) ligada ao item: "Lidl Plus: 2,69 € até 20/12 · Batata Branca 3 kg".
+// Promoção de loja ligada ao item: "Lidl Plus: 2,69 € até 20/12 · Batata Branca 3 kg".
 // Datas 'YYYY-MM-DD' são dias de calendário: formatam-se como texto.
 const diaMes = (d) => String(d).slice(0, 10).split('-').slice(1).reverse().join('/');
 export function promoPartes(p) {

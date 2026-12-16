@@ -259,7 +259,7 @@ const FONTES = {
         preco, moeda: (Array.isArray(p.offers) ? p.offers[0]?.priceCurrency : p.offers?.priceCurrency) || 'EUR',
         imagem_url: ((Array.isArray(p.image) ? p.image[0] : p.image) || null)?.toString().slice(0, 600) || null,
         formato: fmt.formato, unidade_base: fmt.unidade_base, formato_valor: fmt.formato_valor, preco_por_base: fmt.preco_por_base,
-        promo: promoPingoDoce(html, HOJE),
+        promo: promoPingoDoce(html, HOJE), ao_quilo: !!pag?.ao_quilo,
         ...extrairNutricaoPD(html),
       };
     },
@@ -298,7 +298,8 @@ async function upsert(pool, fonte, sku, url, f) {
 
 // PROMOÇÃO com data (catalogo_preco_datado). A mesma promoção vista outra vez só renova `visto_em`;
 // a que deixou de estar na página acaba ontem (a linha fica: histórico nunca se apaga).
-async function gravarPromo(pool, fonte, sku, f) {
+async function gravarPromo(pool, fonte, sku, f0) {
+  const f = f0.ao_quilo ? { ...f0, preco: f0.preco_por_base } : f0; // de balança: a promoção é o €/kg, não o preço de uma maçã
   const p = f.preco > 0 ? f.promo : null;
   let id = null;
   if (p) {

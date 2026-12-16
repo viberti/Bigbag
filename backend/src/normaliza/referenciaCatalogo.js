@@ -50,6 +50,9 @@ export function grupoDoCorredor(path) {
   return g === GRUPO_OUTROS ? null : g;
 }
 
+// Palavra-cabeça do nome: dois nomes com cabeças diferentes nunca são do mesmo tipo (serve de índice).
+export const cabecaDe = (nome) => { const q = palavras(nome); return q.length ? tokenCanon(q[0]) : ''; };
+
 // Puro: só os produtos do mesmo tipo que o pedido
 export function doMesmoTipo(nome, linhas) {
   const q = palavras(nome);

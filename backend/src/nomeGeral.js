@@ -13,7 +13,7 @@ const RE_CONTAGEM_INICIO = /^\s*\d+\s+/;        // "24 OVOS Frescos" → "OVOS F
 export function limparFormaGeral(nome) {
   let s = String(nome || '');
   s = s.replace(RE_TAMANHO, ' ').replace(RE_MULTI, ' ').replace(RE_CONTAGEM_INICIO, '');
-  s = s.replace(/\s*[-–·,]\s*$/, '').replace(/\s{2,}/g, ' ').trim();
+  s = s.replace(/\s*[-–·,&/]\s*$/, '').replace(/\s{2,}/g, ' ').trim();
   // palavra TODA em maiúsculas (talão/etiqueta) → "Ovos"; siglas até 3 letras ficam (UHT, IGP, BIO)
   s = s.split(' ').map((w) => (w.length > 3 && w === w.toUpperCase() && /[A-ZÀ-Ý]/.test(w)
     ? w.charAt(0) + w.slice(1).toLowerCase() : w)).join(' ');

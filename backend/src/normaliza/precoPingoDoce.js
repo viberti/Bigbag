@@ -37,6 +37,7 @@ export function lerPrecoPD(html) {
   const f = fmt || (aPeso && valor ? { unidade_base: 'kg', formato_valor: 1 } : null);
   return {
     preco, preco_por_base: ppb, unidade_base: f?.unidade_base || null, formato_valor: f?.formato_valor ?? null,
+    ao_quilo: !!(aPeso && valor),
     formato: f ? `${f.formato_valor}${f.unidade_base}` : null,
   };
 }

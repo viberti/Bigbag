@@ -9,7 +9,7 @@
 import { norm, grupoDeNome, nomeSemMarca, GRUPO_OUTROS } from './categoria.js';
 import { marcaDeterministica } from './marca.js';
 import { familiaPorNome } from './familia.js';
-import { doMesmoTipo } from './referenciaCatalogo.js';
+import { doMesmoTipo, cabecaDe } from './referenciaCatalogo.js';
 import { chaveMarca } from '../marcaCompra.js';
 
 export const DIAS_ANTES = 7;      // avisa de promoções que começam até daqui a uma semana
@@ -38,10 +38,11 @@ const valida = (p, hoje) => Number(p.preco_normal) > Number(p.preco) && !!p.vali
   && dias(hoje, p.valido_de) <= DIAS_ANTES && dias(p.valido_de, p.valido_ate) <= MAX_DURACAO;
 
 // Puro: linha da base → o que o telemóvel mostra
+const aoQuilo = (p) => p.unidade_base === 'kg' && p.formato !== '1kg' && Math.abs(p.preco - p.preco_por_base) < 0.01;
 const paraMostrar = (p, hoje) => ({
-  loja: CADEIA[p.fonte] || p.fonte, nome: p.nome, marca: p.marca || null, tamanho: p.formato || null,
+  loja: CADEIA[p.fonte] || p.fonte, nome: p.nome, marca: p.marca || null, tamanho: aoQuilo(p) ? null : p.formato || null,
   preco: Number(p.preco), antes: Number(p.preco_normal),
-  por_kg: !p.formato && p.unidade_base === 'kg' && Math.abs(p.preco - p.preco_por_base) < 0.01,
+  por_kg: aoQuilo(p),
   condicao: p.condicao || null, de: p.valido_de, ate: p.valido_ate, comeca_depois: p.valido_de > hoje,
 });
 
@@ -50,9 +51,11 @@ const paraMostrar = (p, hoje) => ({
 // mostra também as que não são mais baratas do que o habitual, mas diz quanto a casa paga.
 export function promocoesDaCasa(comprados, promos, hoje) {
   const out = new Map();
+  const porCabeca = new Map();
+  for (const c of comprados) { const k = cabecaDe(c.nome); porCabeca.set(k, [...(porCabeca.get(k) || []), c]); }
   for (const p of promos) {
     if (!valida(p, hoje)) continue;
-    const meus = comprados.filter((c) => promoServe({ nome: c.nome, grupo: c.grupo }, p)).sort((a, b) => b.idas - a.idas);
+    const meus = (porCabeca.get(p._cabeca ?? cabecaDe(p.nome)) || []).filter((c) => promoServe({ nome: c.nome, grupo: c.grupo }, p)).sort((a, b) => b.idas - a.idas);
     if (!meus.length) continue;
     const k = `${p.fonte}|${p.sku_fonte}`;
     if (out.has(k) && out.get(k).de <= p.valido_de) continue; // a mesma promoção em duas semanas: a mais próxima
@@ -60,14 +63,22 @@ export function promocoesDaCasa(comprados, promos, hoje) {
     out.set(k, { ...paraMostrar(p, hoje), compramos: meus[0].nome, idas: meus.reduce((s, c) => s + c.idas, 0),
       pagamos: ref ? Number(ref.ppb) : null, por_base: ref ? Number(p.preco_por_base) : null, unidade_base: ref ? p.unidade_base : null });
   }
-  return [...out.values()].sort((a, b) => a.comeca_depois - b.comeca_depois || b.idas - a.idas || a.preco / a.antes - b.preco / b.antes);
+  // uma linha por tipo de produto e loja (65 vinhos tintos numa loja eram 65 linhas): fica a melhor, com quantas mais há
+  const grupos = new Map();
+  for (const p of out.values()) {
+    const k = `${p.loja}|${p.comeca_depois}|${cabecaDe(p.compramos)}|${p.compramos}`;
+    grupos.set(k, [...(grupos.get(k) || []), p]);
+  }
+  const melhor = (a, b) => (b.por_base > 0) - (a.por_base > 0) || (a.por_base > 0 ? a.por_base - b.por_base : 0) || a.preco / a.antes - b.preco / b.antes;
+  return [...grupos.values()].map((g) => ({ ...g.sort(melhor)[0], mais: g.length - 1 })).sort((a, b) => a.comeca_depois - b.comeca_depois || b.idas - a.idas || a.preco / a.antes - b.preco / b.antes);
 }
 
 // Puro: a melhor promoção para um item, ou null. `promos` já só com descontos verdadeiros.
 export function melhorPromo(item, promos, hoje) {
   const casa = item.melhor_preco > 0 && item.unidade_base ? { v: Number(item.melhor_preco), u: item.unidade_base } : null;
+  const cab = cabecaDe(item.nome);
   const boas = promos.filter((p) => {
-    if (!valida(p, hoje) || !promoServe(item, p)) return false;
+    if ((p._cabeca ?? cabecaDe(p.nome)) !== cab || !valida(p, hoje) || !promoServe(item, p)) return false;
     if (!casa) return true;
     return p.unidade_base === casa.u && p.preco_por_base > 0 && Number(p.preco_por_base) < casa.v;
   });
@@ -87,16 +98,20 @@ export async function promocoesAtuais(pool) {
       WHERE d.preco_normal > d.preco AND d.moeda = 'EUR' AND d.valido_ate >= ? AND d.valido_de <= ? + INTERVAL ? DAY
         AND d.visto_em >= NOW() - INTERVAL 9 DAY`, [hoje, hoje, DIAS_ANTES]);
   for (const p of promos) {
-    if (p.marca === 'Marca Exclusiva ALDI') p.marca = null;
-    p.nome = p.nome.replace(/^msc /i, '');
-    if (p.marca) continue;
-    // o Lidl põe a marca no nome ("Nova Açores Leite Meio Gordo"): sem a tirar, o produto seria "Nova"
-    const m = (await marcaDeterministica(pool, p.nome).catch(() => null))?.marca;
-    if (m && norm(p.nome).startsWith(`${norm(m)} `)) { p.marca = m; p.nome = nomeSemMarca(p.nome, m); }
+    await arrumarNome(pool, p);
+    p._cabeca = cabecaDe(p.nome);
   }
   _cache = { em: Date.now(), dia: hoje, promos };
   _cache.versao = `${hoje}:${promos.length}:${promos.reduce((s, p) => s + Number(p.preco) * 100, 0).toFixed(0)}`;
   return _cache;
+}
+async function arrumarNome(pool, p) {
+    if (p.marca === 'Marca Exclusiva ALDI') p.marca = null;
+    p.nome = p.nome.replace(/^msc /i, '');
+    if (p.marca) return;
+    // o Lidl põe a marca no nome ("Nova Açores Leite Meio Gordo"): sem a tirar, o produto seria "Nova"
+    const m = (await marcaDeterministica(pool, p.nome).catch(() => null))?.marca;
+    if (m && norm(p.nome).startsWith(`${norm(m)} `)) { p.marca = m; p.nome = nomeSemMarca(p.nome, m); }
 }
 
 // Entra no ETag da lista: folheto novo (ou dia novo) → o telemóvel volta a pedir a lista.

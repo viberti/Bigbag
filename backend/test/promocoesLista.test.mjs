@@ -35,6 +35,8 @@ test('texto do aviso: loja, preço, condição e datas', () => {
   assert.equal(promoTxt(it), 'Lidl Plus: 2,69 € até 20/12 · Batata Branca 3 kg');
   const kg = { promo: melhorPromo(item('Banana'), [P({ nome: 'Banana', formato: null, preco: 0.99, preco_normal: 1.11, preco_por_base: 0.99, condicao: null, valido_de: '2026-12-18' })], HOJE) };
   assert.equal(promoTxt(kg), 'Lidl: 0,99 €/kg de 18/12 a 20/12 · Banana');
+  const balanca = { promo: melhorPromo(item('Maçã'), [P({ fonte: 'pingodoce', nome: 'Maçã Reineta', formato: '0.18kg', preco: 1.99, preco_normal: 2.39, preco_por_base: 1.99, condicao: null })], HOJE) };
+  assert.equal(promoTxt(balanca), 'Pingo Doce: 1,99 €/kg até 20/12 · Maçã Reineta');
   assert.equal(promoTxt({}), null);
 });
 test('página inicial: promoção de algo já comprado, de qualquer marca, com o que a casa paga', () => {
@@ -42,4 +44,9 @@ test('página inicial: promoção de algo já comprado, de qualquer marca, com o
   const r = promocoesDaCasa(comprados, [P({ sku_fonte: '1', marca: 'Outra' }), P({ sku_fonte: '1', valido_de: '2026-12-21', valido_ate: '2026-12-27' }), P({ sku_fonte: '2', nome: 'Champô', formato: '0.5L' })], HOJE);
   assert.equal(r.length, 1);
   assert.equal(r[0].compramos, 'Batata'); assert.equal(r[0].pagamos, 0.8); assert.equal(r[0].de, '2026-12-14');
+});
+test('página inicial: uma linha por tipo de produto e loja, a mais barata por litro, com quantas mais há', () => {
+  const vinho = (sku, ppb, x = {}) => P({ fonte: 'pingodoce', sku_fonte: sku, nome: `Vinho Tinto Quinta ${sku}`, formato: '0.75L', unidade_base: 'L', preco: ppb * 0.75, preco_normal: ppb, preco_por_base: ppb, condicao: null, ...x });
+  const r = promocoesDaCasa([{ nome: 'Vinho Tinto', grupo: 'bebidas', idas: 1, ppb: 8, unidade_base: 'L' }], [vinho('a', 6), vinho('b', 4), vinho('c', 5), vinho('d', 3, { fonte: 'aldi' })], HOJE);
+  assert.deepEqual(r.map((x) => [x.loja, x.por_base, x.mais]).sort(), [['Aldi', 3, 0], ['Pingo Doce', 4, 2]]);
 });
