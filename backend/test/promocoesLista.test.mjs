@@ -32,8 +32,8 @@ test('se a casa já paga menos por quilo não há aviso', () => {
 });
 test('texto do aviso: loja, preço, condição e datas', () => {
   const it = { promo: melhorPromo(item('Batata'), [P()], HOJE) };
-  assert.equal(promoTxt(it), 'Lidl: Batata Branca 3 kg por 2,69 € com Lidl Plus (antes 3,75 €) · até 20/12');
+  assert.equal(promoTxt(it), 'Lidl Plus: 2,69 € até 20/12 · Batata Branca 3 kg');
   const kg = { promo: melhorPromo(item('Banana'), [P({ nome: 'Banana', formato: null, preco: 0.99, preco_normal: 1.11, preco_por_base: 0.99, condicao: null, valido_de: '2026-12-18' })], HOJE) };
-  assert.equal(promoTxt(kg), 'Lidl: Banana por 0,99 €/kg (antes 1,11 €/kg) · de 18/12 a 20/12');
+  assert.equal(promoTxt(kg), 'Lidl: 0,99 €/kg de 18/12 a 20/12 · Banana');
   assert.equal(promoTxt({}), null);
 });

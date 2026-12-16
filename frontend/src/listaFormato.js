@@ -100,8 +100,8 @@ export function qtdTxt(it) {
   return `${q} un`;
 }
 
-// Promoção de folheto (Aldi/Lidl) ligada ao item: "Lidl: Batata Branca 3 kg por 2,69 € com Lidl Plus
-// (antes 3,75 €) · até 20/12". Datas 'YYYY-MM-DD' são dias de calendário: formatam-se como texto.
+// Promoção de folheto (Aldi/Lidl) ligada ao item: "Lidl Plus: 2,69 € até 20/12 · Batata Branca 3 kg".
+// Datas 'YYYY-MM-DD' são dias de calendário: formatam-se como texto.
 const diaMes = (d) => String(d).slice(0, 10).split('-').slice(1).reverse().join('/');
 export function promoTxt(it) {
   const p = it.promo;
@@ -109,9 +109,9 @@ export function promoTxt(it) {
   const marca = p.marca && !p.nome.toLowerCase().includes(p.marca.toLowerCase()) ? p.marca : null;
   const por = p.por_kg ? '/kg' : '';
   return t('lista.promo', {
-    loja: p.loja, produto: [p.nome, marca, fmtTamanho(p.tamanho)].filter(Boolean).join(' '),
-    preco: eur(p.preco) + por, antes: eur(p.antes) + por,
-    condicao: p.condicao ? t('lista.promoCom', { condicao: p.condicao }) : '',
+    loja: !p.condicao ? p.loja : p.condicao.startsWith(p.loja) ? p.condicao : t('lista.promoCond', { loja: p.loja, condicao: p.condicao }),
+    produto: [p.nome, marca, fmtTamanho(p.tamanho)].filter(Boolean).join(' '),
+    preco: eur(p.preco) + por,
     quando: p.comeca_depois ? t('lista.promoDe', { de: diaMes(p.de), ate: diaMes(p.ate) }) : t('lista.promoAte', { ate: diaMes(p.ate) }),
   });
 }
