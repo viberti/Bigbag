@@ -16,8 +16,10 @@ export const DIAS_ANTES = 7;      // avisa de promoções que começam até daqu
 export const MAX_DURACAO = 45;    // "promoção" de meses é o preço normal da loja
 const CADEIA = { aldi: 'Aldi', lidl: 'Lidl', pingodoce: 'Pingo Doce', continente: 'Continente' };
 // "com X" muda o produto (lixívia com detergente, pão com chouriço); "sem grainha/pele/espinha" não.
-const OUTRO_PRODUTO = /\b(com|sem(?! (?:grainha|pele|espinha|osso))|forma|queijo|chourico|detergente|preta|ralad[oa]s?|condensado|evaporado|po|vegetal|culinaria|bebe|infantil|solave[il]|soluvel|liquid[oa]s?|panad[oa]s?|recheado?a?s?|recheio|aromatizad[oa]s?|pre|cozid[oa]s?|frit[oa]s?|assad[oa]s?|fumad[oa]s?|congelad[oa]s?|mini|gato|cao|capsulas?|cevada|doce|biscoitos?|zero|light|biologic[oa]s?|bio|integral|sabor|para|molho|desfiad[oa]|preparad[oa]|especiarias|amido|tonica|temperad[oa]s?)\b/g;
+const OUTRO_PRODUTO = /\b(com|sem(?! (?:grainha|pele|espinha|osso))|forma|queijo|chourico|detergente|preta|ralad[oa]s?|condensado|evaporado|po|vegetal|culinaria|bebe|infantil|solave[il]|soluvel|liquid[oa]s?|panad[oa]s?|recheado?a?s?|recheio|aromatizad[oa]s?|pre|cozid[oa]s?|frit[oa]s?|assad[oa]s?|fumad[oa]s?|congelad[oa]s?|mini|gato|cao|capsulas?|cevada|doce|biscoitos?|zero|light|biologic[oa]s?|bio|integral|sabor|para|molho|desfiad[oa]|preparad[oa]|especiarias|amido|tonica|creme|amendoim|achocolatad[oa]s?|proteinas?|chips|pedacos|crin(?:c)?kle|hamburguer|humid[oa]s?|passas?|torradas?|brioche|lo|rei|tudo|burrata|fuba|temperad[oa]s?)\b/g;
 
+// Estas só mudam o produto com uma certa cabeça: "pão de leite" não é pão, "chocolate de leite" é chocolate.
+const OUTRO_COM_CABECA = { pao: /\bleite\b/, peito: /\b(forno|fatiad[oa]s?|natural)\b/, champo: /\bseco\b/ };
 const dias = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 
 // Puro: a promoção é do produto pedido?
@@ -27,6 +29,10 @@ export function promoServe(item, promo) {
   if (item.marca && chaveMarca(item.marca) !== chaveMarca(promo.marca || '')) return false;
   const pedido = norm(item.nome);
   for (const [w] of norm(nomeP).matchAll(OUTRO_PRODUTO)) if (!new RegExp(w.length > 4 ? `\\b${w.slice(0, -1)}` : `\\b${w}\\b`).test(pedido)) return false;
+  const np = norm(nomeP), oc = OUTRO_COM_CABECA[pedido.split(' ')[0]];
+  if (oc && oc.test(np) && !oc.test(pedido)) return false;
+  // siglas do pedido ("WC", "T65", "Q10") dizem o que o produto é: têm de estar no nome da promoção
+  for (const [, w] of pedido.matchAll(/(?:^| )(wc|[a-z]\d{1,3})(?= |$)/g)) if (!new RegExp(`\\b${w}\\b`).test(np)) return false;
   const g = grupoDeNome(nomeP);
   if (item.grupo && item.grupo !== GRUPO_OUTROS && g !== GRUPO_OUTROS && g !== item.grupo) return false;
   const fi = familiaPorNome(item.nome), fp = familiaPorNome(nomeP);
