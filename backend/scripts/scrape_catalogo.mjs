@@ -8,7 +8,7 @@
 //   AUCHAN_POOL=4 AUCHAN_DELAY=250 SO_NOVOS=1 node scripts/scrape_catalogo.mjs continente 30
 import { gunzipSync } from 'node:zlib';
 import { getPool } from '../src/db.js';
-import { extrairFormato, precoPorBase } from '../src/normaliza/formato.js';
+import { tamanhoCatalogo, zonaAuchan, zonaContinente } from '../src/normaliza/tamanhoCatalogo.js';
 import { tituloProduto } from '../src/normaliza/titulo.js';
 import { lerPrecoPD } from '../src/normaliza/precoPingoDoce.js';
 import { urlTabNutricional, extrairNutricaoContinente } from '../src/ingest/nutricaoContinente.js';
@@ -84,15 +84,6 @@ function jsonLdProduct(html) {
   return null;
 }
 
-// Junta nome+marca → formato → €/base. Comum a todas as fontes.
-function comporFormatoPreco(o, nome, preco) {
-  const fmt = extrairFormato(nome);
-  const ppb = preco != null && fmt ? precoPorBase({ preco_liquido: preco, quantidade: 1 }, fmt) : null;
-  return {
-    formato: fmt ? `${fmt.formato_valor ?? ''}${fmt.unidade_base ?? ''}`.trim() || null : null,
-    unidade_base: fmt?.unidade_base || null, formato_valor: fmt?.formato_valor ?? null, preco_por_base: ppb,
-  };
-}
 const niveisToCat = (niveis) => ({
   categoria_path: niveis.length ? niveis.join('/') : null, categoria: niveis.length ? prettify(niveis[niveis.length - 1]) : null,
   cat_n1: niveis[0] || null, cat_n2: niveis[1] || null, cat_n3: niveis[2] || null, cat_n4: niveis[3] || null,
@@ -186,7 +177,7 @@ const FONTES = {
         ...niveisToCat(niveis),
         preco, moeda: (Array.isArray(p.offers) ? p.offers[0]?.priceCurrency : p.offers?.priceCurrency) || 'EUR',
         imagem_url: ((Array.isArray(p.image) ? p.image[0] : p.image) || null)?.toString().slice(0, 600) || null,
-        ...comporFormatoPreco(p, nome, preco),
+        ...tamanhoCatalogo({ nome, preco, ...zonaAuchan(html) }),
         ...extrairNutricaoAuchan(html),
       };
     },
@@ -223,7 +214,7 @@ const FONTES = {
         ...niveisToCat(niveis.map((n) => n.slice(0, 90))),
         preco, moeda: (Array.isArray(p.offers) ? p.offers[0]?.priceCurrency : p.offers?.priceCurrency) || 'EUR',
         imagem_url: ((Array.isArray(p.image) ? p.image[0] : p.image) || null)?.toString().slice(0, 600) || null,
-        ...comporFormatoPreco(p, nome, preco),
+        ...tamanhoCatalogo({ nome, preco, ...zonaContinente(html) }),
         ...nutri,
       };
     },
@@ -249,8 +240,8 @@ const FONTES = {
       const desc = typeof p.description === 'string' ? decode(p.description).slice(0, 80) || null : null;
       // formato: o nome do site não tem tamanho (vira "1un" degenerado); a abreviatura
       // de talão tem ("125G", "6X1,5L") → prefere o formato dela quando é real.
-      const fmtNome = comporFormatoPreco(p, nome, preco);
-      const fmtDesc = desc ? comporFormatoPreco(p, desc, preco) : null;
+      const fmtNome = tamanhoCatalogo({ nome, preco });
+      const fmtDesc = desc ? tamanhoCatalogo({ nome: desc, preco }) : null;
       const degenerado = (f) => !f?.formato_valor || (f.formato_valor === 1 && f.unidade_base === 'un');
       const doNome = degenerado(fmtNome) && !degenerado(fmtDesc) ? fmtDesc : fmtNome;
       // o tamanho da página manda; só um "1 Un" cede ao tamanho real escrito no nome/abreviatura

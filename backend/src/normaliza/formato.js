@@ -17,12 +17,17 @@ function paraBase(valor, unidade) {
 
 // Extrai o formato a partir da descrição. Tenta os padrões do mais específico
 // ao mais geral. Devolve { unidade_base, formato_valor, quantidadeKg?, precoKg? }.
-export function extrairFormato(descricao) {
+// Sem tamanho escrito devolve "1 un": no talão a linha é mesmo uma unidade comprada. Num CATÁLOGO isso
+// seria um tamanho inventado → lá usa-se `formatoEscrito` (null quando não está escrito).
+export const extrairFormato = (descricao) => formatoEscrito(descricao) || { unidade_base: 'un', formato_valor: 1 };
+
+export function formatoEscrito(descricao) {
   // Gralhas de impressão/leitura: "1OUN" (letra O) = 10 un; "025 LT" (sem vírgula) = 0,25 L.
   const s = String(descricao || '')
     .replace(/(\d)O(?=\s*UN)/gi, '$10')
     .replace(/(^|[^\d.,])0(\d{2})(?=\s*(?:lt|l|kg)\b)/gi, '$10,$2');
   const f = formatoDe(s);
+  if (!f) return null;
   // "SACOS LIXO 30L 20UN", "SABONETE 90G 3UN": o tamanho manda, mas a contagem não se perde.
   if (f.unidade_base !== 'un') {
     const n = num(s.match(/(\d+)\s*uni?(?:d(?:ades?)?)?\b/i)?.[1] ?? 0);
@@ -143,8 +148,8 @@ function formatoDe(s) {
     if (m) return { unidade_base: 'un', formato_valor: num(m[1]) };
   }
 
-  // 5) Sem formato → unidade simples
-  return { unidade_base: 'un', formato_valor: 1 };
+  // 5) Sem formato
+  return null;
 }
 
 // Calcula preco_por_base a partir do item (preco_liquido, quantidade) e formato.

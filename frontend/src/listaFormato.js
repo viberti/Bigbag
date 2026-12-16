@@ -59,7 +59,7 @@ export function fmtTamanho(s) {
   let g = null, ml = null;
   if (u === 'kg') g = val * 1000; else if (u === 'g' || u === 'gr') g = val; else if (u === 'mg') g = val / 1000;
   else if (u === 'l' || u === 'lt') ml = val * 1000; else if (u === 'dl') ml = val * 100; else if (u === 'cl') ml = val * 10; else if (u === 'ml' || u === 'cc') ml = val;
-  else return `${Math.round(val)} un`;
+  else return val === 1 ? '' : `${Math.round(val)} un`; // "1 un" não diz nada como tamanho
   if (g != null) return g >= 1000 ? `${n(g / 1000)} kg` : `${n(g)} g`;
   return ml >= 1000 ? `${n(ml / 1000)} L` : `${n(ml)} ml`;
 }
