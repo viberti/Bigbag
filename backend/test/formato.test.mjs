@@ -160,3 +160,15 @@ test('MLEITE é meia de leite (café da loja), não leite de embalagem', async (
   assert.equal(grupoDeNome('Meia de Leite Descafeinado'), 'bebidas');
   assert.equal(grupoDeNome('Leite Meio Gordo'), 'lacticinios');
 });
+
+test('abreviaturas que davam nomes trocados (revisão de 2026-12-16)', () => {
+  const e = expandirAbreviaturas;
+  assert.match(e('CAFE MOIDO INTENSO CNT INT 10'), /Intensidade 10/);
+  assert.doesNotMatch(e('BETERRABA INT COZIDA'), /Intensidade/);
+  assert.match(e('P RALADO ALHO SALSA'), /^Pão Ralado ALHO/);
+  assert.match(e('REQUEIJÃO OV CAB PD 200G'), /Ovelha e Cabra/);
+  assert.match(e('GUARD CNT 2F COCKTAIL 100UN'), /^Guardanapos/);
+  assert.match(e('SP AMAC PEN FÁCIL JB'), /Amaciador de Cabelo/);
+  assert.match(e('NOV. BIFE PA'), /^Novilho BIFE/);
+  assert.match(e('VT COUTADA VELHA PREMIUM REG.AL'), /^Vinho Tinto COUTADA/);
+});

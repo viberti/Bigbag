@@ -43,6 +43,16 @@ const ABREV = [
   ['PAP', /\bPAP\b\.?/gi, 'Papel'],
   // café da loja (take-away, IVA 13%): "MLEITE DESC C/LEI MG" 1,29 € é uma MEIA DE LEITE, não um litro de leite
   ['MLEITE', /\bM\.?\s?LEITE\b/gi, 'Meia de Leite'],
+  // confirmadas nos talões reais (2026-12-16, revisão dos nomes contra o texto do talão)
+  ['INT nº', /\bINT\.?\s*(?=\d{1,2}\b)/gi, 'Intensidade '], // café "INT 10" = força, não "Integral"
+  ['P RALADO', /\bP\.?\s?RALADO\b/gi, 'Pão Ralado'],
+  ['GUARD', /\bGUARD\b\.?/gi, 'Guardanapos'],
+  ['ESF', /\bESF\b\.?/gi, 'Esfregão'],
+  ['REQ', /\bREQ\b\.?/gi, 'Requeijão'],
+  ['OV CAB', /\bOV\.?\s+CAB\b\.?/gi, 'Ovelha e Cabra'],
+  ['PEN FÁCIL', /\bAMAC\.?\s+PEN\.?\s+F[ÁA]CIL\b/gi, 'Amaciador de Cabelo Penteia Fácil'],
+  ['VT', /^VT\b/gi, 'Vinho Tinto'],
+  ['NOV.', /\bNOV\.(?=\s*BIFE)/gi, 'Novilho'],
   ['HIG', /\bHIG\b\.?/gi, 'Higiénico'],
 ];
 

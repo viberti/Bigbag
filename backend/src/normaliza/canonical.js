@@ -33,6 +33,9 @@ Regras:
   EMB=Embalado, CONG=Congelado, FRESC=Fresco. (Ambiguidades resolve-as pelo contexto.)
 - BEBIDAS SERVIDAS no café da loja não são o ingrediente: "MLEITE"/"M LEITE" = Meia de Leite, "GALAO" = Galão, e aí
   DESC = Descafeinado (não "desnatado"). Categoria Bebidas, unidade_base "un".
+- No CAFÉ, "INT" seguido de número é a INTENSIDADE (não "Integral") e não entra no nome: "CAFE MOIDO DESC INT 8" -> "Café Moído Descafeinado".
+- Lê a palavra que está escrita: AMENDOA é Amêndoa (não Amendoim), LOMBINHOS não é Lombo, RQJAO/REQ é Requeijão (não Queijo).
+- Se não reconheces a palavra-chave (ex.: "SOLI", "EXT FIN"), NÃO inventes um produto plausível: mantém o texto e "confianca" ≤ 0.4.
 - Os marcadores de CADEIA no nome (CNT/CONT=Continente, PD=Pingo Doce, MIN/M.PRECO=Minipreço,
   AUCH=Auchan) NÃO entram no nome_canonico — se forem a insígnia do produto, vão para a "marca".
 - NÃO transformes produtos de HIGIENE/BELEZA/LIMPEZA em alimentos: "SAB." é Sabonete (não "Arroz"); palavras como sabonete, champô, gel, creme, serum, detergente, lixívia, amaciador indicam que NÃO é comida — mantém a categoria certa.
