@@ -60,10 +60,17 @@ export function tamanhoCatalogo({ nome, preco, embalagem, porBase }) {
 }
 
 // Onde cada loja escreve isto na página
-export const zonaContinente = (html) => ({
-  embalagem: String(html).match(/class="ct-pdp--unit[^"]*"[^>]*>([^<]*)/i)?.[1] || null,
-  porBase: String(html).match(/class="pwc-tile--price-secondary[^"]*"[^>]*>([\s\S]{0,120}?)<\/div>/i)?.[1] || null,
-});
+export const zonaContinente = (html) => {
+  const h = String(html);
+  const principal = texto(h.match(/class="pwc-tile--price-primary[^"]*"[^>]*>([\s\S]{0,200}?)(?:<\/div>|$)/i)?.[1]);
+  if (/€\s*\/\s*kg/i.test(principal)) return { embalagem: '1 kg', porBase: null }; // "1,19€/kg": vendido ao quilo
+  let embalagem = texto(h.match(/class="ct-pdp--unit[^"]*"[^>]*>([^<]*)/i)?.[1]) || null;
+  // "Quant. Mínima = 6 un" é o mínimo de compra, não a embalagem: o preço é de cada uma
+  if (/^quant/i.test(embalagem || '')) embalagem = /\bun\b/i.test(embalagem) ? '1 un' : null;
+  // "2 rolos = 4 rolos" (compactos): conta o equivalente, como nos talões
+  embalagem = embalagem?.replace(/^.*\brolos?\s*=\s*(\d+)\s*rolos?.*$/i, '$1 un') ?? null;
+  return { embalagem, porBase: h.match(/class="pwc-tile--price-secondary[^"]*"[^>]*>([\s\S]{0,120}?)<\/div>/i)?.[1] || null };
+};
 export const zonaAuchan = (html) => {
   const h = String(html);
   // "Quant. Mínima = 300g (1 un)": vendido ao quilo; o preço da página já é o do quilo e o €/un é da peça média

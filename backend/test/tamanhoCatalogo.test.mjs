@@ -27,6 +27,10 @@ test('escritas dos nomes do Auchan', () => {
 test('página do Continente', () => {
   const html = '<span class="ct-pdp--unit col-pdp--unit">\n emb. 50 gr\n</span><div class="pwc-tile--price-secondary ">\n59,80&euro;/kg\n</div>';
   assert.deepEqual(tamanhoCatalogo({ nome: 'Pinhão Continente', preco: 2.99, ...zonaContinente(html) }), { formato: '0.05kg', unidade_base: 'kg', formato_valor: 0.05, preco_por_base: 59.8 });
+  const pag = (u, p) => zonaContinente(`<span class="ct-pdp--unit col-pdp--unit">${u}</span><span class="pwc-tile--price-primary">1<span class="decimalPrice">,19&euro;</span>${p}</span></div>`);
+  assert.equal(tamanhoCatalogo({ nome: 'Banana', preco: 1.19, ...pag('Quant. M&iacute;nima = 600 gr (3 un)', '/kg') }).preco_por_base, 1.19);
+  assert.equal(tamanhoCatalogo({ nome: 'Bijou', preco: 0.15, ...pag('Quant. M&iacute;nima = 6 un', '') }).preco_por_base, 0.15);
+  assert.equal(tamanhoCatalogo({ nome: 'Rolo de Cozinha', preco: 1.09, ...pag('2 rolos = 4 rolos', '') }).formato, '4un');
   assert.equal(tamanhoCatalogo({ nome: 'Livro', preco: 12, embalagem: 'emb. 1 un' }).formato, '1un');
 });
 
