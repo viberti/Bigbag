@@ -18,7 +18,7 @@
 | Farmácias BR | Dom 00:00 (`refresh_farmacias`) | manifesto `fontes_farmacia.json` | ~16 redes (VTEX/RD/Panvel/Nissei/Araújo) |
 | **VTEX BR (supermercados)** | **Sáb 01:00** | `refresh_fontes.mjs` → `fontes_vtex.json` | 25 supermercados |
 | **Auchan** | **Ter 01:00** | `scrape_catalogo.mjs auchan` | PT |
-| **Pingo Doce** | **Qua 01:00** | `scrape_catalogo.mjs pingodoce` | PT |
+| **Pingo Doce** | **Qua 01:00** | `scrape_catalogo.mjs pingodoce` (preço lido do HTML, `normaliza/precoPingoDoce.js`, desde 2026-12-16 — o JSON-LD não o traz; sem EAN) | PT |
 | **Lidl** | **Sex 02:00** | `scrape_catalogo.mjs lidl` | PT |
 | **Mercadona** | **Qui 01:00** | `SO_NOVOS=0 scrape_mercadona.mjs` (sem `SO_NOVOS=0` só vê produtos novos e os preços congelam) | ES |
 | **Nutripédia (carregador)** | **Dom 05:00** | `carregar_nutripedia.mjs` (cond. ao NDJSON) | PT nutrição |

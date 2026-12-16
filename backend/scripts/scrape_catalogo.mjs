@@ -10,6 +10,7 @@ import { gunzipSync } from 'node:zlib';
 import { getPool } from '../src/db.js';
 import { extrairFormato, precoPorBase } from '../src/normaliza/formato.js';
 import { tituloProduto } from '../src/normaliza/titulo.js';
+import { lerPrecoPD } from '../src/normaliza/precoPingoDoce.js';
 import { urlTabNutricional, extrairNutricaoContinente } from '../src/ingest/nutricaoContinente.js';
 
 // NB: sem acentos — o Continente devolve HTTP 400 se o User-Agent tiver chars não-ASCII.
@@ -264,7 +265,8 @@ const FONTES = {
     extrair(url, html) {
       const p = jsonLdProduct(html); if (!p) return null;
       const nome = String(p.name || '').trim(); if (!nome) return null;
-      const preco = num(Array.isArray(p.offers) ? p.offers[0]?.price : p.offers?.price);
+      const pag = lerPrecoPD(html); // o JSON-LD não traz preço: está no HTML, com o tamanho
+      const preco = pag?.preco ?? null;
       const niveis = new URL(url).pathname.split('/').filter(Boolean).slice(2, -1); // tira 'home','produtos' e o slug do produto
       const desc = typeof p.description === 'string' ? decode(p.description).slice(0, 80) || null : null;
       // formato: o nome do site não tem tamanho (vira "1un" degenerado); a abreviatura
@@ -272,7 +274,9 @@ const FONTES = {
       const fmtNome = comporFormatoPreco(p, nome, preco);
       const fmtDesc = desc ? comporFormatoPreco(p, desc, preco) : null;
       const degenerado = (f) => !f?.formato_valor || (f.formato_valor === 1 && f.unidade_base === 'un');
-      const fmt = degenerado(fmtNome) && !degenerado(fmtDesc) ? fmtDesc : fmtNome;
+      const doNome = degenerado(fmtNome) && !degenerado(fmtDesc) ? fmtDesc : fmtNome;
+      // o tamanho da página manda; só um "1 Un" cede ao tamanho real escrito no nome/abreviatura
+      const fmt = pag?.formato && !(degenerado(pag) && !degenerado(doNome)) ? pag : doNome;
       return {
         ean: null, // o Pingo Doce não publica EAN
         nome: nome.slice(0, 255), marca: ((typeof p.brand === 'object' ? p.brand?.name : p.brand) || null)?.toString().slice(0, 140) || null,
@@ -280,7 +284,7 @@ const FONTES = {
         ...niveisToCat(niveis.map((n) => n.slice(0, 90))),
         preco, moeda: (Array.isArray(p.offers) ? p.offers[0]?.priceCurrency : p.offers?.priceCurrency) || 'EUR',
         imagem_url: ((Array.isArray(p.image) ? p.image[0] : p.image) || null)?.toString().slice(0, 600) || null,
-        ...fmt,
+        formato: fmt.formato, unidade_base: fmt.unidade_base, formato_valor: fmt.formato_valor, preco_por_base: fmt.preco_por_base,
         ...extrairNutricaoPD(html),
       };
     },
