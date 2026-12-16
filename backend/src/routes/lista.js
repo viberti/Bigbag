@@ -9,7 +9,7 @@ import { createHash } from 'crypto';
 import { requireAuth } from '../auth.js';
 import { listaDe } from '../listaId.js';
 import { getPool } from '../db.js';
-import { grupoDeTexto, grupoDeNome, tokenCasa, singularizar, chaveItemLista, norm, tipoConsumidor, TIPOS_NOME, nomeSemMarca, marcaEhTipo } from '../normaliza/categoria.js';
+import { grupoDeTexto, grupoDeNome, tokenCasa, tokenCanon, singularizar, chaveItemLista, norm, tipoConsumidor, TIPOS_NOME, nomeSemMarca, marcaEhTipo } from '../normaliza/categoria.js';
 import { classificarPorCatalogo } from '../normaliza/classificarCatalogo.js';
 import { marcaDeterministica } from '../normaliza/marca.js';
 import { aplicarPrecoCatalogo, aplicarSeccaoCatalogo } from '../normaliza/referenciaCatalogo.js';
@@ -45,13 +45,13 @@ const casaNaLista = (w, qt) => tokenCasa(w, qt) && !(qt.startsWith(w) && qt.leng
 function skusDoNome(nome, skus) {
   const q = norm(nome).split(' ').filter((t) => t.length >= 2);
   if (!q.length) return [];
-  const q0s = singularizar(q[0]);
+  const q0s = tokenCanon(q[0]);
   const fortes = [], fracos = [];
   for (const s of skus) {
     const nt = s._toks || norm(`${s.nome_canonico} ${s.nome_simplificado || ''}`).split(' ').filter(Boolean);
     const casa = q.every((qt) => nt.some((w) => casaNaLista(w, qt)));
     if (!casa) continue;
-    const head = s._head || singularizar(norm(s.nome_canonico).split(' ')[0] || '');
+    const head = s._head || tokenCanon(norm(s.nome_canonico).split(' ')[0] || '');
     (head.startsWith(q0s) ? fortes : fracos).push(s);
   }
   const r = fortes.length ? fortes : fracos;
@@ -74,7 +74,7 @@ async function carregarSkus(pool) {
   // os tokens e a cabeça singularizada uma vez — o match passa a ser só comparação.
   for (const s of skus) {
     s._toks = norm(`${s.nome_canonico} ${s.nome_simplificado || ''}`).split(' ').filter(Boolean);
-    s._head = singularizar(norm(s.nome_canonico).split(' ')[0] || '');
+    s._head = tokenCanon(norm(s.nome_canonico).split(' ')[0] || '');
   }
   _skuCache = skus; _skuCacheAt = agora;
   return skus;

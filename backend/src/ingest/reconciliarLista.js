@@ -6,8 +6,8 @@
 // tolerância a acentos (PT-BR "higiênico" ↔ PT "higiénico") e singular/plural
 // ("Bananas" casa "Banana"). Conservador: token a mais na lista → NÃO casa.
 const STOP = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'com', 'sem', 'para', 'em', 'a', 'o', 'os', 'as', 'un', 'kg', 'g', 'ml', 'l', 'cl']);
-import { normAlfa as norm } from '../normaliza/categoria.js'; // unificação 2026-06-13 (collapse/trim extra é inócuo: usos tokenizam)
-const stem = (t) => t.replace(/s$/, '');
+import { normAlfa as norm, tokenRegional, singularizar } from '../normaliza/categoria.js'; // unificação 2026-06-13 (collapse/trim extra é inócuo: usos tokenizam)
+const stem = (t) => { const r = tokenRegional(t); return r !== singularizar(t) ? r : t.replace(/s$/, ''); }; // "Abobrinha" sai com o talão que diz "Curgete"
 const toks = (s) => [...new Set(norm(s).split(/\s+/).filter((t) => t.length >= 3 && !STOP.has(t)).map(stem))];
 
 // "Chocolate de Leite" não é leite, "Polpa de Tomate" não é tomate: o que vem depois do conector é

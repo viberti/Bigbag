@@ -14,7 +14,7 @@ import { config, paisCfg } from '../config.js';
 import { POR_IDENTIFICAR_SQL } from '../criterios.js';
 import { extrairProdutoFotos, arbitrarMarcaNome, consultarOFF, consultarCatalogo, analisarProduto, caracterizarProdutoNome, eanValido, lerEanDeFoto, analisarFotoProduto, buscarOffPorNome, garantirGenericoSku } from '../ingest/produto.js';
 import { atualizarConteudoFicha } from '../normaliza/conteudo.js';
-import { grupoDe, grupoDeNome, grupoDeTexto, marcaEhTipo, tokenCasa, singularizar, norm as normN, normAlfa, tipoConsumidor, cabecaNome } from '../normaliza/categoria.js';
+import { grupoDe, grupoDeNome, grupoDeTexto, marcaEhTipo, tokenCasa, tokenCanon, singularizar, norm as normN, normAlfa, tipoConsumidor, cabecaNome } from '../normaliza/categoria.js';
 import { facetasDe } from '../normaliza/facetas.js';
 import { fundirFichaEan, formatarMedida } from '../normaliza/fichaEan.js';
 import { acharPorNomeMarca, acharGemeo, nomeCondizGemeo } from '../normaliza/resolverPorNome.js';
@@ -1181,7 +1181,7 @@ async function buscarProdutoConhecido(pool, nome) {
   for (const s of skus) {
     const nt = normN(`${s.nome_canonico} ${s.nome_simplificado || ''}`).split(' ').filter(Boolean);
     if (!q.every((qt) => nt.some((w) => tokenCasa(w, qt)))) continue;
-    (singularizar(normN(s.nome_canonico).split(' ')[0]).startsWith(singularizar(q[0])) ? fortes : fracos).push(s);
+    (tokenCanon(normN(s.nome_canonico).split(' ')[0]).startsWith(tokenCanon(q[0])) ? fortes : fracos).push(s);
   }
   for (const s of (fortes.length ? fortes : fracos)) {
     // embalado: EAN com ficha (nutrição OFF/VLM) → abre por EAN

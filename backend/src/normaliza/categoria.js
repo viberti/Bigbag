@@ -185,12 +185,28 @@ export function singularizar(t) {
   return t;
 }
 
+// NOMES REGIONAIS do MESMO produto (dono, 2026-12-16): a casa escreve em PT-BR ("Abobrinha",
+// "Brócolis") e os talões e catálogos vêm em PT-PT ("Curgete", "Brócolos"). Palavra (pós-singularizar)
+// → a forma dos talões. Vale em TODO o lado onde se comparam nomes: matching, secção, chave da lista e
+// risco pelo talão; o nome mostrado fica como foi escrito. SÓ pares inequívocos — NUNCA palavras que
+// mudam de produto entre países ("presunto" BR = fiambre PT; "pimentão" PT = colorau).
+// Lista de juízo humano. Revisão: 2026-12-16, dono.
+const REGIONAIS = {
+  abobrinha: 'curgete', courgette: 'curgete', courgete: 'curgete', zucchini: 'curgete',
+  brocolis: 'brocolo', brocoli: 'brocolo', broculo: 'brocolo',
+};
+// token normalizado → singular, na forma dos talões
+export function tokenRegional(t) {
+  const s = singularizar(t);
+  return REGIONAIS[s] || s;
+}
+
 // Chave de CONSOLIDAÇÃO de um item da lista de compras: "Ovo", "ovos", "OVOS " e
 // "Bananas"/"banana" são o MESMO item — minúsculas, sem acentos, cada token no
 // singular canónico. Itens com a mesma chave somam quantidades em vez de duplicar.
 export function chaveItemLista(nome) {
   return String(nome || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean).map(singularizar).join(' ');
+    .replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean).map(tokenRegional).join(' ');
 }
 
 // Um token do PEDIDO casa um token do NOME quando: são iguais; são o MESMO
@@ -204,7 +220,7 @@ export function chaveItemLista(nome) {
 // + minados dos 3.565 pares mesmo-EAN entre fontes (tampão↔tampones, mozarela↔
 // mozzarella, humus↔hummus). A mineração automática rendeu POUCO além disto —
 // os catálogos PT escrevem parecido; crescer este mapa com casos reais, não em massa.
-// Só no MATCHING (tokenCasa) — NÃO na chave de consolidação (chaveItemLista).
+// Só no MATCHING (tokenCasa) — NÃO na chave de consolidação (chaveItemLista), que só junta os REGIONAIS.
 const SINONIMOS = {
   pickle: 'picle', spaghetti: 'esparguete', espaguete: 'esparguete',
   gnocchi: 'nhoque',
@@ -214,11 +230,20 @@ const SINONIMOS = {
   yogur: 'iogurte', yogurt: 'iogurte',
   queso: 'queijo',
 };
-const sinCanon = (t) => SINONIMOS[t] || t;
+// token normalizado → forma única de comparação (singular + regional + sinónimo)
+export function tokenCanon(t) {
+  const s = tokenRegional(t);
+  return SINONIMOS[s] || s;
+}
+// todas as grafias que valem o mesmo que o token, p/ buscas por texto na BD ("abobrinha" → curgete, courgette…)
+export function grafiasDe(t) {
+  const c = tokenCanon(t);
+  const iguais = [...Object.entries(REGIONAIS), ...Object.entries(SINONIMOS)].filter(([, v]) => v === c).map(([k]) => k);
+  return [...new Set([singularizar(t), c, ...iguais])];
+}
 export function tokenCasa(nomeTok, pedidoTok) {
   if (nomeTok === pedidoTok) return true;
-  const a = sinCanon(singularizar(nomeTok)), b = sinCanon(singularizar(pedidoTok));
-  if (a === b) return true;
+  if (tokenCanon(nomeTok) === tokenCanon(pedidoTok)) return true;
   if (pedidoTok.startsWith(nomeTok) && nomeTok.length >= 4) return true;
   return false;
 }
@@ -271,7 +296,7 @@ export function cortarGenerico(words, tipoId) {
 // há sinal de transformação (em pó, granulado, desidratado, em calda, moído, polpa…) → frutas.
 // Lista de juízo humano. Revisão: dono, 2026-10-16.
 const FRESCOS_CABECA = new Set([
-  'alface', 'pepino', 'alho', 'cebola', 'tomate', 'courgette', 'curgete', 'espinafre', 'agriao', 'pimento', 'beringela',
+  'alface', 'pepino', 'alho', 'cebola', 'tomate', 'curgete', 'espinafre', 'agriao', 'pimento', 'beringela',
   'couve', 'brocolo', 'rucula', 'coentro', 'hortela', 'gengibre', 'nabo', 'rabanete', 'beterraba', 'espargo', 'alcachofra',
   'alho-frances', 'cenoura', 'batata', 'abobora', 'cogumelo', 'salsa', 'banana', 'laranja', 'tangerina', 'clementina',
   'limao', 'lima', 'maca', 'pera', 'kiwi', 'manga', 'ananas', 'abacate', 'papaia', 'mamao', 'morango', 'mirtilo',
@@ -280,7 +305,7 @@ const FRESCOS_CABECA = new Set([
 const PROCESSADO_RE = /(desidratad|liofiliz|granulad|(^|\s)em\s+po(\s|$)|(^|\s)po(\s|$)|moid[oa]|calda|extrat|polpa|concentrad|pelad|triturad|(^|\s)sec[oa]s?(\s|$)|frasco|compota|xarope|aroma|sabor|congelad|lata|conserva|chips|snack|pizza|molho)/;
 function frescoPelaCabeca(n) {
   const primeira = n.split(/\s+/).find((w) => w.length >= 3);
-  if (!primeira || !FRESCOS_CABECA.has(singularizar(primeira))) return null;
+  if (!primeira || !FRESCOS_CABECA.has(tokenRegional(primeira))) return null;
   if (PROCESSADO_RE.test(n)) return null;
   return 'frutas';
 }

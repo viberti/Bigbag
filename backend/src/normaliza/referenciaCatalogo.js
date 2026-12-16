@@ -9,7 +9,7 @@
 //   MEDIANA, não o mínimo (o mínimo é a miniatura ou a promoção). Sem consenso → null: antes "sem preço"
 //   que um palpite. Frescos ficam de fora (o catálogo mistura €/kg com preço da peça).
 // Limiares e mapa de corredores são juízo humano. Revisão: 2026-12-16, dono.
-import { norm, normAlfa, singularizar, tokenCasa, grupoDeNome, grupoDeTexto, CONECTORES, GRUPO_OUTROS } from './categoria.js';
+import { norm, normAlfa, tokenCanon, grafiasDe, tokenCasa, grupoDeNome, grupoDeTexto, CONECTORES, GRUPO_OUTROS } from './categoria.js';
 import { paisCfg } from '../config.js';
 
 export const MIN_PRODUTOS = 4;
@@ -54,10 +54,10 @@ export function grupoDoCorredor(path) {
 export function doMesmoTipo(nome, linhas) {
   const q = palavras(nome);
   if (!q.length) return [];
-  const cabeca = singularizar(q[0]);
+  const cabeca = tokenCanon(q[0]);
   return linhas.filter((l) => {
     const t = palavras(l.nome);
-    return t.length && singularizar(t[0]) === cabeca && q.every((x) => t.some((w) => tokenCasa(w, x)));
+    return t.length && tokenCanon(t[0]) === cabeca && q.every((x) => t.some((w) => tokenCasa(w, x)));
   });
 }
 
@@ -106,11 +106,12 @@ async function produtosParecidos(pool, nome, pais) {
   const c = _cache.get(k);
   if (c && Date.now() - c.em < VALIDADE_MS) return c.linhas;
   try {
-    const raiz = (t) => { const s = singularizar(t); return s.slice(0, Math.max(3, s.length - 1)); };
+    const raiz = (s) => `${s.slice(0, Math.max(3, s.length - 1))}*`;
+    const termo = (t) => { const g = grafiasDe(t).map(raiz); return g.length > 1 ? `+(${g.join(' ')})` : `+${g[0]}`; };
     const [rows] = await pool.query(
       `SELECT nome, preco, COALESCE(NULLIF(categoria_path,''), categoria) AS path FROM catalogo_produto
         WHERE MATCH(nome, marca) AGAINST(? IN BOOLEAN MODE) AND fonte IN (?) LIMIT 3000`,
-      [q.map((t) => `+${raiz(t)}*`).join(' '), paisCfg(pais).fontesPreco]);
+      [q.map(termo).join(' '), paisCfg(pais).fontesPreco]);
     const linhas = doMesmoTipo(nome, rows);
     if (_cache.size > 500) _cache.clear();
     _cache.set(k, { em: Date.now(), linhas });

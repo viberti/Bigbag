@@ -484,3 +484,10 @@ O Lidl Plus aplica um cupão ("−10 € numa compra de 30 €") baixando TODAS 
 "Promoção Lidl Plus". Não é promoção de produto: `separarCupao` (`ingest/reconcile.js`) reconhece a taxa igual em ≥80% das
 linhas (mínimo 4), repõe o preço e põe o valor em `fatura.desconto_global`, como o Desconto Cartão do Continente. Uma linha com
 desconto maior tem promoção própria, que fica nela (framboesa: −1,00 €). Talões antigos: `scripts/separar_cupao.mjs`.
+
+## Nomes do Brasil e de Portugal para o mesmo produto (2026-12-16)
+
+A casa escreve "Abobrinha" e "Brócolis"; talões e catálogos dizem "Curgete"/"Courgette" e "Brócolos". A tabela `REGIONAIS`
+(`categoria.js`) leva todas as grafias à forma dos talões, só para COMPARAR (o nome mostrado fica como foi escrito): secção,
+preço, perguntas, busca no catálogo, junção de repetidos na lista e risco pelo talão. Ao contrário dos `SINONIMOS` (só
+matching), entra também em `chaveItemLista`. Só pares inequívocos: "presunto" e "pimentão" mudam de produto entre países.

@@ -15,7 +15,7 @@
 // ("manteigas"→"manteiga", "iorgute"→"iogurte") sem o custo de embeddings.
 import { similaridadeTermo } from './normaliza/similaridade.js';
 import { facetasDe } from './normaliza/facetas.js';
-import { tokenCasa, singularizar } from './normaliza/categoria.js';
+import { tokenCasa, tokenCanon } from './normaliza/categoria.js';
 import { familiaPorNome } from './normaliza/familia.js';
 
 // Limiar do fallback fuzzy: ≥ casa; abaixo ignora (evita falsos positivos).
@@ -129,7 +129,7 @@ async function tokensSkuIds(db, produto) {
     const casa = toksQ.every((qt) => toksN.some((nt) => tokenCasa(nt, qt)));
     if (!casa) continue;
     const headN = normaliza(s.nome_canonico).split(/\s+/)[0] || '';
-    (singularizar(headN).startsWith(singularizar(toksQ[0])) ? fortes : fracos).push(s.id);
+    (tokenCanon(headN).startsWith(tokenCanon(toksQ[0])) ? fortes : fracos).push(s.id);
   }
   return fortes.length ? fortes : fracos;
 }
