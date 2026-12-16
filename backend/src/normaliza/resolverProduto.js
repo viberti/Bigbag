@@ -26,11 +26,14 @@ export { saborConflito };
 // Lê o catálogo em LOTES por id. Cada lote é uma ida à BD, por isso o servidor continua a
 // responder entre lotes (de uma só vez, ficava parado vários segundos).
 const LOTE_CATALOGO = 10000;
+// Fontes que ainda NÃO entram no reconhecimento por nome (sem EAN nem categoria: podiam tirar o lugar
+// a um candidato que os tem). Só sair daqui depois de medir com scripts/medir_fonte_talao.mjs.
+export const FONTES_FORA_DO_MATCH = ['aldi', 'aldi-es'];
 export async function* lotesCatalogo(pool, colunas, lote = LOTE_CATALOGO) {
   let ultimo = 0;
   for (;;) {
     const [rows] = await pool.query(
-      `SELECT id, ${colunas} FROM catalogo_produto WHERE id > ? AND nome IS NOT NULL AND nome <> '' ORDER BY id LIMIT ${lote}`, [ultimo]);
+      `SELECT id, ${colunas} FROM catalogo_produto WHERE id > ? AND nome IS NOT NULL AND nome <> '' AND fonte NOT IN (?) ORDER BY id LIMIT ${lote}`, [ultimo, FONTES_FORA_DO_MATCH]);
     if (rows.length) { ultimo = rows[rows.length - 1].id; yield rows; }
     if (rows.length < lote) return;
   }

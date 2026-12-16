@@ -11,10 +11,12 @@ export const FONTE_META = {
   continente: { pais: 'PT', plataforma: 'Scrape HTML' },
   pingodoce: { pais: 'PT', plataforma: 'Scrape HTML' },
   lidl: { pais: 'PT', plataforma: 'Scrape HTML' },
+  aldi: { pais: 'PT', plataforma: 'Scrape JSON' },
   nutripedia: { pais: 'PT', plataforma: 'Transfer-state' },
   // Espanha
   mercadona: { pais: 'ES', plataforma: 'Scrape JSON' },
   'mercadona-off': { pais: 'ES', plataforma: 'Dump OFF' },
+  'aldi-es': { pais: 'ES', plataforma: 'Scrape JSON' },
   consum: { pais: 'ES', plataforma: 'JSON-LD' },
   // França / Áustria
   'lidl-fr': { pais: 'FR', plataforma: 'Scrape' },
