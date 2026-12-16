@@ -56,13 +56,16 @@ async function obterBuffer(arg) {
 
 function lerPlanilha(buf) {
   const wb = XLSX.read(buf, { type: 'buffer' });
-  const ws = wb.Sheets[wb.SheetNames[0]];
-  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null });
-  // a CMED tem várias linhas de título/legenda antes do cabeçalho real — procura-o.
-  let hi = -1;
-  for (let i = 0; i < Math.min(rows.length, 100); i++) {
-    const cells = (rows[i] || []).map(norm);
-    if (cells.includes('SUBSTANCIA') && cells.some((c) => c.startsWith('APRESENTAC'))) { hi = i; break; }
+  // a lista já veio na 1.ª folha (com várias linhas de título) e, desde out/2026, na 2.ª ("Lista PMC"):
+  // procura-se o cabeçalho real em todas.
+  let hi = -1; let rows = [];
+  for (const folha of wb.SheetNames) {
+    rows = XLSX.utils.sheet_to_json(wb.Sheets[folha], { header: 1, raw: true, defval: null });
+    for (let i = 0; i < Math.min(rows.length, 100); i++) {
+      const cells = (rows[i] || []).map(norm);
+      if (cells.includes('SUBSTANCIA') && cells.some((c) => c.startsWith('APRESENTAC'))) { hi = i; break; }
+    }
+    if (hi >= 0) break;
   }
   if (hi < 0) throw new Error('cabeçalho CMED não encontrado (procurei SUBSTÂNCIA + APRESENTAÇÃO)');
   const H = (rows[hi] || []).map(norm);
