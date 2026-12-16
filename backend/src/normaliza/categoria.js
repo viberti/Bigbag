@@ -52,7 +52,7 @@ export const GRUPOS = [
   { id: 'frutas', t: ['fruta', 'fruit', 'legume', 'vegetal', 'vegetable', 'verdura', 'hortic', 'hortofrut', 'salada', 'cogumelo', 'meloa', 'melao', 'melancia', 'salsa', 'batata', 'abobora', 'milho', 'cenoura'] },
   // cortes/aves (peito/coxa/perna/asa…) entram aqui; 'bife'/'lombo' ficam DE FORA por colidirem com peixe
   // ("bife/lombo de atum", "lombo de salmão") — o grupo carne é testado antes do peixe e roubá-los-ia.
-  { id: 'carne', t: ['carne', 'meat', 'charcutaria', 'fiambre', 'ham', 'enchido', 'salsicha', 'sausage', 'salam', 'talho', 'aves', 'poultry', 'bovino', 'beef', 'suino', 'pork', 'porco', 'frango', 'chicken', 'peru', 'presunto', 'chourico', 'pate', 'jamon', 'embutido', 'salchich', 'charcuter', 'peito', 'coxa', 'sobrecoxa', 'perna', 'asa', 'asas', 'costeleta', 'entrecosto', 'febras', 'escalope', 'almondega', 'pechuga', 'muslo', 'pollo', 'pavo', 'ternera', 'cerdo', 'cordero', 'borrego', 'vitela', 'cabrito'] },
+  { id: 'carne', t: ['carne', 'meat', 'charcutaria', 'fiambre', 'ham', 'enchido', 'salsicha', 'sausage', 'salam', 'talho', 'acougue', 'aves', 'poultry', 'bovino', 'beef', 'suino', 'pork', 'porco', 'frango', 'chicken', 'peru', 'presunto', 'chourico', 'pate', 'jamon', 'embutido', 'salchich', 'charcuter', 'peito', 'coxa', 'sobrecoxa', 'perna', 'asa', 'asas', 'costeleta', 'entrecosto', 'febras', 'escalope', 'almondega', 'pechuga', 'muslo', 'pollo', 'pavo', 'ternera', 'cerdo', 'cordero', 'borrego', 'vitela', 'cabrito'] },
   { id: 'peixe', t: ['peixe', 'fish', 'marisco', 'seafood', 'bacalhau', 'atum', 'tuna', 'salmao', 'salmon', 'pescado', 'sardinha', 'cavala', 'biqueir', 'peixaria', 'pescader'] },
   { id: 'lacticinios', t: ['laticinio', 'lacteo', 'lacte', 'dair', 'leite', 'milk_', 'queijo', 'cheese', 'iogurte', 'yogurt', 'yoghurt', 'manteiga', 'butter', 'nata', 'ovo', 'ovos', 'egg', 'eggs', 'requeijao', 'kefir', 'skyr', 'burrata', 'mozzarella', 'gorgonzola', 'queso'] },
   // padaria = só pão/pastelaria FRESCA (como o corredor da loja). Massa/arroz/
@@ -60,7 +60,7 @@ export const GRUPOS = [
   // mapeamento-de-loja segue o mercado). A nutrição-por-classe dos básicos é um
   // mecanismo SEPARADO (DISPENSA_CLASSE) e não muda com isto.
   { id: 'padaria', t: ['pao', 'bread', 'padaria', 'bakery', 'pastelaria', 'tosta', 'wrap', 'croissant', 'broa', 'baguete', 'brioche', 'tortilha', 'tortilla', 'panaderia', 'bolleria', 'pan'] },
-  { id: 'bebidas', t: ['bebida', 'beverage', 'drink', 'agua', 'water', 'sumo', 'juice', 'refrigerante', 'soda', 'cerveja', 'beer', 'vinho', 'wine', 'ice tea', 'iced tea', 'cha gelado', 'cha frio', 'alcool', 'alcohol', 'espumante', 'nectar_', 'nectare', 'cerveza', 'vino', 'bodega', 'zumo'] },
+  { id: 'bebidas', t: ['bebida', 'beverage', 'drink', 'agua', 'water', 'sumo', 'suco', 'juice', 'refrigerante', 'soda', 'cerveja', 'beer', 'vinho', 'wine', 'ice tea', 'iced tea', 'cha gelado', 'cha frio', 'alcool', 'alcohol', 'espumante', 'nectar_', 'nectare', 'cerveza', 'vino', 'bodega', 'zumo'] },
   { id: 'doces', t: ['chocolate', 'doce', 'sweet', 'guloseima', 'candy', 'gelado', 'ice cream', 'snack', 'bolacha', 'biscuit', 'biscoito', 'cookie', 'sobremesa', 'dessert', 'mel', 'honey', 'compota', 'marmelada', 'jam'] },
   { id: 'congelados', t: ['congelado', 'frozen', 'ultracongelado'] },
   { id: 'higiene', t: ['higiene', 'hygiene', 'limpeza', 'cleaning', 'nao alimentar', 'detergente', 'detergent', 'papel', 'paper', 'cosmetic', 'sabonete', 'champo', 'beleza', 'lixivia', 'amaciador', 'champu', 'maquillaje', 'perfume', 'desodor', 'jabon', 'colonia', 'cabello', 'parafarmacia', 'guardanapo', 'servilleta'] },
@@ -194,6 +194,8 @@ export function singularizar(t) {
 const REGIONAIS = {
   abobrinha: 'curgete', courgette: 'curgete', courgete: 'curgete', zucchini: 'curgete',
   brocolis: 'brocolo', brocoli: 'brocolo', broculo: 'brocolo',
+  suco: 'sumo', berinjela: 'beringela', acougue: 'talho',
+  abacaxi: 'ananas', abacaxis: 'ananas', anana: 'ananas', // 'ananás' perde o s no singularizar
 };
 // token normalizado → singular, na forma dos talões
 export function tokenRegional(t) {

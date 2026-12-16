@@ -42,7 +42,7 @@ function unidadeVenda(nome) {
 // do tokenCasa (nome = raiz do pedido, p/ talões) aqui só enganava — "Granola" casava o presunto
 // "GRAN Reserva" e herdava-lhe a secção e o preço. Aceita-se a raiz só com até 2 letras de diferença.
 const casaNaLista = (w, qt) => tokenCasa(w, qt) && !(qt.startsWith(w) && qt.length - w.length > 2 && singularizar(w) !== singularizar(qt));
-function skusDoNome(nome, skus) {
+export function skusDoNome(nome, skus) {
   const q = norm(nome).split(' ').filter((t) => t.length >= 2);
   if (!q.length) return [];
   const q0s = tokenCanon(q[0]);
@@ -54,9 +54,10 @@ function skusDoNome(nome, skus) {
     const head = s._head || tokenCanon(norm(s.nome_canonico).split(' ')[0] || '');
     (head.startsWith(q0s) ? fortes : fracos).push(s);
   }
-  const r = fortes.length ? fortes : fracos;
-  // comida não herda de limpeza: "Vinagre" ≠ "Vinagre de Limpeza" (secção e preço)
   const g = grupoDeNome(nome);
+  // um fresco não é o SABOR de outro produto: "Ananás" ≠ "Iogurte Skyr Ananás e Coco" (secção e preço)
+  const r = fortes.length ? fortes : g === 'frutas' ? fracos.filter((s) => s.grupo === 'frutas') : fracos;
+  // comida não herda de limpeza: "Vinagre" ≠ "Vinagre de Limpeza" (secção e preço)
   return g !== 'outros' && g !== 'higiene' ? r.filter((s) => s.grupo !== 'higiene') : r;
 }
 

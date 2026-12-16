@@ -143,7 +143,7 @@ const FAM_RE = [
   // — BEBIDAS — cerveja/vinho antes de sumo/refrigerante/água —
   ['cerveja',            /(^|[^a-z])(cervejas?|cerveza|\bbeer\b|\blager\b|\bipa\b|pilsner|super bock|sagres|heineken|estrella)/],
   ['vinho',              /(^|[^a-z])(vinhos?|\bvino\b|\bwine\b|espumante|champagne|sangria|moscatel|porto (tawny|ruby|tinto|branco|reserva|10 anos|20 anos))/],
-  ['sumo',               /(^|[^a-z])(sumos?|\bzumo\b|nectar|\bjuice\b)/],
+  ['sumo',               /(^|[^a-z])(sumos?|\bsucos?\b|\bzumo\b|nectar|\bjuice\b)/],
   ['refrigerante',       /(^|[^a-z])(refrigerantes?|coca[- ]?cola|\bcola\b|pepsi|fanta|sprite|7 ?up|gasosa|\bsoda\b|tonica|ice ?tea|cha gelado|red bull|monster|isotonic|gatorade|powerade)/],
   ['agua',               /(^|[^a-z])agua( (mineral|com gas|sem gas|das pedras|natural|de nascente|tonica))?([^a-z]|$)/],
   // — CONDIMENTOS/ingredientes por ÚLTIMO (aparecem MEIO de outros nomes) —

@@ -487,7 +487,7 @@ desconto maior tem promoção própria, que fica nela (framboesa: −1,00 €). 
 
 ## Nomes do Brasil e de Portugal para o mesmo produto (2026-12-16)
 
-A casa escreve "Abobrinha" e "Brócolis"; talões e catálogos dizem "Curgete"/"Courgette" e "Brócolos". A tabela `REGIONAIS`
+A casa escreve "Abobrinha" e "Brócolis"; talões e catálogos dizem "Curgete"/"Courgette" e "Brócolos". O mesmo para suco/sumo, abacaxi/ananás, berinjela/beringela e açougue/talho. A tabela `REGIONAIS`
 (`categoria.js`) leva todas as grafias à forma dos talões, só para COMPARAR (o nome mostrado fica como foi escrito): secção,
 preço, perguntas, busca no catálogo, junção de repetidos na lista e risco pelo talão. Ao contrário dos `SINONIMOS` (só
 matching), entra também em `chaveItemLista`. Só pares inequívocos: "presunto" e "pimentão" mudam de produto entre países.

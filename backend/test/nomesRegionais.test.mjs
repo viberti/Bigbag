@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { tokenCasa, chaveItemLista, grupoDeNome, grafiasDe } from '../src/normaliza/categoria.js';
+import { skusDoNome } from '../src/routes/lista.js';
 import { casaNomeLista } from '../src/ingest/reconciliarLista.js';
 import { doMesmoTipo } from '../src/normaliza/referenciaCatalogo.js';
 
@@ -34,4 +35,20 @@ test('busca no catálogo inclui as outras grafias', () => {
   assert.ok(grafiasDe('abobrinha').includes('curgete'));
   assert.deepEqual(grafiasDe('arroz'), ['arroz']);
   assert.equal(doMesmoTipo('Abobrinha', [{ nome: 'Curgete Verde Continente' }, { nome: 'Sopa de Curgete' }]).length, 1);
+});
+
+test('suco/sumo, abacaxi/ananás, berinjela/beringela, açougue/talho', () => {
+  for (const [br, pt, grupo] of [['Suco de laranja', 'Sumo de laranja', 'bebidas'], ['Abacaxis', 'Ananás', 'frutas'], ['Berinjela', 'Beringelas', 'frutas'], ['Açougue', 'Talho', 'carne']]) {
+    assert.equal(chaveItemLista(br), chaveItemLista(pt), br);
+    assert.equal(grupoDeNome(br), grupo, br);
+    assert.equal(grupoDeNome(pt), grupo, pt);
+    assert.ok(casaNomeLista(br, [pt]), br);
+  }
+  assert.ok(!casaNomeLista('Abacaxi', ['Sumo de Ananás']));
+});
+
+test('um fresco não herda o preço de um produto com esse sabor', () => {
+  const skus = [{ id: 1, nome_canonico: 'Iogurte Skyr Ananás e Coco', grupo: 'lacticinios' }, { id: 2, nome_canonico: 'Salada com Rúcula', grupo: 'frutas' }];
+  assert.deepEqual(skusDoNome('Abacaxi', skus), []);
+  assert.deepEqual(skusDoNome('Rúcula', skus).map((s) => s.id), [2]);
 });
