@@ -298,6 +298,7 @@
 .v2 .item.novo{animation:novoItem 2.6s ease}
 @keyframes novoItem{0%,25%{box-shadow:0 0 0 3px var(--leaf-d),var(--sh-sm);background:var(--leaf-soft)}100%{box-shadow:var(--sh-sm);background:var(--card)}}
 .v2 .ib{flex:1;min-width:0}.v2 .iname{font:700 15px var(--font);color:var(--ink)}.v2 .isub{font:500 12px var(--font);color:var(--ink-3);margin-top:1px;display:flex;align-items:center;gap:5px}
+.v2 .ipromo{font:700 12px/1.35 var(--font);color:var(--leaf-d);margin-top:2px;overflow-wrap:anywhere}
 .v2 .fits{display:inline-flex}
 .v2 .profav{width:18px;height:18px;border-radius:50%;color:#fff;font:800 9.5px var(--disp);display:inline-grid;place-items:center;flex:0 0 auto;border:1.5px solid var(--card);margin-left:-6px}
 .v2 .profav:first-child{margin-left:0}

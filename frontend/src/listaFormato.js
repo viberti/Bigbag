@@ -2,6 +2,8 @@
 // Funções PURAS (sem React): secções, preço por item, quantidades. Extraídas do AppV2 em
 // 2026-10-16 sem mudar comportamento (fonte única; mudar aqui muda nas duas apps).
 
+import { t } from './i18n.js';
+
 // Moeda corrente (camada locale): cada app define-a no load da sessão (/api/me → moeda).
 let MOEDA = 'EUR';
 export const setMoeda = (m) => { if (m) MOEDA = m; };
@@ -96,4 +98,20 @@ export function qtdTxt(it) {
   const q = it.quantidade || 1;
   if (ehOvoDuzia(it.nome)) return `${q} dúzia${q > 1 ? 's' : ''}`;
   return `${q} un`;
+}
+
+// Promoção de folheto (Aldi/Lidl) ligada ao item: "Lidl: Batata Branca 3 kg por 2,69 € com Lidl Plus
+// (antes 3,75 €) · até 20/12". Datas 'YYYY-MM-DD' são dias de calendário: formatam-se como texto.
+const diaMes = (d) => String(d).slice(0, 10).split('-').slice(1).reverse().join('/');
+export function promoTxt(it) {
+  const p = it.promo;
+  if (!p) return null;
+  const marca = p.marca && !p.nome.toLowerCase().includes(p.marca.toLowerCase()) ? p.marca : null;
+  const por = p.por_kg ? '/kg' : '';
+  return t('lista.promo', {
+    loja: p.loja, produto: [p.nome, marca, fmtTamanho(p.tamanho)].filter(Boolean).join(' '),
+    preco: eur(p.preco) + por, antes: eur(p.antes) + por,
+    condicao: p.condicao ? t('lista.promoCom', { condicao: p.condicao }) : '',
+    quando: p.comeca_depois ? t('lista.promoDe', { de: diaMes(p.de), ate: diaMes(p.ate) }) : t('lista.promoAte', { ate: diaMes(p.ate) }),
+  });
 }

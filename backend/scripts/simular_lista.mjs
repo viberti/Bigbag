@@ -64,7 +64,7 @@ const linhas = itens.map((it, i) => {
   return {
     fonte: e.fonte, digitado: e.digitado, seccao: secDe(it), nome: nomeTalao(it.nome), sub, qtd: qtdTxt(it),
     grupo: it.grupo, marca: it.marca, unidade: it.unidade, qtd_medida: it.qtd_medida, melhor: it.melhor_preco, ub: it.unidade_base,
-    pago: it.preco_pago, mercado: it.preco_mercado, ref: it.preco_ref, ref_tipo: it.preco_ref_tipo, hab: it.qtd_habitual, var: it.variantes_n, ac: e.ac || '',
+    pago: it.preco_pago, mercado: it.preco_mercado, ref: it.preco_ref, ref_tipo: it.preco_ref_tipo, hab: it.qtd_habitual, var: it.variantes_n, promo: it.promo ? `${it.promo.loja}: ${it.promo.marca || ''} ${it.promo.nome} ${it.promo.tamanho || ''} ${it.promo.preco} (antes ${it.promo.antes}) ${it.promo.condicao || ''} ${it.promo.de}..${it.promo.ate}` : '', ac: e.ac || '',
   };
 });
 if (process.argv.includes('--json')) console.log(JSON.stringify(linhas, null, 1));

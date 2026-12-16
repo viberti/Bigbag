@@ -1,0 +1,39 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { promoServe, melhorPromo } from '../src/normaliza/promocoesLista.js';
+import { promoTxt } from '../../frontend/src/listaFormato.js';
+
+const HOJE = '2026-12-16';
+const P = (x) => ({ fonte: 'lidl', nome: 'Batata Branca', marca: null, formato: '3kg', unidade_base: 'kg', preco: 2.69, preco_normal: 3.75, preco_por_base: 0.8967, condicao: 'Lidl Plus', valido_de: '2026-12-14', valido_ate: '2026-12-20', ...x });
+const item = (nome, x = {}) => ({ nome, marca: null, grupo: null, ...x });
+
+test('liga o nome geral ao produto do mesmo tipo', () => {
+  for (const [n, p] of [['batata', 'Batata Branca'], ['bananas', 'Banana Rainforest Alliance'], ['leite', 'Leite Meio Gordo'], ['bacalhau', 'Bacalhau Posta Média'], ['uvas', 'Uva Branca sem Grainha'], ['pão de forma', 'Pão de Forma'], ['queijo ralado', 'Queijo Mozzarella Ralado']]) assert.ok(promoServe(item(n), { nome: p }), `${n} → ${p}`);
+});
+test('não liga a outro produto com a mesma palavra', () => {
+  for (const [n, p] of [['leite', 'Leite Condensado Cozido'], ['batata', 'Batatas Fritas Lisas com Sal'], ['pão', 'Pão de Forma'], ['pão', 'Pão com Chouriço'], ['pão', 'Pão de Queijo'], ['lixívia', 'Lixivia com Detergente Perfumada'], ['cerveja', 'Cerveja Preta'], ['queijo', 'Queijo Flamengo Fatiado sem Lactose'], ['chocolate', 'Tablete de Chocolate de Leite'], ['tomate cherry', 'Tomate Chucha']]) assert.ok(!promoServe(item(n), { nome: p }), `${n} ↛ ${p}`);
+});
+test('marca pedida tem de ser a da promoção', () => {
+  const it = item('Leite Mimosa', { marca: 'Mimosa' });
+  assert.ok(!promoServe(it, { nome: 'Leite Meio Gordo', marca: 'Nova Açores' }));
+});
+test('só descontos verdadeiros, atuais ou da próxima semana, e curtos', () => {
+  const b = item('Batata');
+  assert.ok(melhorPromo(b, [P()], HOJE));
+  assert.equal(melhorPromo(b, [P({ preco_normal: null })], HOJE), null);
+  assert.equal(melhorPromo(b, [P({ valido_ate: '2026-12-15' })], HOJE), null);
+  assert.equal(melhorPromo(b, [P({ valido_de: '2026-12-26', valido_ate: '2027-01-03' })], HOJE), null);
+  assert.equal(melhorPromo(b, [P({ valido_de: '2026-06-01', valido_ate: '2026-12-31' })], HOJE), null);
+  assert.equal(melhorPromo(b, [P({ valido_de: '2026-12-21', valido_ate: '2026-12-27' })], HOJE).comeca_depois, true);
+});
+test('se a casa já paga menos por quilo não há aviso', () => {
+  assert.equal(melhorPromo(item('Batata', { melhor_preco: 0.8, unidade_base: 'kg' }), [P()], HOJE), null);
+  assert.ok(melhorPromo(item('Batata', { melhor_preco: 1.35, unidade_base: 'kg' }), [P()], HOJE));
+});
+test('texto do aviso: loja, preço, condição e datas', () => {
+  const it = { promo: melhorPromo(item('Batata'), [P()], HOJE) };
+  assert.equal(promoTxt(it), 'Lidl: Batata Branca 3 kg por 2,69 € com Lidl Plus (antes 3,75 €) · até 20/12');
+  const kg = { promo: melhorPromo(item('Banana'), [P({ nome: 'Banana', formato: null, preco: 0.99, preco_normal: 1.11, preco_por_base: 0.99, condicao: null, valido_de: '2026-12-18' })], HOJE) };
+  assert.equal(promoTxt(kg), 'Lidl: Banana por 0,99 €/kg (antes 1,11 €/kg) · de 18/12 a 20/12');
+  assert.equal(promoTxt({}), null);
+});

@@ -16,6 +16,7 @@ import { classificarPorCatalogo } from '../normaliza/classificarCatalogo.js';
 import { marcaDeterministica } from '../normaliza/marca.js';
 import { pecasDaLinha } from '../normaliza/formato.js';
 import { aplicarPrecoCatalogo, aplicarSeccaoCatalogo } from '../normaliza/referenciaCatalogo.js';
+import { aplicarPromocoes, versaoPromocoes } from '../normaliza/promocoesLista.js';
 import { pesoPelaImagem, versaoPesoImg } from '../ingest/pesoImagem.js';
 import { chatCompletion } from '../openrouter.js';
 import { config } from '../config.js';
@@ -140,6 +141,7 @@ export async function resolverItensLista(pool, itens, mercado, opts = {}) {
   await resolverComHistorico(pool, itens, mercado, opts);
   // por ÚLTIMO: só quem ficou mesmo sem preço (nem talão, nem EAN) recebe a aproximação do catálogo
   if (!opts.leve) await aplicarPrecoCatalogo(pool, itens, opts.pais);
+  if (!opts.leve && (opts.pais || 'PT') === 'PT') await aplicarPromocoes(pool, itens); // folhetos Aldi/Lidl (só Portugal)
 }
 async function resolverComHistorico(pool, itens, mercado, opts) {
   // `leve` (despensa/inventário): salta a estimativa de preço pelo IRMÃO (nível 2
@@ -842,9 +844,9 @@ async function montarLista(pool, mercado, lista, pais) {
 // compra nova (maxItemId: invalida os preços). É a base do 304.
 // Versão do RESOLVER: incrementar quando o cálculo derivado (preço/marca/tamanho)
 // muda de lógica — senão clientes com ETag antigo ficam em 304 sem ver o novo output.
-const RESOLVER_V = 16; // 16: marca no nome → só compras dessa marca; 15: higiene pelo nome + secção e preço aproximado do catálogo; 14: peso fantasma reparado; 13: €/kg de linhas sem peso (peso_em_falta) não conta; 12: peso↔preço coerente (€/kg em modo peso) + preço ≤0 ignorado + marca plausível; 11: guard marcaEhTipo (Fiambre não é marca); 10: EAN fabricante→embalado + peso à grelha 500g; 9: modo PESO derivado
-function listaSig(itens, mercado, maxItemId, lista = '') {
-  const s = `${lista}|${mercado || ''}|${maxItemId || 0}|p${versaoPesoImg()}|r${RESOLVER_V}|` +
+const RESOLVER_V = 17; // 17: promoções dos folhetos; 16: marca no nome → só compras dessa marca; 15: higiene pelo nome + secção e preço aproximado do catálogo; 14: peso fantasma reparado; 13: €/kg de linhas sem peso (peso_em_falta) não conta; 12: peso↔preço coerente (€/kg em modo peso) + preço ≤0 ignorado + marca plausível; 11: guard marcaEhTipo (Fiambre não é marca); 10: EAN fabricante→embalado + peso à grelha 500g; 9: modo PESO derivado
+function listaSig(itens, mercado, maxItemId, lista = '', promos = '') {
+  const s = `${lista}|${mercado || ''}|${maxItemId || 0}|p${versaoPesoImg()}|r${RESOLVER_V}|f${promos}|` +
     itens.map((i) => `${i.id}:${i.quantidade}:${i.unidade || ''}:${i.qtd_medida || ''}:${i.estado}:${i.marcado_por || ''}:${i.ean || ''}:${i.nome}`).join(';');
   return createHash('sha1').update(s).digest('base64').slice(0, 22);
 }
@@ -865,7 +867,7 @@ listaRouter.get('/', async (req, res) => {
       [lista],
     );
     const [[mx]] = await pool.query('SELECT MAX(id) AS m FROM item');
-    const etag = `"${listaSig(itens, mercado, mx?.m, lista)}"`;
+    const etag = `"${listaSig(itens, mercado, mx?.m, lista, await versaoPromocoes(pool))}"`;
     res.set('Cache-Control', 'no-cache');
     res.set('Vary', 'X-Lista'); // a resposta depende da lista pedida
     res.set('ETag', etag);

@@ -26,7 +26,7 @@ import { posicionarTaloes, semCabecalho } from './talaoPosicao.js';
 import { fichaLocal, sincronizarFichasBulk, registarHitLocal } from '../baseLocal.js';
 import { sincronizarCompras, buscarCompras, sugestoesCompras, normBusca } from '../compras.js';
 import { limparMarca, nomeTalao, formatoProduto, agregarItensTalao } from '../produtoDisplay.js';
-import { setMoeda as setMoedaLista, agruparSec, fmtMedida, fmtTamanho, ehOvoDuzia, precoLista } from '../listaFormato.js';
+import { setMoeda as setMoedaLista, agruparSec, fmtMedida, fmtTamanho, ehOvoDuzia, precoLista, promoTxt } from '../listaFormato.js';
 import { lerLista, mudar, juntar as juntarFila, despachar } from './listaFila.js';
 import { enviarTalao, repetirTalao, descartarTalao, taloesPorEnviar } from './talaoEnvio.js';
 import { ICON } from './icons.js';
@@ -547,6 +547,7 @@ function ItemLista({ it, cor, onApanhar, onRemover, onDelta, onDeltaMedida, qtd,
         <div className="ib" onClick={() => { if (g.current.horiz || riscaCor) return; onApanhar(it, true); }}>
           <div className="iname">{nomeTalao(it.nome)}</div>
           <div className="isub">{[it.marca && limparMarca(it.marca), fmtTamanho(it.tamanho), precoLista(it)].filter(Boolean).join(' · ')}</div>
+          {it.promo && <div className="ipromo">{promoTxt(it)}</div>}
           {(levar || formas) && (
             <div className="ichips">
               {levar && <button className="ichip lv" onClick={(e) => { e.stopPropagation(); onLevar(it); }}><Ico name="plus" size={11} stroke={2.8} color="var(--leaf-d)" />levar {it.qtd_habitual}</button>}

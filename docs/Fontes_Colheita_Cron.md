@@ -19,7 +19,7 @@
 | **VTEX BR (supermercados)** | **Sáb 01:00** | `refresh_fontes.mjs` → `fontes_vtex.json` | 25 supermercados |
 | **Auchan** | **Ter 01:00** | `scrape_catalogo.mjs auchan` | PT |
 | **Pingo Doce** | **Qua 01:00** | `scrape_catalogo.mjs pingodoce` (preço lido do HTML, `normaliza/precoPingoDoce.js`, desde 2026-12-16 — o JSON-LD não o traz; sem EAN) | PT |
-| **Lidl** | **Sex 02:00** | `scrape_catalogo.mjs lidl` | PT |
+| **Lidl** | **Diário 05:20** | `harvest_lidl.mjs` (pesquisa do site, 6 pedidos) | PT |
 | **Aldi** PT + ES | **Seg 05:30** | `harvest_aldi.mjs pt` e depois `es` (~1 h) | PT/ES |
 | **Mercadona** | **Qui 01:00** | `SO_NOVOS=0 scrape_mercadona.mjs` (sem `SO_NOVOS=0` só vê produtos novos e os preços congelam) | ES |
 | **Nutripédia (carregador)** | **Dom 05:00** | `carregar_nutripedia.mjs` (cond. ao NDJSON) | PT nutrição |
@@ -32,7 +32,7 @@
 
 ## Motores de colheita (qual script por tipo de fonte)
 - **VTEX** (BR supermercados + farmácias): `harvest_vtex.mjs` (orquestrado por `refresh_fontes.mjs`/`refresh_farmacias.mjs`). UPSERT + histórico nativos.
-- **Sitemap PT** (auchan/continente/lidl/pingodoce): `scrape_catalogo.mjs <fonte>` (robots-compliant, sitemap+ficha). UPSERT + histórico (corrigido 2026-06-30).
+- **Sitemap PT** (auchan/continente/pingodoce): `scrape_catalogo.mjs <fonte>` (robots-compliant, sitemap+ficha). UPSERT + histórico (corrigido 2026-06-30).
 - **Mercadona ES**: `scrape_mercadona.mjs` (API). UPSERT + histórico (corrigido).
 - **Farmácias não-VTEX**: `harvest_raiadrogasil.mjs` (JSON-LD por EAN), `harvest_panvel.mjs` (BFF), `harvest_nissei.mjs`, `harvest_araujo.mjs` (schema.org PDP). Todas UPSERT + histórico.
 - **JSON-LD genérico** (sitemap+schema.org): `harvest_jsonld.mjs`.
@@ -58,6 +58,8 @@ Imports em massa: `MAX(importado_em)` (off_full), `MAX(atualizado_em)` (anvisa_r
 > **Verificação de todas as fontes (16 dez 2026):** 45 de 67 em dia. Corrigido: preços da **Mercadona** (parados desde junho, o cron saltava os conhecidos) e do **Continente** (só entravam novos); **CMED** (o ficheiro passou a chamar-se `lista_pmc_…`); **Nissei** (esgotava a memória e não gravava nada → grava a cada 100); recusas 403 da **Araújo** contavam como "não tem"; colheita vazia agora sai com código 1 e aparece como falha no resumo. **Paradas por recusa do site (não contornar):** atacadao, comper, zonasul, paulistao, drogasil, drogaraia, araujo. **Paradas por o proxy BR não responder:** pacheco, drogariasaopaulo (e petz/petlove). **Sem agendamento:** lidl-fr, mercadona-off, consum, piccantino, leclerc, condor, mundial, paodeacucar, superprix, extra; nutripedia espera recolha no PC. **Aldi PT avaliado:** o site publica ~500 promoções da semana (nome, marca, tamanho, preço, €/kg, datas; ~metade não-alimentar), sem EAN nem nutrição, e as categorias normais estão vazias; a app mostra o mesmo folheto.
 
 > **Aldi (16 dez 2026, `harvest_aldi.mjs`, config `scripts/fontes_aldi.json`):** PT, ES e NL usam a mesma plataforma (Aldi Nord); só comida, higiene e limpeza, pelo departamento no caminho da imagem. 1.ª colheita: **PT 328** produtos e 536 preços; **ES 2.588**, só identificação. Sem EAN. **Preços com datas** em `catalogo_preco_datado` (migr. 100): o site mostra já a semana seguinte, por isso `catalogo_produto.preco` fica NULL e lê-se por `v_preco_vigente`. `tipo='normal'` = sem data de fim; `'promocao'` = preço de folheto com data de fim, só é desconto quando há `preco_normal` ou quando é menor que o normal. **Fora do reconhecimento de talões** (`FONTES_FORA_DO_MATCH`): medido com `medir_fonte_talao.mjs` em 151 linhas reais do Aldi, nunca deu melhor candidato que as fontes atuais (PT 0, ES 0). Aldi Süd (Irlanda, Suíça, Reino Unido) é outra empresa e outra API.
+>
+> **Lidl (16 dez 2026, `harvest_lidl.mjs`, config `scripts/fontes_lidl.json`):** lê a pesquisa do próprio site (~280 produtos da semana): tamanho, €/kg ou €/L, promoções com datas e o preço só com Lidl Plus (`condicao`). Substituiu o `scrape_catalogo.mjs lidl`, que gravava "1un" quando não via o tamanho (5.330 linhas corrigidas para sem tamanho; cópia em `/home/dev/lidl_1un_2026-12-16.json`). O site responde 401 de vez em quando: conta como recusa, sai com código 1 e tenta no dia seguinte. **Mesmo defeito por corrigir:** Continente (~74,6 mil linhas "1un") e Auchan (~8,6 mil); como entram no reconhecimento dos talões, medir antes de mudar.
 >
 > **Pingo Doce (16 dez 2026):** releitura completa, 16.716 produtos, 11.962 com preço (os outros estão indisponíveis online).
 
