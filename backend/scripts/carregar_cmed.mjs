@@ -31,9 +31,11 @@ const eanOk = (e) => { const d = digits(e); return d.length >= 12 && d.length <=
 
 async function descobrirUrl() {
   const html = await (await fetch(PAGINA, { headers: { 'user-agent': UA } })).text();
-  const achados = [...html.matchAll(/arquivos\/(xls_conformidade_site_\d+[^"'\/\\]*\.xlsx)/g)].map((m) => m[1]);
-  if (!achados.length) throw new Error('não encontrei o link xls_conformidade_site na página da CMED');
-  achados.sort(); // o nome embute a data (…_YYYYMMDD_…) → o último é o mais recente
+  const achados = [...html.matchAll(/arquivos\/((?:lista_pmc|xls_conformidade_site)_\d+[^"'\/\\]*\.xlsx)/g)].map((m) => m[1]);
+  if (!achados.length) throw new Error('não encontrei o link da lista PMC (lista_pmc_… / xls_conformidade_site_…) na página da CMED');
+  // o nome embute a data (…_YYYYMMDD_…) → o último é o mais recente (o prefixo mudou em out/2026)
+  const data = (n) => (n.match(/_(\d{8})/) || [])[1] || '';
+  achados.sort((a, b) => data(a).localeCompare(data(b)));
   const f = achados[achados.length - 1];
   return `${PAGINA}/arquivos/${f}/@@download/file`;
 }

@@ -143,7 +143,7 @@ async function harvest(host, fonte, rootIds, deep = false) {
   console.log(`[vtex:${fonte}] produtos:${prods.size} | linhas c/ EAN:${comEan} (${comImg} c/ imagem). A gravar…`);
   // GUARD: 0 linhas = host bloqueado/mudou → NÃO apagar os dados bons (o DELETE+INSERT só
   // substitui quando a colheita trouxe algo). Crítico no cron (re-colheitas automáticas).
-  if (!vals.length) { console.log(`⚠️ [vtex:${fonte}] 0 linhas c/ EAN — ABORTADO, dados existentes MANTIDOS (host bloqueado/mudou?).`); await closePool(); return; }
+  if (!vals.length) { console.log(`⚠️ [vtex:${fonte}] 0 linhas c/ EAN — ABORTADO, dados existentes MANTIDOS (host bloqueado/mudou?).`); process.exitCode = 1; await closePool(); return; }
   // preços atuais p/ detetar MUDANÇA (histórico só quando o preço muda ou é sku novo).
   const [cur] = await pool.query('SELECT sku_fonte, preco FROM catalogo_produto WHERE fonte = ?', [fonte]);
   const precoAtual = new Map(cur.map((r) => [r.sku_fonte, r.preco == null ? null : Number(r.preco)]));

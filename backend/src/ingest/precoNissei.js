@@ -18,7 +18,8 @@ export async function precoNisseiEan(ean, { timeout = 14000 } = {}) {
   const alvo = String(ean).replace(/\D/g, '');
   let s;
   try { s = await getHtml(`https://${HOST}/pesquisa/${alvo}`, timeout); } catch { return null; }
-  if (s.status !== 200) return s.status >= 500 ? null : { existe: false };
+  // recusa do site (403/429) não é "não tem o produto" — só o 404 é
+  if (s.status !== 200) return s.status === 404 ? { existe: false } : null;
   // 1.º cartão de produto: primeiro href que é um slug de produto (segmento único, longo).
   const slug = [...s.txt.matchAll(/href="(\/[a-z0-9][a-z0-9-]{12,})"/gi)].map((m) => m[1]).find((u) => !NAV.test(u) && !u.includes('/'.repeat(2)) && (u.match(/\//g) || []).length === 1);
   if (!slug) return { existe: false };

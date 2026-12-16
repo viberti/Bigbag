@@ -19,6 +19,9 @@ const LIMITE = Number(process.argv[3] || process.env.LIMITE || 0);
 const POOL = Number(process.env.POOL || 4);
 const DELAY = Number(process.env.DELAY || 250);
 const SO_NOVOS = process.env.SO_NOVOS !== '0';
+// Com SO_NOVOS e LIMITE: o que sobra do limite relê produtos já guardados há mais de N dias (0 = não relê).
+// Sem isto, num site lido gota a gota (Continente) cada preço ficava para sempre o do 1.º dia.
+const RELER_DIAS = Number(process.env.RELER_DIAS || 0);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);
@@ -328,11 +331,20 @@ async function main() {
   console.log(`[${FONTE}] sitemaps produto: ${sms.length} | URLs: ${total} (após filtro: ${urls.length})`);
 
   if (SO_NOVOS) {
-    const [ex] = await pool.query('SELECT sku_fonte FROM catalogo_produto WHERE fonte=?', [FONTE]);
+    const [ex] = await pool.query('SELECT sku_fonte, scraped_at < NOW() - INTERVAL ? DAY AS velho FROM catalogo_produto WHERE fonte=?', [RELER_DIAS || 1, FONTE]);
     const has = new Set(ex.map((r) => String(r.sku_fonte)));
+    const velhos = new Set(ex.filter((r) => r.velho).map((r) => String(r.sku_fonte)));
+    const todas = urls;
     const antes = urls.length;
     urls = urls.filter((u) => { const s = cfg.skuDoUrl(u); return !(s && has.has(s)); });
     if (antes !== urls.length) console.log(`[${FONTE}] resumível: ${antes - urls.length} já feitos, restam ${urls.length}.`);
+    if (RELER_DIAS > 0 && LIMITE > urls.length) {
+      // ordem ao acaso: páginas que dão sempre erro não ficam a tapar a frente da fila
+      const fila = todas.filter((u) => velhos.has(String(cfg.skuDoUrl(u)))).map((u) => [Math.random(), u]).sort((a, b) => a[0] - b[0]);
+      const reler = fila.slice(0, LIMITE - urls.length).map(([, u]) => u);
+      console.log(`[${FONTE}] a reler ${reler.length} de ${fila.length} com mais de ${RELER_DIAS} dias.`);
+      urls = [...urls, ...reler];
+    }
   }
   if (LIMITE > 0) urls = urls.slice(0, LIMITE);
   console.log(`[${FONTE}] a processar ${urls.length} (pool=${POOL}, delay=${DELAY}ms)…\n`);

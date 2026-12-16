@@ -13,14 +13,14 @@
 | Job | Quando | Script | Fontes |
 |---|---|---|---|
 | Monitor de remédios | **4/4h** | `monitorar_precos.mjs` | preço+estoque dos remédios monitorados |
-| Continente | noturno (drip) | `scrape_catalogo.mjs continente` | PT |
+| Continente | noturno (drip, 2000/noite) | `RELER_DIAS=30 … scrape_catalogo.mjs continente` (novos primeiro; o resto do limite relê os de >30 dias → volta completa em ~5 semanas) | PT |
 | Backup BD | diário 04:10 | `backup_db.sh` | local 14d + R2 off-site 90d |
 | Farmácias BR | Dom 00:00 (`refresh_farmacias`) | manifesto `fontes_farmacia.json` | ~16 redes (VTEX/RD/Panvel/Nissei/Araújo) |
 | **VTEX BR (supermercados)** | **Sáb 01:00** | `refresh_fontes.mjs` → `fontes_vtex.json` | 25 supermercados |
 | **Auchan** | **Ter 01:00** | `scrape_catalogo.mjs auchan` | PT |
 | **Pingo Doce** | **Qua 01:00** | `scrape_catalogo.mjs pingodoce` | PT |
 | **Lidl** | **Sex 02:00** | `scrape_catalogo.mjs lidl` | PT |
-| **Mercadona** | **Qui 01:00** | `scrape_mercadona.mjs` | ES |
+| **Mercadona** | **Qui 01:00** | `SO_NOVOS=0 scrape_mercadona.mjs` (sem `SO_NOVOS=0` só vê produtos novos e os preços congelam) | ES |
 | **Nutripédia (carregador)** | **Dom 05:00** | `carregar_nutripedia.mjs` (cond. ao NDJSON) | PT nutrição |
 | CMED | Qua 01:30 | `carregar_cmed.mjs` | identidade remédios BR |
 | Captura programa lab | diário/semanal | `diag/captura_prod.mjs` | sinal de programa |
@@ -53,5 +53,7 @@ SELECT c.fonte, COUNT(*) n, MAX(c.scraped_at) ult_scrape,
   FROM catalogo_produto c GROUP BY c.fonte ORDER BY ult_preco DESC;
 ```
 Imports em massa: `MAX(importado_em)` (off_full), `MAX(atualizado_em)` (anvisa_registro/base_local), `MAX(cmed_versao)` (medicamento).
+
+> **Verificação de todas as fontes (16 dez 2026):** 45 de 67 em dia. Corrigido: preços da **Mercadona** (parados desde junho, o cron saltava os conhecidos) e do **Continente** (só entravam novos); **CMED** (o ficheiro passou a chamar-se `lista_pmc_…`); **Nissei** (esgotava a memória e não gravava nada → grava a cada 100); recusas 403 da **Araújo** contavam como "não tem"; colheita vazia agora sai com código 1 e aparece como falha no resumo. **Paradas por recusa do site (não contornar):** atacadao, comper, zonasul, paulistao, drogasil, drogaraia, araujo. **Paradas por o proxy BR não responder:** pacheco, drogariasaopaulo (e petz/petlove). **Sem agendamento:** lidl-fr, mercadona-off, consum, piccantino, leclerc, condor, mundial, paodeacucar, superprix, extra; nutripedia espera recolha no PC. **Aldi PT avaliado:** o site publica ~500 promoções da semana (nome, marca, tamanho, preço, €/kg, datas; ~metade não-alimentar), sem EAN nem nutrição, e as categorias normais estão vazias; a app mostra o mesmo folheto.
 
 > **Frescura medida (30 jun 2026):** farmácias/VTEX-BR/Continente frescos (≤3 d, nos crons); PT retalho (auchan/pingodoce/lidl/mercadona) estava 2-3 semanas velho → agora agendado; off_full 15 d (import único).

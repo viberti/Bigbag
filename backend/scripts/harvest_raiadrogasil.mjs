@@ -145,7 +145,8 @@ async function main() {
       lote.flat(),
     );
   }
-  console.log(`\n✅ [${fonte}] gravados ${ok} preços (${hist.length} mudanças no histórico) · RD não tem ${naoTem} · sem preço ${semPreco} · EAN divergente ${mism} · erros ${erros}.`);
+  if (!ok && lista.length) process.exitCode = 1; // colheita vazia = falha visível no resumo do cron, não "ok"
+  console.log(`\n${ok || !lista.length ? '✅' : '⚠️'} [${fonte}] gravados ${ok} preços (${hist.length} mudanças no histórico) · RD não tem ${naoTem} · sem preço ${semPreco} · EAN divergente ${mism} · erros ${erros}.`);
   await closePool();
 }
 main().catch((e) => { console.error('FATAL:', e); process.exit(1); });

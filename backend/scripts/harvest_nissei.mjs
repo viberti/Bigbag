@@ -56,14 +56,38 @@ async function main() {
   const precoAtual = new Map(cur.map((r) => [r.ean, r.preco == null ? null : Number(r.preco)]));
 
   const upserts = []; const hist = [];
+  let mudancas = 0;
+  // Grava a cada 100 produtos e esvazia: guardar 8000 até ao fim esgotava a memória (cada texto
+  // recortado segura a página inteira) e perdia-se a colheita toda sem gravar nada.
+  async function gravar() {
+    for (let i = 0; i < upserts.length; i += 300) {
+      const lote = upserts.slice(i, i + 300);
+      await pool.query(
+        `INSERT INTO catalogo_produto (fonte, sku_fonte, ean, nome, marca, preco, moeda, url, imagem_url, scraped_at)
+         VALUES ${lote.map(() => '(?,?,?,?,?,?,?,?,?,NOW())').join(',')}
+         ON DUPLICATE KEY UPDATE ean=VALUES(ean), nome=VALUES(nome), marca=VALUES(marca), preco=VALUES(preco),
+           moeda=VALUES(moeda), url=VALUES(url), imagem_url=VALUES(imagem_url), scraped_at=NOW()`,
+        lote.flat(),
+      );
+    }
+    for (let i = 0; i < hist.length; i += 300) {
+      const lote = hist.slice(i, i + 300);
+      await pool.query(
+        `INSERT INTO catalogo_preco_hist (fonte, sku_fonte, ean, preco, moeda, visto_em) VALUES ${lote.map(() => '(?,?,?,?,?,NOW())').join(',')}`,
+        lote.flat(),
+      );
+    }
+    mudancas += hist.length;
+    upserts.length = 0; hist.length = 0;
+  }
   let ok = 0, naoTem = 0, semPreco = 0, erros = 0, consecErro = 0;
   for (let i = 0; i < lista.length; i++) {
     const { ean } = lista[i];
     let r;
     try { r = await precoDoEan(ean); }
     catch (e) { erros++; consecErro++; if (consecErro >= 6) { console.log(`\n⚠️ ${consecErro} erros seguidos — ABORTO.`); break; } await sleep(DELAY * 2); continue; }
-    if (r.status === 403 || r.status === 503 || r.status === 429) {
-      consecErro++; if (consecErro >= 6) { console.log(`\n⚠️ ${consecErro}× ${r.status} seguidos — ABORTO (proteção do host).`); break; }
+    if (r.status === 0 || r.status === 403 || r.status === 503 || r.status === 429) {
+      consecErro++; if (consecErro >= 6) { console.log(`\n⚠️ ${consecErro}× sem resposta/recusado seguidos — ABORTO (proteção do host).`); break; }
       await sleep(DELAY * 3); continue;
     }
     consecErro = 0;
@@ -75,28 +99,14 @@ async function main() {
       const ant = precoAtual.has(ean) ? precoAtual.get(ean) : undefined;
       if (ant === undefined || ant === null || Number(ant) !== Number(r.preco)) hist.push([FONTE, r.sku, ean, r.preco, 'BRL']);
     }
+    if (upserts.length >= 100) await gravar();
     if (i % 25 === 0) process.stdout.write(`\r[${FONTE}] ${i + 1}/${lista.length} · ok ${ok} · sem ${naoTem} · s/preço ${semPreco} · err ${erros}   `);
     await sleep(DELAY);
   }
 
-  for (let i = 0; i < upserts.length; i += 300) {
-    const lote = upserts.slice(i, i + 300);
-    await pool.query(
-      `INSERT INTO catalogo_produto (fonte, sku_fonte, ean, nome, marca, preco, moeda, url, imagem_url, scraped_at)
-       VALUES ${lote.map(() => '(?,?,?,?,?,?,?,?,?,NOW())').join(',')}
-       ON DUPLICATE KEY UPDATE ean=VALUES(ean), nome=VALUES(nome), marca=VALUES(marca), preco=VALUES(preco),
-         moeda=VALUES(moeda), url=VALUES(url), imagem_url=VALUES(imagem_url), scraped_at=NOW()`,
-      lote.flat(),
-    );
-  }
-  for (let i = 0; i < hist.length; i += 300) {
-    const lote = hist.slice(i, i + 300);
-    await pool.query(
-      `INSERT INTO catalogo_preco_hist (fonte, sku_fonte, ean, preco, moeda, visto_em) VALUES ${lote.map(() => '(?,?,?,?,?,NOW())').join(',')}`,
-      lote.flat(),
-    );
-  }
-  console.log(`\n✅ [${FONTE}] ${ok} preços gravados (${hist.length} mudanças no histórico) · não tem ${naoTem} · sem preço ${semPreco} · erros ${erros}.`);
+  await gravar();
+  if (!ok && lista.length) process.exitCode = 1; // colheita vazia = falha visível no resumo do cron, não "ok"
+  console.log(`\n${ok || !lista.length ? '✅' : '⚠️'} [${FONTE}] ${ok} preços gravados (${mudancas} mudanças no histórico) · não tem ${naoTem} · sem preço ${semPreco} · erros ${erros}.`);
   await closePool();
 }
 main().catch((e) => { console.error('FATAL:', e); process.exit(1); });

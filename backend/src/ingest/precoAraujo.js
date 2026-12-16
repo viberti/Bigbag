@@ -26,7 +26,8 @@ export async function precoAraujoEan(ean, { timeout = 14000 } = {}) {
   const alvo = String(ean).replace(/\D/g, '');
   let s;
   try { s = await getHtml(`https://${HOST}/busca?q=${alvo}`, timeout); } catch { return null; }
-  if (s.status !== 200) return s.status >= 500 ? null : { existe: false };
+  // recusa do site (403/429) não é "não tem o produto" — só o 404 é
+  if (s.status !== 200) return s.status === 404 ? { existe: false } : null;
   const link = [...s.txt.matchAll(/href="(\/[a-z0-9][a-z0-9-]{8,}\/\d+\.html)"/gi)].map((m) => m[1])[0];
   if (!link) return { existe: false };
   let p;
