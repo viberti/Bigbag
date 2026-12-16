@@ -102,3 +102,28 @@ test('pesagem real continua a gerar a linha de peso (incl. 1 kg com €/kg difer
   // sem linha de peso o €/kg fica "em falta", nunca errado)
   assert.equal(umKg[0].linha_peso ?? null, null);
 });
+
+test('valor copiado para o peso ("3,37 €" → "3,37 kg") não é pesagem; peso real fica', () => {
+  const [a, b, c] = normalizarItens([
+    { descricao_original: 'FRANGO PEITO VC', valor: 3.37, peso_kg: 3.37, preco_base_impresso: null },
+    { descricao_original: 'BANANA', valor: 1.2, peso_kg: 1.2, preco_base_impresso: 1 },
+    { descricao_original: 'MACA', valor: 2.1, peso_kg: 1.05, preco_base_impresso: null },
+  ]);
+  assert.equal(a.linha_peso, undefined);
+  assert.match(b.linha_peso, /1,2 kg x 1/);
+  assert.match(c.linha_peso, /1,05 kg/);
+});
+
+test('"16,000 X 0,15" são 16 unidades, não 16 kg nem 1', () => {
+  const [a, b, c, d, e] = normalizarItens([
+    { descricao_original: 'PÃO BICOS DE PATO', valor: 1.8, quantidade: 1, peso_kg: 12, preco_base_impresso: 0.15 },
+    { descricao_original: 'PÃO BICOS DE PATO', valor: 2.4, quantidade: 1, peso_kg: null, preco_unitario: 0.15 },
+    { descricao_original: 'QJ MOZ VALG LGHT 125', valor: 0.99, quantidade: 1, peso_kg: null, preco_unitario: 0.49 },
+    { descricao_original: 'PAP.HIG.AMOOS PACK 18-36', valor: 6.89, quantidade: 1, peso_kg: null, preco_unitario: 0.383 },
+    { descricao_original: 'BATATA', valor: 2.02, quantidade: 1, peso_kg: 2.02, preco_base_impresso: 1 },
+  ]);
+  assert.equal(a.quantidade, 12); assert.equal(a.linha_peso, undefined);
+  assert.equal(b.quantidade, 16);
+  assert.equal(c.quantidade, 1); assert.equal(d.quantidade, 1);
+  assert.equal(e.quantidade, 1); assert.match(e.linha_peso, /2,02 kg/);
+});

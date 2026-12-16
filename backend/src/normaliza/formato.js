@@ -39,8 +39,10 @@ const OVOS = /^\s*ovo\b(?!\s+l[ií]quid)|(?<!\b(?:com|c\/|de|e)\s*)\bovos\b(?!\s
 const CAPSULAS = /(?<![\wà-ú])c[aá]psulas?\b|\bcaps\b/i;
 const SACOS_LIXO = /\bsacos?\b.*\blixo\b|\blixo\b.*\bsacos?\b/i;
 const SABONETE = /\bsabonetes?\b(?!\s+l[ií]quid)/i;
+// Papel higiénico e rolos de cozinha vendem-se em pacotes de N rolos (as toalhitas húmidas não são rolos).
+const ROLOS = /\bpap(?:el)?\.?\s*hig(?!.*h[uú]mid)|^\s*ph\b|\b(?:rolos?|rl)\s+(?:de\s+)?coz/i;
 // Vendidos em caixas de N: sem saber o N, o preço da caixa NÃO é o preço da unidade.
-export const vendidoEmCaixa = (nome) => [OVOS, CAPSULAS, SACOS_LIXO].some((r) => r.test(String(nome || '')));
+export const vendidoEmCaixa = (nome) => [OVOS, CAPSULAS, SACOS_LIXO, ROLOS].some((r) => r.test(String(nome || '')));
 export const comparaPorUnidade = (nome) => vendidoEmCaixa(nome) || SABONETE.test(String(nome || ''));
 
 function formatoDe(s) {
@@ -79,6 +81,20 @@ function formatoDe(s) {
     return { unidade_base: base.unidade_base, formato_valor: round3(n * base.valor) };
   }
 
+  // 2b) Multipack ao contrário: "1LT*6", "200ML X4". Só contagem inteira (o "x 6,59" é um preço).
+  m = s.match(/(\d+(?:[.,]\d+)?)\s*(kgs|kg|grs|gr|g|ml|cl|lt|l)\s*[x×X*]\s*(\d{1,2})(?![\d.,]|\s*(?:eur|€|cm|mm|kg|g|ml|cl|l)\b)/i);
+  if (m && num(m[3]) >= 2) {
+    const base = paraBase(num(m[1]), m[2]);
+    return { unidade_base: base.unidade_base, formato_valor: round3(num(m[3]) * base.valor) };
+  }
+
+  // 2c) Embalagem com oferta: "120+30G" = 150 g
+  m = s.match(/(\d+)\s*\+\s*(\d+)\s*(grs|gr|g|ml|cl)\b/i);
+  if (m) {
+    const base = paraBase(num(m[1]) + num(m[2]), m[3]);
+    return { unidade_base: base.unidade_base, formato_valor: round3(base.valor) };
+  }
+
   // 3) Formato simples: "425GR", "250G", "1,5L", "330 ML", "2K" (=2 kg, arroz/feijão).
   m = s.match(/(\d+(?:[.,]\d+)?)\s*(kgs|kg|k|grs|gr|g|ml|cl|lt|l)\b/i);
   if (m) {
@@ -89,6 +105,22 @@ function formatoDe(s) {
   // 4) Unidades: "16UN"
   m = s.match(/(\d+)\s*uni?(?:d(?:ades?)?)?\b/i);
   if (m) return { unidade_base: 'un', formato_valor: num(m[1]) };
+
+  // 4a) Contagens próprias do produto: "10 CAP" (cápsulas); rolos "9R", "4R 2F" e compactos
+  // "2=4", "PACK 18-36" (2 compactos valem 4 normais: conta-se o equivalente, como em "3=9 UN");
+  // wraps "6X25 CM" (6 de 25 cm); bebida "LATA 33" / "TP 25" (cl).
+  m = s.match(/\b(\d{1,3})\s*c[aá]p(?:s|sulas?)?\b/i);
+  if (m && num(m[1]) > 1) return { unidade_base: 'un', formato_valor: num(m[1]) };
+  if (ROLOS.test(s)) {
+    m = s.match(/\b(\d{1,2})\s*[=-]\s*(\d{1,2})\b/);
+    if (m && num(m[2]) > num(m[1])) return { unidade_base: 'un', formato_valor: num(m[2]) };
+    m = s.match(/\b(\d{1,2})\s*(?:r|rolos?)\b/i);
+    if (m && num(m[1]) > 1) return { unidade_base: 'un', formato_valor: num(m[1]) };
+  }
+  m = /\b(?:wraps?|tortil\w*)\b/i.test(s) && s.match(/\b(\d{1,2})\s*[xX×]\s*\d{2}\s*cm\b/i);
+  if (m) return { unidade_base: 'un', formato_valor: num(m[1]) };
+  m = s.match(/\b(?:lata|tp)\s*(20|25|33|50)\s*$/i);
+  if (m) return { unidade_base: 'L', formato_valor: num(m[1]) / 100 };
 
   // 4b) Pacotes por CONTAGEM (ovos, dúzias) → normaliza a €/unidade, para
   // comparar pacotes de 6/12/18/24 entre lojas de forma justa.
@@ -147,6 +179,31 @@ export function precoPorBase({ preco_liquido, quantidade = 1 }, formato, unidade
   const pack = contagemDoFormato(formato);
   const n = pack ? pack * (Number.isInteger(q) && q > 1 && q < pack ? q : 1) : q;
   return n > 0 ? round4(liq / n) : null;
+}
+
+// "LEITE 6*1L", "1LT*6", "AGUA 6X1,5L": a linha é UMA embalagem, mas quem compra leva 6 garrafas —
+// cada uma é o próprio produto, que também se vende solto. (As minis "6X200ML" não: ali o produto é
+// o pacote.) Devolve quantas vêm na embalagem, ou 1.
+export function pecasSoltas(descricao) {
+  const s = String(descricao || '');
+  let m = s.match(/\b(\d{1,2})\s*[x×X*]\s*(\d(?:[.,]\d+)?)\s*(?:lt|l)\b/i);
+  let n = m && num(m[1]), litros = m && num(m[2]);
+  if (!m) {
+    m = s.match(/\b(\d(?:[.,]\d+)?)\s*(?:lt|l)\s*(?:[x×X*]\s*(\d{1,2})|\s(6))(?![\d.,])\b/i);
+    n = m && num(m[2] || m[3]); litros = m && num(m[1]);
+  }
+  return m && n >= 2 && n <= 24 && litros >= 0.9 ? n : 1;
+}
+
+// Igual, mas também quando o talão só diz "LEITE MEIO GORDO 5,16" e a auto-correção já deduziu que são
+// 6 L (ppb_inferido). `pago` = preço de UMA embalagem, com IVA. Só líquidos em garrafa/pacote de ~1 L.
+export function pecasDaLinha({ descricao, pago, ppb, inferido, unidade, formato }) {
+  const n = pecasSoltas(descricao);
+  if (n > 1 || !Number(inferido) || unidade !== 'L' || !(Number(ppb) > 0)) return n;
+  const fv = Number(formato) || 1;
+  const q = Number(pago) / Number(ppb) / fv;
+  const r = Math.round(q);
+  return fv >= 0.9 && fv <= 2 && r >= 2 && r <= 24 && Math.abs(q - r) < 0.03 ? r : 1;
 }
 
 // Nº de peças da embalagem que a própria linha declara (ou null).

@@ -501,3 +501,12 @@ Regra do dono: classifica-se o **produto em si**, não o que foi comprado. "Crem
 - **Na lista**, o tipo vence a secção do SKU comprado. **No SKU** (`grupoDe`) só a categoria de loja "Congelados" passa à frente, porque é o estado físico.
 - **Convenções:** fruta seca, frutos secos, sementes e especiarias = mercearia; pastelaria individual e salgados de balcão = padaria; bolos e tartes = doces; gelados, gelo e pizza = congelados; "atum" sozinho = lata (mercearia).
 - **Testes:** `tiposProduto.test.mjs` e o golden. Auditoria feita sobre os 807 SKUs.
+
+### Auditoria de preços e unidades das compras (2026-12-16)
+Revistas as 2.387 linhas compradas. Regras que ficaram (gerais, com testes em `unidadeCaixa`/`normalize`):
+- **Pack de garrafas = N unidades soltas** (`pecasDaLinha`, `formato.js`): "LEITE 6*1L 5,16" continua com `quantidade`=1 (uma embalagem, contrato da extração), mas a lista e o talão mostram 6 × 0,86. Só peças de ≥0,9 L; as minis (6×200 ml) são um pacote. Sem "6×" no nome, usa-se o €/L já deduzido. Ovos contam-se em dúzias (caixa de 24 = 2).
+- **Contagens que passaram a ser lidas:** `1LT*6`, `10 CAP`, rolos `9R`/`4R 2F`/`2=4`, wraps `6X25 CM`, `120+30G`, `LATA 33`. Papel higiénico e rolos sem nº de rolos ficam SEM preço por unidade.
+- **Peso que não é peso:** valor copiado para o peso ("3,37 kg" = 3,37 €) ignora-se; "16,000 X 0,15" são 16 pães.
+- **Auto-correção de packs** não mexe em doses < 0,5 com tamanho impresso.
+- **Preço por embalagem da Makro** na lista passa a incluir o IVA, como o €/base já incluía.
+- ⚠️ Não recalcular o €/base de todas as linhas às cegas: ~170 têm valor conferido/deduzido que as regras sozinhas apagariam.

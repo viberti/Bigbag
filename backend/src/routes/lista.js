@@ -12,6 +12,7 @@ import { getPool } from '../db.js';
 import { grupoDeTexto, grupoDeNome, grupoPorTipo, tokenCasa, tokenCanon, singularizar, chaveItemLista, norm, tipoConsumidor, TIPOS_NOME, nomeSemMarca, marcaEhTipo } from '../normaliza/categoria.js';
 import { classificarPorCatalogo } from '../normaliza/classificarCatalogo.js';
 import { marcaDeterministica } from '../normaliza/marca.js';
+import { pecasDaLinha } from '../normaliza/formato.js';
 import { aplicarPrecoCatalogo, aplicarSeccaoCatalogo } from '../normaliza/referenciaCatalogo.js';
 import { pesoPelaImagem, versaoPesoImg } from '../ingest/pesoImagem.js';
 import { chatCompletion } from '../openrouter.js';
@@ -81,19 +82,37 @@ async function carregarSkus(pool) {
   return skus;
 }
 
+// Preço pago por embalagem. O grossista (precos_com_iva=0) imprime sem IVA → soma-se, como no €/base.
+const IVA = 'IF(f.precos_com_iva = 0 AND i.taxa_iva IS NOT NULL, 1 + i.taxa_iva, 1)';
+const PU = `i.preco_unitario * ${IVA} / GREATEST(i.quantidade,1)`;
+const COLS_PECAS = `i.descricao_original AS descr, i.ppb_inferido AS inf, s.formato_valor AS fv, s.nome_canonico AS sku_nome,
+  i.preco_liquido * ${IVA} / GREATEST(i.quantidade,1) AS pago_emb`;
+// Quantas unidades DA LISTA traz uma embalagem: "LEITE 6*1L" = 6 leites; ovos contam-se em dúzias
+// (caixa de 24 = 2, de 18 = 1,5).
+function pecasNaLista(r) {
+  if (r.unidade === 'un' && unidadeVenda(r.sku_nome) && Number(r.ppb) > 0 && Number(r.pago_emb) > 0) {
+    return Math.round((Number(r.pago_emb) / Number(r.ppb) / 12) * 24) / 24 || 1;
+  }
+  return pecasDaLinha({ descricao: r.descr, pago: r.pago_emb, ppb: r.ppb, inferido: r.inf, unidade: r.unidade, formato: r.fv });
+}
+const porPeca = (r) => { if (r.pu != null) r.pu = Number(r.pu) / pecasNaLista(r); return r; };
+
 // Hábitos de compra por SKU: nº de idas em que apareceu e unidades por ida.
 // Base do "produto sugerido" e da "quantidade habitual" da lista inteligente.
 async function habitosDosSkus(pool, skuIds) {
   if (!skuIds.length) return new Map();
   const ph = skuIds.map(() => '?').join(',');
   const [hist] = await pool.query(
-    `SELECT i.sku_id, i.fatura_id, SUM(GREATEST(i.quantidade,1)) AS q
-       FROM item i WHERE i.sku_id IN (${ph}) AND i.is_non_product = 0
-      GROUP BY i.sku_id, i.fatura_id`, skuIds);
+    `SELECT i.sku_id, i.fatura_id, GREATEST(i.quantidade,1) AS q, i.preco_por_base AS ppb, s.unidade_base AS unidade, ${COLS_PECAS}
+       FROM item i JOIN fatura f ON f.id = i.fatura_id JOIN sku_normalizado s ON s.id = i.sku_id
+      WHERE i.sku_id IN (${ph}) AND i.is_non_product = 0`, skuIds);
   const habito = new Map(); // sku_id → {idas, soma}
+  const idas = new Set();
   for (const r of hist) {
     const h = habito.get(r.sku_id) || { idas: 0, soma: 0 };
-    h.idas++; h.soma += Number(r.q) || 1;
+    const ida = `${r.sku_id}|${r.fatura_id}`;
+    if (!idas.has(ida)) { idas.add(ida); h.idas++; }
+    h.soma += (Number(r.q) || 1) * pecasNaLista(r); // "LEITE 6*1L" = 6 leites, não 1
     habito.set(r.sku_id, h);
   }
   return habito;
@@ -199,8 +218,8 @@ async function resolverComHistorico(pool, itens, mercado, opts) {
 // enganador; com qtd>1, 11 pães a €0,15 apareciam como €1,65. Achado 2026-06-13,
 // talão Makro. Correção de fundo (semântica da coluna) anotada p/ sessão de ingestão.
   const [rows] = await pool.query(
-    `SELECT sku_id, ppb, pu, unidade, loja, data, pef FROM (
-       SELECT i.sku_id, i.preco_por_base AS ppb, i.preco_unitario/GREATEST(i.quantidade,1) AS pu, s.unidade_base AS unidade, COALESCE(l.cadeia,l.nome) AS loja,
+    `SELECT sku_id, ppb, pu, descr, inf, fv, sku_nome, pago_emb, unidade, loja, data, pef FROM (
+       SELECT i.sku_id, i.preco_por_base AS ppb, ${PU} AS pu, ${COLS_PECAS}, s.unidade_base AS unidade, COALESCE(l.cadeia,l.nome) AS loja,
               i.peso_em_falta AS pef,
               f.data_compra AS data, ROW_NUMBER() OVER (PARTITION BY i.sku_id ORDER BY f.data_compra DESC, i.id DESC) AS rn
          FROM item i JOIN fatura f ON f.id=i.fatura_id JOIN loja l ON l.id=f.loja_id JOIN sku_normalizado s ON s.id=i.sku_id
@@ -211,16 +230,16 @@ async function resolverComHistorico(pool, itens, mercado, opts) {
   let noMercado = new Map();
   if (mercado) {
     const [mrows] = await pool.query(
-      `SELECT sku_id, ppb, pu, unidade FROM (
-         SELECT i.sku_id, i.preco_por_base AS ppb, i.preco_unitario/GREATEST(i.quantidade,1) AS pu, s.unidade_base AS unidade,
+      `SELECT sku_id, ppb, pu, descr, inf, fv, sku_nome, pago_emb, unidade FROM (
+         SELECT i.sku_id, i.preco_por_base AS ppb, ${PU} AS pu, ${COLS_PECAS}, s.unidade_base AS unidade,
                 ROW_NUMBER() OVER (PARTITION BY i.sku_id ORDER BY f.data_compra DESC, i.id DESC) AS rn
            FROM item i JOIN fatura f ON f.id=i.fatura_id JOIN loja l ON l.id=f.loja_id AND COALESCE(l.cadeia,l.nome)=? JOIN sku_normalizado s ON s.id=i.sku_id
           WHERE i.sku_id IN (${ph}) AND i.is_non_product=0 AND i.is_clearance=0 AND (i.preco_por_base IS NOT NULL OR i.preco_unitario IS NOT NULL)
        ) t WHERE t.rn=1`, [mercado, ...ids]);
-    noMercado = new Map(mrows.map((r) => [r.sku_id, r]));
+    noMercado = new Map(mrows.map((r) => [r.sku_id, porPeca(r)]));
   }
   const recentePorSku = new Map(); // sku_id → [{ppb, pu, unidade, loja}]
-  for (const r of rows) (recentePorSku.get(r.sku_id) || recentePorSku.set(r.sku_id, []).get(r.sku_id)).push(r);
+  for (const r of rows.map(porPeca)) (recentePorSku.get(r.sku_id) || recentePorSku.set(r.sku_id, []).get(r.sku_id)).push(r);
   // HÁBITOS da casa (lista inteligente, fase 1): por SKU casado, em quantas idas
   // foi comprado e quantas unidades por ida. Alimenta o "produto sugerido" (o que
   // ESTA casa compra quando escreve "iogurte"), o nº de opções (abre o seletor de
@@ -574,14 +593,14 @@ listaRouter.get('/variantes', async (req, res) => {
     const habito = await habitosDosSkus(pool, ids);
     // preço mais recente por SKU (€/base quando há; senão preço de embalagem)
     const [prec] = await pool.query(
-      `SELECT sku_id, ppb, pu, unidade, loja FROM (
-         SELECT i.sku_id, i.preco_por_base AS ppb, i.preco_unitario/GREATEST(i.quantidade,1) AS pu, s.unidade_base AS unidade,
+      `SELECT sku_id, ppb, pu, descr, inf, fv, sku_nome, pago_emb, unidade, loja FROM (
+         SELECT i.sku_id, i.preco_por_base AS ppb, ${PU} AS pu, ${COLS_PECAS}, s.unidade_base AS unidade,
                 COALESCE(l.cadeia,l.nome) AS loja,
                 ROW_NUMBER() OVER (PARTITION BY i.sku_id ORDER BY f.data_compra DESC, i.id DESC) AS rn
            FROM item i JOIN fatura f ON f.id=i.fatura_id JOIN loja l ON l.id=f.loja_id JOIN sku_normalizado s ON s.id=i.sku_id
           WHERE i.sku_id IN (${ph}) AND i.is_non_product=0 AND i.is_clearance=0
        ) t WHERE rn = 1`, ids);
-    const precoPorSku = new Map(prec.map((r) => [r.sku_id, r]));
+    const precoPorSku = new Map(prec.map((r) => [r.sku_id, porPeca(r)]));
     // foto de catálogo por SKU (via EAN das compras) — escolher com os olhos. Em DOIS passos INDEXADOS
     // (idx_ean) em vez de um JOIN com OR+COLLATE sobre 506k linhas (era ~2,3 s → ~10 ms): 1) os EANs
     // comprados por SKU; 2) a imagem por `ean IN (literais)` (sem conflito de colação — são literais, não

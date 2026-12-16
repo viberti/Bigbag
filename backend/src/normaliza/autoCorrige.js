@@ -10,6 +10,7 @@
 // é confiante (cai a ≤tolerância da mediana). A mediana exige ≥4 observações
 // (senão não é fiável). Nunca toca em itens já inferidos (evita realimentação).
 import { getPool } from '../db.js';
+import { extrairFormato } from './formato.js';
 
 const PACKS = [2, 3, 4, 6, 8, 10, 12, 24];
 const round4 = (v) => Math.round(v * 10000) / 10000;
@@ -52,6 +53,9 @@ export async function autoCorrigirOutliers(
     if (!m || m <= 0) continue;
     const ppb = Number(it.ppb);
     const racio = ppb / m;
+    // Dose individual com o tamanho impresso ("SUMO LARANJA 330ML 1,99"): o €/L alto é mesmo assim.
+    const fmt = extrairFormato(it.descr);
+    if (racio >= fator && fmt.unidade_base !== 'un' && fmt.unidade_base === it.un && fmt.formato_valor < 0.5) continue;
     if (racio >= fator) {
       // outlier ALTO → tentar pack
       let melhor = null;

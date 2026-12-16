@@ -1,7 +1,7 @@
 // Preço por unidade de produtos em caixa (cápsulas, ovos, sacos) e regras do €/base.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { extrairFormato, precoPorBase, vendidoEmCaixa, comparaPorUnidade } from '../src/normaliza/formato.js';
+import { extrairFormato, precoPorBase, vendidoEmCaixa, comparaPorUnidade, pecasSoltas, pecasDaLinha } from '../src/normaliza/formato.js';
 import { calcularPpb } from '../src/normaliza/ppb.js';
 import { decidirUnidadeBase } from '../src/normaliza/matcher.js';
 import { conteudoDoCatalogo } from '../src/normaliza/conteudo.js';
@@ -40,4 +40,34 @@ test('conteúdo vindo do catálogo: "1un" é omissão; desacordo não decide', (
   assert.equal(conteudoDoCatalogo([{ formato: '1un', nome: 'Cápsulas Bocage' }, { formato: '30un', nome: 'Bocage 30un' }]).valor, 30);
   assert.equal(conteudoDoCatalogo([{ formato: '1un', nome: 'Cápsulas' }]), null);
   assert.equal(conteudoDoCatalogo([{ formato: '30un', nome: '' }, { formato: '10un', nome: '' }]), null);
+});
+
+test('contagens e packs que o talão escreve à sua maneira (auditoria de preços 2026-12-16)', () => {
+  const casos = [
+    ['LT UHT MG 1LT*6 MIMOSA', 'L', 6], ['SUMO 200ML X4', 'L', 0.8], ['FIAMB PER EXT FF 120+30G IZIDO', 'kg', 0.15],
+    ['CAFE NICOLA DESCAFEINADO 10 CAP', 'un', 10], ['ROLO COZINHA CONTINENTE 4R 2F', 'un', 4], ['PAP HIG 3F SCOT 9R', 'un', 9],
+    ['PAPEL HIG. CNT 3F DECORADO 12R', 'un', 12], ['ROLO COZ CNT COMPACTO 2=4 2F', 'un', 4], ['PAP.HIG.AMOOS 3FOL. PACK 18-36', 'un', 36],
+    ['WRAPS CLASSIC 6X25 CM', 'un', 6], ['CERV.C/ALC.CARLSBERG LATA 33', 'L', 0.33],
+    // não confundir
+    ['ARROZ 0,597 kg x 6,59', 'kg', 0.597], ['TOALHA 30X40 CM', 'un', 1], ['VELA 9R', 'un', 1], ['PAO 12-18', 'un', 1],
+    ['CAPA CHUVA 2', 'un', 1], ['LATA 33 GR', 'kg', 0.033],
+  ];
+  for (const [d, u, v] of casos) assert.deepEqual([extrairFormato(d).unidade_base, extrairFormato(d).formato_valor], [u, v], d);
+});
+test('papel higiénico sem nº de rolos não finge que o pacote é um rolo', () => {
+  assert.equal(linha({ nome_canonico: 'Papel Higiénico 4 Folhas', descricao_original: 'PAPEL HIGIÉNICO 4 FO', preco_liquido: 3.25 }), null);
+  assert.equal(vendidoEmCaixa('Papel Higiénico Húmido'), false);
+  assert.equal(vendidoEmCaixa('Papel Vegetal'), false);
+});
+test('pack de leite/água = N unidades soltas; minis e garrafões não', () => {
+  for (const [d, n] of [['LEITE M/GORDO CNT 6*1L (R)', 6], ['LT UHT MG 1LT*6 MIMOSA', 6], ['LT UHT MG 1LT 6 AGROS', 6], ['AGUA LUSO 6X1,5L', 6],
+    ['LEITE UHT 3*200ML', 1], ['S100% LARAN PD6X20CL', 1], ['LEITE MEIO GORDO', 1], ['LIXIVIA 2L', 1], ['MARTINI BIANCO 1 LT', 1], ['CERV.CORONITA 6 X 21CL', 1]])
+    assert.equal(pecasSoltas(d), n, d);
+});
+test('leite sem "6x" no nome: as 6 garrafas vêm do €/L já deduzido', () => {
+  const l = { descricao: 'LEITE MEIO GORDO', pago: 5.16, ppb: 0.86, inferido: 1, unidade: 'L', formato: 1 };
+  assert.equal(pecasDaLinha(l), 6);
+  assert.equal(pecasDaLinha({ ...l, inferido: 0 }), 1);
+  assert.equal(pecasDaLinha({ ...l, pago: 0.86 }), 1);
+  assert.equal(pecasDaLinha({ ...l, unidade: 'kg', formato: 0.2, pago: 6.49, ppb: 8.1125 }), 1);
 });

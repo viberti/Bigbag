@@ -10,7 +10,7 @@ import { itensComprados } from './api.js';
 const KEY_CURSOR = 'bb_compras_cursor';
 const KEY_TS = 'bb_compras_sync_ts';
 const KEY_VER = 'bb_compras_ver';
-const VER = '1'; // INCREMENTAR → resync total (ex.: mudou a resolução de nome no servidor)
+const VER = '2'; // INCREMENTAR → resync total (ex.: mudou a resolução de nome no servidor)
 const INTERVALO_MS = 30 * 60 * 1000; // 30 min entre sincronizações automáticas
 
 // minúsculas + sem acentos → o match é insensível a acento/caixa ("cafe" acha "Café").

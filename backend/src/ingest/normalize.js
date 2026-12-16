@@ -54,9 +54,23 @@ export function normalizarItens(itens) {
     // linha em produtos EMBALADOS ("QJ FRS MONTIQJ 200G" → "1 kg x 0,92 EUR/kg"), e o €/kg ficava o
     // preço do pacote (queijo a 0,92 €/kg na lista). 1 kg exato com €/kg igual ao valor não é uma
     // pesagem, é o preço copiado → ignora-se; o €/kg vem do tamanho no nome (ou fica em falta).
-    const pesoFantasma = Number(it.peso_kg) === 1 && it.valor != null
-      && (it.preco_base_impresso == null || Math.abs(Number(it.preco_base_impresso) - Number(it.valor)) < 0.01);
-    if (it.peso_kg != null && Number(it.peso_kg) > 0 && !pesoFantasma) {
+    // O mesmo engano ao contrário (2026-12-16): o valor copiado para o peso ("FRANGO PEITO 3,37 €" →
+    // "3,37 kg", ou seja 1 €/kg). Sem €/kg impresso a confirmar, também não é pesagem.
+    const pesoFantasma = it.valor != null && (Number(it.peso_kg) === 1
+      ? it.preco_base_impresso == null || Math.abs(Number(it.preco_base_impresso) - Number(it.valor)) < 0.01
+      : it.preco_base_impresso == null && Math.abs(Number(it.peso_kg) - Number(it.valor)) < 0.005);
+    // "16,000 X 0,15" são 16 pães e não 16 kg: um peso certo ao grama, com preço que bate, é contagem.
+    const n = Number(it.peso_kg);
+    const pecasNoPeso = Number.isInteger(n) && n >= 2 && it.preco_base_impresso != null
+      && (Number(it.quantidade) || 1) === 1 && !/\bkg\b/i.test(desc)
+      && Math.abs(n * Number(it.preco_base_impresso) - valor) < 0.006;
+    // A mesma linha lida sem quantidade: 1 × 0,15 nunca dá 2,40 → são 16.
+    const u = Number(it.preco_unitario);
+    const porPreco = u > 0 && Math.abs(u * 100 - Math.round(u * 100)) < 1e-6 ? Math.round(valor / u) : 0;
+    if (pecasNoPeso) novo.quantidade = n;
+    else if ((Number(it.quantidade) || 1) === 1 && it.peso_kg == null && !Number(it.desconto_direto)
+      && porPreco >= 2 && porPreco <= 99 && Math.abs(porPreco * u - valor) < 0.005) novo.quantidade = porPreco;
+    if (it.peso_kg != null && n > 0 && !pesoFantasma && !pecasNoPeso) {
       const v = (n) => String(n).replace('.', ',');
       const base = it.preco_base_impresso != null ? ` x ${v(it.preco_base_impresso)} EUR/kg` : '';
       novo.linha_peso = `${v(it.peso_kg)} kg${base}`;

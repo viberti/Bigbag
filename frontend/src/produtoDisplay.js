@@ -40,7 +40,7 @@ export function agregarItensTalao(itens) {
   if (!Array.isArray(itens)) return [];
   const mapa = new Map(); const out = [];
   for (const it of itens) {
-    const qtd = Number(it.quantidade) || 1;
+    const qtd = (Number(it.quantidade) || 1) * (Number(it.pecas) || 1); // pack de 6 leites = 6
     const linha = Number(it.preco) || 0;
     const unit = qtd ? linha / qtd : linha;
     const key = [it.produto, it.ean || '', limparMarca(it.marca) || '', Math.round(unit * 100)].join('|');

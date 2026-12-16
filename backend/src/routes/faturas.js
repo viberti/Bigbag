@@ -9,6 +9,7 @@ import path from 'node:path';
 import { requireAuth } from '../auth.js';
 import { config } from '../config.js';
 import { getPool } from '../db.js';
+import { pecasDaLinha } from '../normaliza/formato.js';
 import { criarJob, processarJob, repetirJob } from '../ingest/filaNotas.js';
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024 } });
@@ -240,6 +241,8 @@ faturasRouter.get('/:id', requireAuth, async (req, res) => {
                  WHERE pe2.ean = COALESCE(i.ean, ident.ean) AND pe2.categoria IS NOT NULL AND pe2.categoria <> ''
                  ORDER BY pe2.id LIMIT 1)) AS categoria,
               i.descricao_original AS descricao_raw,
+              i.ppb_inferido, s.formato_valor,
+              i.preco_liquido * IF(f.precos_com_iva = 0 AND i.taxa_iva IS NOT NULL, 1 + i.taxa_iva, 1) / GREATEST(i.quantidade, 1) AS pago_emb,
               i.desconto_direto, i.is_clearance,
               (SELECT pe3.quantidade FROM produto_ean pe3
                  WHERE pe3.ean = COALESCE(i.ean, ident.ean) AND pe3.quantidade IS NOT NULL AND pe3.quantidade <> ''
@@ -273,6 +276,11 @@ faturasRouter.get('/:id', requireAuth, async (req, res) => {
         ORDER BY i.id`,
       [id],
     );
+    // "LEITE 6*1L 5,16" é uma embalagem no talão, mas são 6 leites a 0,86 €
+    for (const it of itens) {
+      it.pecas = pecasDaLinha({ descricao: it.descricao_raw, pago: it.pago_emb, ppb: it.preco_por_base, inferido: it.ppb_inferido, unidade: it.unidade_base, formato: it.formato_valor });
+      delete it.ppb_inferido; delete it.formato_valor; delete it.pago_emb;
+    }
     res.json({ nota, itens });
   } catch (e) {
     console.error('[faturas/:id] erro:', e.message);
