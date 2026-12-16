@@ -200,16 +200,3 @@ Avaliador: `scripts/avaliar_classificacao_catalogo.mjs` (cobertura/acordo/folhas
 3. **Confiança explícita em tudo o que é inferido** (`marca_origem`, confiança do match) — a UI diz o que leu vs o que adivinhou.
 4. **Redundância contra o ruído do VLM**: entre campos (IVA×categoria, EAN×descrição) e entre compras (voto maioritário).
 5. **O conhecimento cresce com o uso**: cada scan/aprovação alimenta `produto_nome`/dicionários — os ciclos virtuosos já existentes estendem-se às novas camadas.
-
-## Lista: secção e preço de itens nunca comprados (2026-12-16)
-
-Caso: "Creme de barbear" escrito à mão caía em *Outros* e *sem preço*.
-
-- **Secção pelo nome:** `ehHigiene` (`categoria.js`) reconhece higiene, beleza e limpeza por CLASSE de produto, antes da
-  palavra-cabeça ("Água de colónia" não é bebida). Auditado contra 33,5 mil alimentos: só marca artigos de limpeza mal rotulados.
-- **Secção pelo catálogo** (`referenciaCatalogo.js`): quando nem o nome nem o histórico a dizem, os produtos do mesmo tipo
-  (mesma cabeça + todas as palavras) votam no corredor onde a loja os arruma. Vota-se por secção, não pelo nome do corredor;
-  mínimo 4 produtos e 60% de consenso. O departamento manda sobre as palavras mais fundas do caminho.
-- **Preço aproximado** (mesma busca): mediana desses produtos, "~", nunca no histórico; sem consenso fica "sem preço".
-- **Casamento com o histórico:** uma raiz curta já não casa ("Granola" ≠ presunto "Gran Reserva") e comida não herda de
-  limpeza ("Vinagre" ≠ "Vinagre de Limpeza").

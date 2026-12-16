@@ -464,3 +464,16 @@ cuidadas, quase só Continente/Lidl/Pingo Doce, sobretudo PDFs). Num cenário p�
 - **O conteúdo aprende-se depois da compra:** `refrescarPpb` corre após cada talão, só em linhas sem €/base ou com o preço da embalagem.
 - "4*200" com ficha de 200 ml multiplica pelas 4 peças; "1OUN" = 10 un; "025 LT" = 0,25 L; "OVO … DZ" = 12.
 - Reparação do histórico: `scripts/corrigir_unidades.mjs` (ensaio por omissão; `--aplicar` grava e guarda cópia). Tetos conhecidos: feijão preto do Pingo Doce/Aldi, sacos do lixo sem contagem e Nicola Mundi ficam sem preço por unidade até alguém ler o código de barras.
+
+## Lista: secção e preço de itens nunca comprados (2026-12-16)
+
+Caso: "Creme de barbear" escrito à mão caía em *Outros* e *sem preço*.
+
+- **Secção pelo nome:** `ehHigiene` (`categoria.js`) reconhece higiene, beleza e limpeza por CLASSE de produto, antes da
+  palavra-cabeça ("Água de colónia" não é bebida). Auditado contra 33,5 mil alimentos: só marca artigos de limpeza mal rotulados.
+- **Secção pelo catálogo** (`referenciaCatalogo.js`): quando nem o nome nem o histórico a dizem, os produtos do mesmo tipo
+  (mesma cabeça + todas as palavras) votam no corredor onde a loja os arruma. Vota-se por secção, não pelo nome do corredor;
+  mínimo 4 produtos e 60% de consenso. O departamento manda sobre as palavras mais fundas do caminho.
+- **Preço aproximado** (mesma busca): mediana desses produtos, "~", nunca no histórico; sem consenso fica "sem preço".
+- **Casamento com o histórico:** uma raiz curta já não casa ("Granola" ≠ presunto "Gran Reserva") e comida não herda de
+  limpeza ("Vinagre" ≠ "Vinagre de Limpeza").
