@@ -675,8 +675,8 @@ function Lista({ go, back, destaque }) {
   }
   async function escolherVariante(it, v) { // seletor "N formas": concretiza o item na variante escolhida
     setVariantesItem(null);
-    setItens((xs) => xs.map((x) => (x.id === it.id ? { ...x, nome: v.nome } : x)));
-    await mudar({ op: 'nome', id: it.id, nome: v.nome }); carregar();
+    setItens((xs) => xs.map((x) => (x.id === it.id ? { ...x, nome: v.nome_lista || v.nome } : x)));
+    await mudar({ op: 'nome', id: it.id, nome: v.nome_lista || v.nome }); carregar();
   }
   async function remover(it) { // swipe-para-apagar (otimista; reverte se falhar)
     setItens((xs) => xs.filter((x) => x.id !== it.id));
@@ -914,11 +914,12 @@ function VariantesSheet({ it, onFechar, onEscolher }) {
         <div className="sheet-body">
           {vars == null ? <p className="empty">…</p> : vars.length === 0 ? <p className="empty">Sem variantes no histórico.</p>
             : vars.map((v) => (
-              <button className="var-row" key={v.sku_id} onClick={() => onEscolher(v)}>
+              <button className="var-row" key={v.id || v.sku_id} onClick={() => onEscolher(v)}>
                 {v.imagem ? <img className="var-img" src={v.imagem} alt="" loading="lazy" /> : <span className="var-img ph"><Ico name="usual" size={18} color="var(--ink-3)" /></span>}
                 <div className="hr-b">
                   <div className="hr-n">{nomeTalao(v.nome)}</div>
-                  <div className="hr-s">{v.idas}× comprado{v.loja ? ` · ${v.loja}` : ''}{v.preco != null ? ` · ${eur(v.preco)}${v.unidade ? `/${v.unidade}` : ''}` : ''}{v.tamanho ? ` · ${v.tamanho}` : ''}</div>
+                  {(v.marca || v.tamanho) && <div className="hr-m">{[v.marca && limparMarca(v.marca), fmtTamanho(v.tamanho)].filter(Boolean).join(' · ')}</div>}
+                  <div className="hr-s">{v.idas}× comprado{v.loja ? ` · ${v.loja}` : ''}{v.preco != null ? ` · ${eur(v.preco)}${v.unidade ? `/${v.unidade}` : ''}` : ''}</div>
                 </div>
                 <Ico name="chevron" size={16} stroke={2.4} color="var(--ink-3)" />
               </button>

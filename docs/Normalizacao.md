@@ -522,3 +522,9 @@ O histórico e os talões mantêm o nome completo. "PACK 18-36" de papel higién
 `src/precoVariantes.js`: se nada ali se vende solto, todas mostram o preço de uma embalagem (com o tamanho quando o talão o
 diz); se há algo pesado ao balcão (≥30% das compras com "x kg × €/kg"), todas as que têm €/kg conhecido mostram €/kg. Sem
 peso conhecido fica o preço da embalagem — nunca se inventa o €/kg. Ovos à dúzia.
+
+### Marca e tamanho nas "formas" (2026-12-16)
+`src/marcaCompra.js`: uma forma = produto + marca. A marca vem da COMPRA (ficha do EAN, senão o que o talão imprime), nunca do
+SKU, que por vezes junta marcas; sem marca, separa-se pela loja e não se inventa. Fruta, legumes e o que se pesa ao balcão ficam
+numa forma só. Escolher uma forma põe a marca no nome do item ("Ketchup Heinz") e o preço da lista passa a contar só as compras
+dessa marca (`RESOLVER_V` 16). Tamanho: valor pago ÷ €/base, senão a ficha.

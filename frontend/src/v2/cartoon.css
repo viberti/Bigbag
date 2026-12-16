@@ -412,6 +412,7 @@
 .v2 .var-row:active{transform:scale(.99)}
 .v2 .var-row .hr-b{flex:1;min-width:0}
 .v2 .var-row .hr-n{font:700 14px var(--font);color:var(--ink)}
+.v2 .var-row .hr-m{font:700 12px var(--font);color:var(--leaf-d);margin-top:1px}
 .v2 .var-row .hr-s{font:600 11.5px var(--font);color:var(--ink-3);margin-top:1px}
 .v2 .var-img{width:44px;height:44px;border-radius:10px;object-fit:contain;background:#fff;flex:0 0 auto}
 .v2 .var-img.ph{display:grid;place-items:center;background:var(--cream-2)}

@@ -1,0 +1,23 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { agruparFormas, marcaLimpa, tamanhoSimples } from '../src/marcaCompra.js';
+const r = (ls, j) => agruparFormas(ls, j).map((g) => `${g.marca}:${g.linhas.length}`);
+
+test('marcas diferentes são formas diferentes; sem marca separa-se pela loja (ketchup)', () => {
+  assert.deepEqual(r([{ loja: 'Mercadona' }, { loja: 'Lidl', marca: 'Heinz', impressa: true }, { loja: 'Lidl', marca: 'HEINZ', impressa: true }, { loja: 'Aldi' }]), ['null:1', 'Heinz:2', 'null:1']);
+});
+test('marca só pelo código de barras junta as compras sem código da mesma loja; marca impressa não', () => {
+  assert.deepEqual(r([{ loja: 'Lidl' }, { loja: 'Lidl', marca: 'Milbona' }]), ['Milbona:2']);
+  assert.deepEqual(r([{ loja: 'Mercadona' }, { loja: 'Mercadona', marca: 'Heineken', impressa: true }]), ['null:1', 'Heineken:1']);
+});
+test('fresco: uma forma só', () => assert.deepEqual(r([{ loja: 'A', marca: 'X' }, { loja: 'B' }], true), ['null:2']));
+test('marca que é o próprio produto ou só a loja não conta', () => {
+  assert.equal(marcaLimpa('Queijo Minas Frescal', 'Queijo Minas Frescal'), null);
+  assert.equal(marcaLimpa('Pinsa', 'Pinsa'), null);
+  assert.equal(marcaLimpa('Mercadona', 'Fiambre'), null);
+  assert.equal(marcaLimpa('Continente Equilíbrio', 'Skyr'), 'Continente');
+  assert.equal(marcaLimpa('Heinz', 'Ketchup'), 'Heinz');
+});
+test('tamanho só quando é um número com unidade', () => {
+  assert.equal(tamanhoSimples('250 g'), '250 g'); assert.equal(tamanhoSimples('500 g (2 x 250 g)'), null); assert.equal(tamanhoSimples(null), null);
+});

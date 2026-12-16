@@ -3,6 +3,7 @@
 // updates otimistas. Cada item guarda quem o adicionou e quem o riscou (cor do
 // membro na UI). Preços: melhor preço unitário das ÚLTIMAS 3 compras do produto
 // (e onde), + último preço no mercado selecionado (?mercado=) quando existe.
+import { agruparFormas, chaveMarca, marcarCompras } from '../marcaCompra.js';
 import { precosComparaveis } from '../precoVariantes.js';
 import { formaGeral, frescoGeral } from '../nomeGeral.js';
 import { Router } from 'express';
@@ -119,6 +120,19 @@ async function habitosDosSkus(pool, skuIds) {
   return habito;
 }
 
+const tamanhoDaCompra = (r) => precosComparaveis([r])[0].tamanho || r.tam_ean || null;
+// Todas as compras destes SKUs, mais recentes primeiro, com a marca e o preço por peça de CADA uma.
+async function comprasDosSkus(pool, ids) {
+  if (!ids.length) return [];
+  const [rows] = await pool.query(
+    `SELECT i.sku_id, i.fatura_id, i.ean, i.linha_peso AS lp, i.peso_em_falta AS pef, i.is_clearance AS saldo, GREATEST(i.quantidade,1) AS q,
+            i.preco_por_base AS ppb, ${PU} AS pu, ${COLS_PECAS}, s.unidade_base AS unidade, COALESCE(l.cadeia,l.nome) AS loja
+       FROM item i JOIN fatura f ON f.id=i.fatura_id JOIN loja l ON l.id=f.loja_id JOIN sku_normalizado s ON s.id=i.sku_id
+      WHERE i.sku_id IN (?) AND i.is_non_product=0 ORDER BY f.data_compra DESC, i.id DESC`, [ids]);
+  for (const r of rows) { r.pecas = pecasNaLista(r); r.pago_peca = Number(r.pago_emb) / r.pecas; porPeca(r); }
+  return marcarCompras(pool, rows);
+}
+
 // Resolve preço + GRUPO de cada item da lista. Carrega os SKUs uma vez (tabela
 // pequena), casa por tokens, e pede os preços recentes desses SKUs numa query só.
 export async function resolverItensLista(pool, itens, mercado, opts = {}) {
@@ -138,8 +152,21 @@ async function resolverComHistorico(pool, itens, mercado, opts) {
   mark('carregarSkus');
   const skuIdsPorItem = new Map();   // lista_id → Set(sku_id)
   const allSkuIds = new Set();
+  const comprasMarca = new Map();    // lista_id → compras da marca pedida no nome
   for (const it of itens) {
-    const matched = skusDoNome(it.nome, skus);
+    // MARCA detetada no nome (gazetteer determinístico) → o cliente mostra-a à
+    // parte, noutra cor (formato do talão: nome sem marca + marca destacada).
+    // GUARD marcaEhTipo: rejeita um TIPO/genérico apanhado como marca (ex.: "Fiambre da perna" →
+    // "Fiambre" NÃO é marca, é o produto; sem isto o nome virava "da perna" e a marca "Fiambre").
+    const md = (await marcaDeterministica(pool, it.nome).catch(() => null))?.marca || null;
+    it.marca = (md && !marcaEhTipo(md)) ? md : null;
+    let matched = skusDoNome(it.nome, skus);
+    // "Ketchup Heinz": o nome do SKU não traz a marca → casa sem ela, e só contam as compras DESSA marca
+    if (!matched.length && it.marca) {
+      const sem = skusDoNome(nomeSemMarca(it.nome, it.marca), skus);
+      const suas = (await comprasDosSkus(pool, sem.map((s) => s.id))).filter((r) => !r.saldo && chaveMarca(r.marca) === chaveMarca(it.marca));
+      if (suas.length) { comprasMarca.set(it.id, suas); matched = sem.filter((s) => suas.some((r) => r.sku_id === s.id)); }
+    }
     skuIdsPorItem.set(it.id, new Set(matched.map((s) => s.id)));
     for (const s of matched) allSkuIds.add(s.id);
     // GRUPO (ponto 3): do SKU casado (1.º com grupo definido); senão do NOME
@@ -152,14 +179,12 @@ async function resolverComHistorico(pool, itens, mercado, opts) {
     it.tamanho = null; // peso/volume da embalagem (linha de baixo, antes do preço)
     it.produto_sugerido = null; it.variantes_n = 0; it.qtd_habitual = null;
     it.unidade_venda = unidadeVenda(it.nome);
-    // MARCA detetada no nome (gazetteer determinístico) → o cliente mostra-a à
-    // parte, noutra cor (formato do talão: nome sem marca + marca destacada).
-    // GUARD marcaEhTipo: rejeita um TIPO/genérico apanhado como marca (ex.: "Fiambre da perna" →
-    // "Fiambre" NÃO é marca, é o produto; sem isto o nome virava "da perna" e a marca "Fiambre").
-    const md = (await marcaDeterministica(pool, it.nome).catch(() => null))?.marca || null;
-    it.marca = (md && !marcaEhTipo(md)) ? md : null;
   }
   mark('loop+marca');
+  for (const it of itens) { // marca pedida no nome: o tamanho é o da última compra dela, não um palpite do catálogo
+    const r = comprasMarca.get(it.id)?.find((x) => tamanhoDaCompra(x));
+    if (r) it.tamanho = tamanhoDaCompra(r);
+  }
   // PREÇO-FACTO POR EAN (dono, 2026-06-14, caso Picles do Aldi): o nome da lista
   // pode não casar o do talão ("Picles" vs "PICKLES"), mas o EAN liga DIRETO à
   // compra — duas fontes que faltavam: item.ean (talão Makro/Aldi) e
@@ -268,6 +293,8 @@ async function resolverComHistorico(pool, itens, mercado, opts) {
   // Por item: preferimos €/base (comparável) ao preço de embalagem. Só caímos para
   // a embalagem (pu) se NENHUM dos SKUs casados tiver ppb — evita misturar unidades.
   for (const it of itens) {
+    const suas = comprasMarca.get(it.id);
+    const recentes = (sid) => (suas ? suas.filter((r) => r.sku_id === sid).slice(0, 3) : recentePorSku.get(sid)) || [];
     let base = null, emb = null;  // {v, loja, unidade}
     const considera = (r, loja) => {
       // `pago` = preço por EMBALAGEM (preco_unitario/qtd) da mesma linha — o que se pagou por 1 item.
@@ -276,7 +303,7 @@ async function resolverComHistorico(pool, itens, mercado, opts) {
       else if (r.pu != null && num(r.pu) > 0) { if (!emb || num(r.pu) < emb.v) emb = { v: num(r.pu), loja, unidade: null, pago: num(r.pu) }; }
     };
     for (const sid of skuIdsPorItem.get(it.id) || []) {
-      for (const r of recentePorSku.get(sid) || []) considera(r, r.loja);
+      for (const r of recentes(sid)) considera(r, r.loja);
     }
     const esc = base || emb;
     if (esc) { it.melhor_preco = esc.v; it.melhor_loja = esc.loja; it.unidade_base = esc.unidade; it.preco_pago = esc.pago ?? null; }
@@ -286,7 +313,7 @@ async function resolverComHistorico(pool, itens, mercado, opts) {
       .map((sid) => ({ sid, h: habitoPorSku.get(sid) }))
       .filter((x) => x.h)
       .sort((a, b) => b.h.idas - a.h.idas);
-    it.variantes_n = compr.length;
+    it.variantes_n = suas ? 0 : compr.length; // com a marca pedida já não há o que escolher
     if (compr.length) {
       it.produto_sugerido = skuById.get(compr[0].sid)?.nome_canonico || null;
       it.qtd_habitual = Math.max(1, Math.round(compr[0].h.soma / compr[0].h.idas));
@@ -315,8 +342,8 @@ async function resolverComHistorico(pool, itens, mercado, opts) {
       // `pef` (peso_em_falta): o talão não trazia o peso → o "€/kg" dessa linha é o preço do pacote
       // dividido por 1 kg assumido (caso real: "Requeijão 1,03 €/kg", "Queijo 0,92 €/kg"). Não serve.
       const kg = (rs) => (rs || []).filter((r) => r.unidade === 'kg' && r.ppb != null && num(r.ppb) > 0 && !Number(r.pef));
-      let cand = kg(recentePorSku.get(pesoSid));
-      if (!cand.length) for (const sid of skuIdsPorItem.get(it.id) || []) cand = cand.concat(kg(recentePorSku.get(sid)));
+      let cand = kg(recentes(pesoSid));
+      if (!cand.length) for (const sid of skuIdsPorItem.get(it.id) || []) cand = cand.concat(kg(recentes(sid)));
       if (cand.length) {
         const m = cand.reduce((a, b) => (num(b.ppb) < num(a.ppb) ? b : a));
         it.melhor_preco = num(m.ppb); it.melhor_loja = m.loja; it.unidade_base = 'kg'; it.preco_pago = null;
@@ -335,7 +362,7 @@ async function resolverComHistorico(pool, itens, mercado, opts) {
       }
     }
     for (const sid of skuIdsPorItem.get(it.id) || []) {
-      const m = mercado ? noMercado.get(sid) : null;
+      const m = !mercado ? null : suas ? suas.find((r) => r.sku_id === sid && r.loja === mercado) : noMercado.get(sid);
       if (!m) continue;
       const mv = m.ppb != null ? num(m.ppb) : (m.pu != null ? num(m.pu) : null);
       const mu = m.ppb != null ? m.unidade : null;
@@ -591,61 +618,54 @@ listaRouter.get('/variantes', async (req, res) => {
     if (!matched.length) return res.json({ variantes: [] });
     const ids = matched.map((s) => s.id);
     const ph = ids.map(() => '?').join(',');
-    const habito = await habitosDosSkus(pool, ids);
-    // preço mais recente por SKU (€/base quando há; senão preço de embalagem)
-    const [prec] = await pool.query(
-      `SELECT sku_id, ppb, pu, descr, inf, fv, sku_nome, pago_emb, unidade, loja FROM (
-         SELECT i.sku_id, i.preco_por_base AS ppb, ${PU} AS pu, ${COLS_PECAS}, s.unidade_base AS unidade,
-                COALESCE(l.cadeia,l.nome) AS loja,
-                ROW_NUMBER() OVER (PARTITION BY i.sku_id ORDER BY f.data_compra DESC, i.id DESC) AS rn
-           FROM item i JOIN fatura f ON f.id=i.fatura_id JOIN loja l ON l.id=f.loja_id JOIN sku_normalizado s ON s.id=i.sku_id
-          WHERE i.sku_id IN (${ph}) AND i.is_non_product=0 AND i.is_clearance=0
-       ) t WHERE rn = 1`, ids);
-    const precoPorSku = new Map(prec.map((r) => [r.sku_id, porPeca(r)]));
-    // foto de catálogo por SKU (via EAN das compras) — escolher com os olhos. Em DOIS passos INDEXADOS
-    // (idx_ean) em vez de um JOIN com OR+COLLATE sobre 506k linhas (era ~2,3 s → ~10 ms): 1) os EANs
-    // comprados por SKU; 2) a imagem por `ean IN (literais)` (sem conflito de colação — são literais, não
-    // coluna vs coluna). `ean_inferido` largado de propósito (só 0,5% do catálogo e não trazia fotos aqui).
-    const imgPorSku = new Map();
-    const [paresSE] = await pool.query(
-      `SELECT DISTINCT sku_id, ean FROM item WHERE sku_id IN (${ph}) AND ean IS NOT NULL AND ean <> ''`, ids);
-    const eansV = [...new Set(paresSE.map((r) => String(r.ean)))];
-    if (eansV.length) {
-      const phe = eansV.map(() => '?').join(',');
-      const [imgs] = await pool.query(
-        `SELECT ean, MAX(imagem_url) AS img FROM catalogo_produto
-          WHERE ean IN (${phe}) AND imagem_url IS NOT NULL AND imagem_url <> '' GROUP BY ean`, eansV);
-      const imgPorEan = new Map(imgs.map((r) => [String(r.ean), r.img]));
-      for (const r of paresSE) { // 1.ª foto encontrada por SKU (a ordem dos pares não importa p/ a escolha)
-        if (!imgPorSku.has(r.sku_id)) { const im = imgPorEan.get(String(r.ean)); if (im) imgPorSku.set(r.sku_id, im); }
+    const todas = await comprasDosSkus(pool, ids);
+    const porSku = new Map();
+    for (const r of todas) (porSku.get(r.sku_id) || porSku.set(r.sku_id, []).get(r.sku_id)).push(r);
+    // Uma FORMA = produto + marca (marcaCompra.js): o ketchup da Mercadona não é o Heinz. Fruta, legumes e
+    // o que se pesa ao balcão ficam numa forma só (ali a marca não escolhe nada).
+    const formas = [];
+    for (const s of matched) {
+      const ls = porSku.get(s.id) || []; if (!ls.length) continue;
+      // SOLTO = pesado ao balcão ("0,432 kg x 2,5 EUR/kg") em boa parte das compras; o "1 kg" impresso num
+      // iogurte é tamanho, não pesagem.
+      const solto = ls[0].unidade === 'kg' && ls.filter((l) => /x/i.test(l.lp || '')).length / ls.length >= 0.3;
+      for (const g of agruparFormas(ls, solto || s.grupo === 'frutas')) {
+        const idas = new Set(g.linhas.map((l) => l.fatura_id)).size;
+        const unidades = g.linhas.reduce((t, l) => t + (Number(l.q) || 1) * l.pecas, 0);
+        formas.push({ s, g, solto, idas, unidades, ult: g.linhas.find((l) => !l.saldo) || g.linhas[0], kg: g.linhas.find((l) => l.unidade === 'kg' && Number(l.ppb) > 0 && !l.saldo) });
       }
     }
-    // só o que a casa já comprou; o preço sai na MESMA medida para todas (precoVariantes.js)
-    const compradas = matched.filter((s) => habito.get(s.id))
-      .sort((x, y) => habito.get(y.id).idas - habito.get(x.id).idas).slice(0, 8);
-    // SOLTO = pesado ao balcão ("0,432 kg x 2,5 EUR/kg") em boa parte das compras; o "1 kg" impresso num
-    // iogurte é tamanho, não pesagem. `ppb_kg` = €/kg mais recente conhecido (a última compra pode não o ter).
-    const [pesos] = await pool.query(
-      `SELECT i.sku_id, AVG(i.linha_peso LIKE '%x%' AND i.linha_peso IS NOT NULL) AS balcao,
-              SUBSTRING_INDEX(GROUP_CONCAT(i.preco_por_base ORDER BY f.data_compra DESC, i.id DESC), ',', 1) AS ppb_kg,
-              SUBSTRING_INDEX(GROUP_CONCAT(IF(i.preco_por_base IS NULL, NULL, COALESCE(l.cadeia, l.nome)) ORDER BY f.data_compra DESC, i.id DESC SEPARATOR '|'), '|', 1) AS loja_kg
-         FROM item i JOIN fatura f ON f.id = i.fatura_id JOIN loja l ON l.id = f.loja_id JOIN sku_normalizado s ON s.id = i.sku_id
-        WHERE i.sku_id IN (${ph}) AND i.is_non_product = 0 AND i.is_clearance = 0 AND s.unidade_base = 'kg' GROUP BY i.sku_id`, ids);
-    const pesoPorSku = new Map(pesos.map((r) => [r.sku_id, r]));
-    const precos = precosComparaveis(compradas.map((s) => {
-      const p = precoPorSku.get(s.id); const w = pesoPorSku.get(s.id);
-      return p && { ...p, ppb_kg: w?.ppb_kg, solto: Number(w?.balcao) >= 0.3, duzia: p.unidade === 'un' && !!unidadeVenda(p.sku_nome) };
-    }));
-    const variantes = compradas.map((s, i) => {
-        const h = habito.get(s.id);
-        return {
-          sku_id: s.id, nome: s.nome_canonico, idas: h.idas,
-          qtd_habitual: Math.max(1, Math.round(h.soma / h.idas)),
-          ...precos[i], // preco, unidade, tamanho
-          loja: (precos[i].unidade === 'kg' && pesoPorSku.get(s.id)?.loja_kg) || precoPorSku.get(s.id)?.loja || null, // a loja DESTE preço
-          imagem: imgPorSku.get(s.id) || null,
-        };
+    formas.sort((x, y) => y.idas - x.idas).splice(12);
+    // foto do catálogo pelo EAN desta forma — escolher com os olhos
+    const eansV = [...new Set(formas.flatMap((f) => f.g.linhas.map((l) => l.ean && String(l.ean))).filter(Boolean))];
+    const img = new Map();
+    if (eansV.length) {
+      const [imgs] = await pool.query("SELECT ean, MAX(imagem_url) AS img FROM catalogo_produto WHERE ean IN (?) AND imagem_url IS NOT NULL AND imagem_url <> '' GROUP BY ean", [eansV]);
+      for (const r of imgs) img.set(String(r.ean), r.img);
+    }
+    // o preço sai na MESMA medida para todas (precoVariantes.js)
+    const precos = precosComparaveis(formas.map((f) => ({ ...f.ult, ppb_kg: f.kg?.ppb, solto: f.solto, duzia: f.ult.unidade === 'un' && !!unidadeVenda(f.s.nome_canonico) })));
+    const variantes = [];
+    for (const [i, f] of formas.entries()) {
+      const p = precos[i]; const { marca } = f.g; const nome_s = f.s.nome_canonico;
+      // tamanho: o desta compra; senão o das outras compras desta forma, se foi sempre o mesmo
+      let tamanho = p.unidade ? null : (p.tamanho || f.ult.tam_ean);
+      if (!tamanho && !p.unidade) {
+        const ts = new Set(f.g.linhas.map(tamanhoDaCompra).filter(Boolean));
+        if (ts.size === 1) [tamanho] = ts;
+      }
+      // ao escolher, a marca vai no nome (a lista mostra-a à parte) — só se a lista a souber reconhecer de volta
+      const comMarca = marca && `${nome_s} ${marca}`;
+      const volta = comMarca && (await marcaDeterministica(pool, comMarca).catch(() => null))?.marca;
+      variantes.push({
+        id: `${f.s.id}|${chaveMarca(marca) || f.ult.loja}`, sku_id: f.s.id, nome: nome_s, marca, tamanho, idas: f.idas,
+        nome_lista: volta && chaveMarca(volta) === chaveMarca(marca) && nomeSemMarca(comMarca, marca) === nome_s ? comMarca : nome_s,
+        qtd_habitual: Math.max(1, Math.round(f.unidades / f.idas)),
+        preco: p.preco, unidade: p.unidade,
+        loja: (p.unidade === 'kg' && f.kg?.loja) || f.ult.loja || null, // a loja DESTE preço
+        imagem: f.g.linhas.map((l) => l.ean && img.get(String(l.ean))).find(Boolean) || null,
       });
+    }
     res.json({ variantes });
   } catch (e) {
     console.error('[lista/variantes] erro:', e.message);
@@ -822,7 +842,7 @@ async function montarLista(pool, mercado, lista, pais) {
 // compra nova (maxItemId: invalida os preços). É a base do 304.
 // Versão do RESOLVER: incrementar quando o cálculo derivado (preço/marca/tamanho)
 // muda de lógica — senão clientes com ETag antigo ficam em 304 sem ver o novo output.
-const RESOLVER_V = 15; // 15: higiene pelo nome + secção e preço aproximado do catálogo; 14: peso fantasma reparado; 13: €/kg de linhas sem peso (peso_em_falta) não conta; 12: peso↔preço coerente (€/kg em modo peso) + preço ≤0 ignorado + marca plausível; 11: guard marcaEhTipo (Fiambre não é marca); 10: EAN fabricante→embalado + peso à grelha 500g; 9: modo PESO derivado
+const RESOLVER_V = 16; // 16: marca no nome → só compras dessa marca; 15: higiene pelo nome + secção e preço aproximado do catálogo; 14: peso fantasma reparado; 13: €/kg de linhas sem peso (peso_em_falta) não conta; 12: peso↔preço coerente (€/kg em modo peso) + preço ≤0 ignorado + marca plausível; 11: guard marcaEhTipo (Fiambre não é marca); 10: EAN fabricante→embalado + peso à grelha 500g; 9: modo PESO derivado
 function listaSig(itens, mercado, maxItemId, lista = '') {
   const s = `${lista}|${mercado || ''}|${maxItemId || 0}|p${versaoPesoImg()}|r${RESOLVER_V}|` +
     itens.map((i) => `${i.id}:${i.quantidade}:${i.unidade || ''}:${i.qtd_medida || ''}:${i.estado}:${i.marcado_por || ''}:${i.ean || ''}:${i.nome}`).join(';');
