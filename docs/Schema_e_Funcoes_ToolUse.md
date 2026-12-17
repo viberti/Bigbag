@@ -580,3 +580,13 @@ Implementação inicial das 4 funções em `backend/src/queries.js`, com teste d
 - **`tendencia_precos`** — para cada produto com ≥2 observações de `preco_por_base` em datas diferentes, compara a 1ª e a última (via `FIRST_VALUE` em janelas asc/desc) e devolve a variação %, ordenado pelo maior movimento. Exclui clearance/não-produto/revisão. *"Ultimamente"* → o LLM passa `desde` ≈ 90 dias atrás. (Nota: alguns movimentos extremos refletem ruído de formato a montante, não preço real — é o sinal honesto da `preco_por_base`.)
 - **`comparar_lojas`** — para os produtos vistos em **≥2 cadeias**, compara o `preco_por_base` mais recente por cadeia ao mínimo; ordena as cadeias por **`vitorias_pct`** (% de produtos em que é a mais barata). O `premio_medio_pct` é **limitado a 100%/produto** para um outlier não dominar a média. Devolve `produtos_comparados` para o LLM assinalar amostras pequenas. Vazio se não houver produtos comparáveis (honesto).
 - **Modelo de consulta** (atual: `Conceito §4.7`). *Histórico:* era o `gemini-2.5-flash` (full), não o "lite" da mesma geração: o lite era inconsistente a chamar ferramentas (ora chamava, ora devolvia bolha vazia). A consulta é fração mínima do custo. Defensivas no loop: normalização do nome da ferramenta (modelos que prefixam `namespace.funcao`, ex. `default_api.detalhes_fatura`) e guarda anti-resposta-vazia.
+
+## `GET /api/lista/onde-ir` — a que mercado ir (2026-12-17)
+
+Módulo puro `normaliza/ondeIr.js`; `conselhoMercado` em `routes/lista.js` junta as compras e as promoções. Só leitura.
+
+- **Mercados:** os que a casa visitou ≥3 vezes em 6 meses.
+- **Preço de um item num mercado:** mediana das últimas 3 compras lá (12 meses), por kg/L/un com o mesmo tamanho de embalagem para todos; sem isso, o preço da embalagem. Marca pedida → só compras dessa marca. Liquidações e linhas sem peso não contam. Promoção em vigor entra se for mais barata do que o habitual.
+- **Nunca comprado lá:** conta o preço habitual e pesa 1 € (outra paragem). Preço 1,8× fora do habitual, ou comprado noutra unidade = outro produto: conta o habitual e não compara.
+- **Resposta:** `{ total_itens, com_dados, sem_dados[], mercados:[{ loja, total, tem, faltam, mais_barato, itens:[{ nome, custo, habitual, data, compara, promo | falta }] }], empate, dupla:{ lojas, total, poupa, a_mais } }`. Menos de 3 itens com preço → `mercados: []`.
+- **Prova (41 talões de out–dez 2026, escondendo as compras desse dia em diante):** erro mediano do total previsto 5,6%; 253 de 326 linhas a menos de 15% do pago. Mede o preço previsto nos produtos já comprados lá e comparáveis, não se o conselho é o melhor.

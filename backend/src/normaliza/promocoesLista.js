@@ -14,9 +14,11 @@ import { chaveMarca } from '../marcaCompra.js';
 
 export const DIAS_ANTES = 7;      // avisa de promoções que começam até daqui a uma semana
 export const MAX_DURACAO = 45;    // "promoção" de meses é o preço normal da loja
+const MENOS = 0.02;               // sai pelo menos 2% mais barato do que a casa paga (22,11 contra 22,14 é o mesmo preço)
+const MEDIDA_ERRADA = 0.2;        // 5 vezes mais barato: as medidas não são a mesma (fio dentário: 75 m contra 1 embalagem)
 const CADEIA = { aldi: 'Aldi', lidl: 'Lidl', pingodoce: 'Pingo Doce', continente: 'Continente' };
 // "com X" muda o produto (lixívia com detergente, pão com chouriço); "sem grainha/pele/espinha" não.
-const OUTRO_PRODUTO = /\b(com|sem(?! (?:grainha|pele|espinha|osso))|forma|queijo|chourico|detergente|preta|ralad[oa]s?|condensado|evaporado|po|vegetal|culinaria|bebe|infantil|solave[il]|soluvel|liquid[oa]s?|panad[oa]s?|recheado?a?s?|recheio|aromatizad[oa]s?|pre|cozid[oa]s?|frit[oa]s?|assad[oa]s?|fumad[oa]s?|congelad[oa]s?|mini|gato|cao|capsulas?|cevada|doce|biscoitos?|zero|light|biologic[oa]s?|bio|integral|sabor|para|molho|desfiad[oa]|preparad[oa]|especiarias|amido|tonica|creme|amendoim|achocolatad[oa]s?|proteinas?|chips|pedacos|crin(?:c)?kle|hamburguer|humid[oa]s?|passas?|torradas?|brioche|lo|rei|tudo|burrata|fuba|temperad[oa]s?)\b/g;
+const OUTRO_PRODUTO = /\b(com|sem(?! (?:grainha|pele|espinha|osso))|forma|queijo|chourico|detergente|preta|ralad[oa]s?|condensado|evaporado|po|vegetal|culinaria|bebe|infantil|solave[il]|soluvel|liquid[oa]s?|panad[oa]s?|recheado?a?s?|recheio|aromatizad[oa]s?|pre|cozid[oa]s?|frit[oa]s?|assad[oa]s?|fumad[oa]s?|congelad[oa]s?|mini|gato|cao|capsulas?|cevada|doce|biscoitos?|zero|light|biologic[oa]s?|bio|integral|sabor|para|molho|desfiad[oa]|preparad[oa]|especiarias|amido|tonica|creme|amendoim|achocolatad[oa]s?|proteinas?|proteic[oa]s?|chips|pedacos|crin(?:c)?kle|hamburguer|humid[oa]s?|passas?|torradas?|brioche|lo|rei|tudo|burrata|fuba|temperad[oa]s?)\b/g;
 
 // Estas só mudam o produto com uma certa cabeça: "pão de leite" não é pão, "chocolate de leite" é chocolate.
 const OUTRO_COM_CABECA = { pao: /\bleite\b/, peito: /\b(forno|fatiad[oa]s?|natural)\b/, champo: /\bseco\b/ };
@@ -53,8 +55,9 @@ const paraMostrar = (p, hoje) => ({
 });
 
 // Puro: promoções de tipos de produto que a casa já comprou, de QUALQUER marca (dono, 2026-12-16).
-// `comprados` = [{ nome (forma geral), grupo, idas, ppb, unidade_base }]. Ao contrário do aviso na lista,
-// mostra também as que não são mais baratas do que o habitual, mas diz quanto a casa paga.
+// `comprados` = [{ nome (forma geral), grupo, idas, ppb, unidade_base }], ppb = o que a casa paga normalmente.
+// Só conta como promoção o que sai mais barato do que isso (dono, 2026-12-17: "banana rosa" a 5,94 €/kg não é
+// promoção para quem paga 1,11 €/kg de banana). Sem €/kg|L|un comparável não dá para saber → não se mostra.
 export function promocoesDaCasa(comprados, promos, hoje) {
   const out = new Map();
   const porCabeca = new Map();
@@ -63,11 +66,14 @@ export function promocoesDaCasa(comprados, promos, hoje) {
     if (!valida(p, hoje)) continue;
     const meus = (porCabeca.get(p._cabeca ?? cabecaDe(p.nome)) || []).filter((c) => promoServe({ nome: c.nome, grupo: c.grupo }, p)).sort((a, b) => b.idas - a.idas);
     if (!meus.length) continue;
+    const ref = p.preco_por_base > 0 && p.unidade_base && meus.find((c) => c.unidade_base === p.unidade_base && c.ppb > 0);
+    if (!ref) continue;
+    const rz = p.preco_por_base / ref.ppb;
+    if (rz > 1 - MENOS || rz < MEDIDA_ERRADA) continue;
     const k = `${p.fonte}|${p.sku_fonte}`;
     if (out.has(k) && out.get(k).de <= p.valido_de) continue; // a mesma promoção em duas semanas: a mais próxima
-    const ref = p.preco_por_base > 0 && p.unidade_base && meus.find((c) => c.unidade_base === p.unidade_base && c.ppb > 0);
     out.set(k, { ...paraMostrar(p, hoje), compramos: meus[0].nome, idas: meus.reduce((s, c) => s + c.idas, 0),
-      pagamos: ref ? Number(ref.ppb) : null, por_base: ref ? Number(p.preco_por_base) : null, unidade_base: ref ? p.unidade_base : null });
+      pagamos: Number(ref.ppb), por_base: Number(p.preco_por_base), unidade_base: p.unidade_base });
   }
   // uma linha por tipo de produto e loja (65 vinhos tintos numa loja eram 65 linhas): fica a melhor, com quantas mais há
   const grupos = new Map();
@@ -75,7 +81,7 @@ export function promocoesDaCasa(comprados, promos, hoje) {
     const k = `${p.loja}|${p.comeca_depois}|${cabecaDe(p.compramos)}|${p.compramos}`;
     grupos.set(k, [...(grupos.get(k) || []), p]);
   }
-  const melhor = (a, b) => (b.por_base > 0) - (a.por_base > 0) || (a.por_base > 0 ? a.por_base - b.por_base : 0) || a.preco / a.antes - b.preco / b.antes;
+  const melhor = (a, b) => a.por_base - b.por_base || a.preco / a.antes - b.preco / b.antes;
   return [...grupos.values()].map((g) => ({ ...g.sort(melhor)[0], mais: g.length - 1 })).sort((a, b) => a.comeca_depois - b.comeca_depois || b.idas - a.idas || a.preco / a.antes - b.preco / b.antes);
 }
 
@@ -125,6 +131,18 @@ export async function versaoPromocoes(pool) {
   try { return (await promocoesAtuais(pool)).versao; } catch { return ''; }
 }
 
+// A melhor promoção EM VIGOR de cada loja para um item (conselho de mercado), com o preço por kg/L/un.
+export async function promocoesPorLoja(pool, it) {
+  const { promos, dia } = await promocoesAtuais(pool);
+  const hoje = promos.filter((p) => p.valido_de <= dia && p.preco_por_base > 0 && p.unidade_base);
+  return Object.keys(CADEIA).map((f) => {
+    const doItem = hoje.filter((p) => p.fonte === f);
+    const m = melhorPromo({ ...it, melhor_preco: null }, doItem, dia); if (!m) return null;
+    const o = doItem.find((p) => p.nome === m.nome && Number(p.preco) === m.preco && p.valido_ate === m.ate);
+    return o ? { ...m, por_base: Number(o.preco_por_base), unidade_base: o.unidade_base } : null;
+  }).filter(Boolean);
+}
+
 export async function aplicarPromocoes(pool, itens) {
   try {
     const { promos, dia } = await promocoesAtuais(pool);
@@ -132,7 +150,8 @@ export async function aplicarPromocoes(pool, itens) {
   } catch (e) { console.error('[lista] promoções:', e.message); } // aviso é extra: a lista nunca falha por ele
 }
 
-// Tudo o que a casa já comprou, na forma geral (sem marca nem tamanho) + o último €/kg|L|un fiável.
+// Tudo o que a casa já comprou, na forma geral (sem marca nem tamanho) + o €/kg|L|un que paga normalmente:
+// mediana das últimas 5 compras fiáveis.
 // O nome geral custa ~20 ms por produto → guarda-se; só os produtos novos se calculam de novo.
 let _casa = null; // { chave, promocoes: Promise }
 const _geral = new Map();
@@ -147,17 +166,18 @@ export async function promocoesCompradas(pool, generalizar) {
   return promocoes;
 }
 
+const mediana = (v) => { if (!v.length) return null; const s = [...v].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 async function calcularDaCasa(pool, generalizar, promos, dia) {
   const [skus] = await pool.query(
     `SELECT COALESCE(s.nome_simplificado, s.nome_canonico) AS nome, s.grupo, s.unidade_base, COUNT(DISTINCT i.fatura_id) AS idas,
             SUBSTRING_INDEX(GROUP_CONCAT(IF(i.is_clearance = 0 AND i.peso_em_falta = 0 AND i.preco_por_base > 0, i.preco_por_base, NULL)
-              ORDER BY f.data_compra DESC, i.id DESC), ',', 1) AS ppb
+              ORDER BY f.data_compra DESC, i.id DESC), ',', 5) AS ppbs
        FROM item i JOIN fatura f ON f.id = i.fatura_id JOIN sku_normalizado s ON s.id = i.sku_id
       WHERE i.is_non_product = 0 GROUP BY s.id`);
   const comprados = [];
   for (const s of skus) {
     if (!_geral.has(s.nome)) _geral.set(s.nome, await generalizar(pool, s.nome));
-    comprados.push({ ...s, nome: _geral.get(s.nome), idas: Number(s.idas), ppb: Number(s.ppb) || null });
+    comprados.push({ ...s, nome: _geral.get(s.nome), idas: Number(s.idas), ppb: mediana(String(s.ppbs || '').split(',').map(Number).filter((x) => x > 0)) });
   }
   return promocoesDaCasa(comprados, promos, dia);
 }

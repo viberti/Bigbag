@@ -5,6 +5,7 @@
 // NOTA (fase protótipo): copy PT-BR embutido como no handoff; passar por i18n depois.
 // ──────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { norm as normCat, singularizar, grupoDeNome, seccaoLista } from '../../../backend/src/normaliza/categoria.js';
 import { parseDia } from '../../../backend/src/normaliza/dia.js';
 import {
@@ -13,7 +14,7 @@ import {
   listarHistoricoProduto, registarHistoricoProduto, infoProduto, analiseProduto,
   avaliacaoPersonalizada, alternativasProduto, compararProdutos, consultarProdutoNome, consultarProdutoEan,
   listarPerfis, ativarPerfil, carregarPerfil, salvarSaude, matchFoto, vozParaProduto, buscarProduto, identificarProduto,
-  promocoesCasa, adicionarListaLote, vozParaLista, autocompleteProduto,
+  promocoesCasa, ondeIrLista, adicionarListaLote, vozParaLista, autocompleteProduto,
   adotarPorNome, definirPais, sugestoesLista, refeicoesLista, carregarHabituais, variantesLista,
   sugerirReceitas, avaliarReceita, receitasGostei,
   importarReceitaUrl, listarReceitasImportadas, apagarReceitaImportada,
@@ -442,15 +443,11 @@ function Promocoes({ back, promos = [] }) {
   const Linha = (p) => {
     const x = promoPartes(p); const tem = naLista.has(chave(p.compramos));
     return (
-      <div className="frow promo" key={`${p.loja}|${x.produto}|${p.de}`}>
-        <LojaLogo nome={p.loja} />
-        <div className="fb">
-          <div className="fn">{x.produto}</div>
-          <div className="fs">{x.loja} {x.quando}</div>
-          {x.comparar && <div className="fs">{x.comparar}</div>}
-          {p.mais > 0 && <div className="fs">{t(p.mais === 1 ? 'promo.mais1' : 'promo.mais', { n: p.mais, nome: p.compramos })}</div>}
-        </div>
-        <div className="promo-p"><span className="fp">{x.preco}</span><s>{x.antes}</s></div>
+      <div className="etq gr" key={`${p.loja}|${x.produto}|${p.de}`}>
+        <span className="etq-l"><LojaLogo nome={p.loja} size={26} />{x.loja}</span>
+        <span className="etq-n">{x.produto}</span>
+        <span className="etq-p"><b>{x.preco}</b><s>{x.antes}</s></span>
+        <span className="etq-s">{x.comparar && <>{x.comparar}<br /></>}{x.quando}{p.mais > 0 && <><br />{t(p.mais === 1 ? 'promo.mais1' : 'promo.mais', { n: p.mais, nome: p.compramos })}</>}</span>
         <button className={`promo-add ${tem ? 'on' : ''}`} disabled={tem} aria-label={t(tem ? 'promo.naLista' : 'promo.juntar', { nome: p.compramos })}
           onClick={() => juntar(p.compramos)}><Ico name={tem ? 'check' : 'plus'} size={18} stroke={2.6} /></button>
       </div>
@@ -466,8 +463,8 @@ function Promocoes({ back, promos = [] }) {
         {!promos.length && <p className="empty">{t('promo.vazio')}</p>}
         {lojas.length > 1 && <div className="promo-lojas">{[null, ...lojas].map((l) => (
           <button key={l || 'todas'} className={loja === l ? 'on' : ''} aria-pressed={loja === l} onClick={() => setLoja(l)}>{l || t('promo.todas')}</button>))}</div>}
-        {agora.length > 0 && <><div className="sec">{t('promo.agora')}</div>{agora.map(Linha)}</>}
-        {breve.length > 0 && <><div className="sec">{t('promo.breve')}</div>{breve.map(Linha)}</>}
+        {agora.length > 0 && <><div className="sec">{t('promo.agora')}</div><div className="prateleira">{agora.map(Linha)}</div></>}
+        {breve.length > 0 && <><div className="sec">{t('promo.breve')}</div><div className="prateleira">{breve.map(Linha)}</div></>}
       </div>
     </>
   );
@@ -638,10 +635,11 @@ function ItemLista({ it, cor, onApanhar, onRemover, onDelta, onDeltaMedida, qtd,
   const { dx, g, touch } = useSwipeDelete(() => onRemover(it));
   return (
     <div className="swrow" ref={innerRef}>
-      <div className="swrow-bg"><Ico name="close" size={18} /></div>
-      <div className={`item ${riscaCor ? 'risca' : ''} ${destaque ? 'novo' : ''}`} style={{ borderRight: `6px solid ${cor}`, transform: `translateX(${dx}px)`, transition: dx ? 'none' : 'transform .18s', '--risca-cor': riscaCor || 'transparent' }}
+      <div className="swrow-bg" style={{ visibility: dx ? 'visible' : 'hidden' }}><Ico name="close" size={18} /></div>
+      <div className={`item ${riscaCor ? 'risca' : ''} ${destaque ? 'novo' : ''}`} style={{ transform: `translateX(${dx}px)`, transition: dx ? 'none' : 'transform .18s', '--risca-cor': riscaCor || 'transparent' }}
         {...touch}
         title={it.adicionado_por ? `adicionado por ${it.adicionado_por}` : undefined}>
+        <span className="lquad" style={{ borderColor: cor }} onClick={() => { if (!g.current.horiz && !riscaCor) onApanhar(it, true); }} />
         <div className="ib" onClick={() => { if (g.current.horiz || riscaCor) return; onApanhar(it, true); }}>
           <div className="iname">{nomeTalao(it.nome)}</div>
           <div className="isub">{[it.marca && limparMarca(it.marca), fmtTamanho(it.tamanho), precoLista(it)].filter(Boolean).join(' · ')}</div>
@@ -669,9 +667,10 @@ function ItemCarrinho({ it, cor, riscoCor, onApanhar, onRemover, qtd }) {
   const { dx, g, touch } = useSwipeDelete(() => onRemover(it));
   return (
     <div className="swrow">
-      <div className="swrow-bg"><Ico name="close" size={18} /></div>
-      <div className="item done" style={{ borderRight: `6px solid ${cor}`, transform: `translateX(${dx}px)`, transition: dx ? 'none' : 'transform .18s' }}
+      <div className="swrow-bg" style={{ visibility: dx ? 'visible' : 'hidden' }}><Ico name="close" size={18} /></div>
+      <div className="item done" style={{ transform: `translateX(${dx}px)`, transition: dx ? 'none' : 'transform .18s' }}
         {...touch} onClick={() => { if (g.current.horiz) return; onApanhar(it, false); }}>
+        <span className="lquad ok" style={{ borderColor: cor, background: riscoCor }}><Ico name="check" size={14} stroke={3.4} color="#fff" /></span>
         <div className="ib">
           <div className="iname" style={{ textDecorationColor: riscoCor }}>{nomeTalao(it.nome)}</div>
           <span className="pickcart">{qtd(it)} · no carrinho de {it.marcado_por || '—'}</span>
@@ -921,12 +920,13 @@ function Lista({ go, back, destaque }) {
           )}
         </div>
         )}
+        {ativos.length > 0 && <OndeIr itens={ativos} />}
         {itens == null ? <p className="empty">…</p> : ativos.length === 0 && carrinho.length === 0 ? <EstadoVazioHabituais onAdd={addNome} onTodos={addTodosHabituais} />
-          : (<>
+          : (<div className="folha">
             {grupos.map((g) => (
               <React.Fragment key={g.s}>
                 <div className="sec">{g.s}</div>
-                {/* borda direita = cor de QUEM ADICIONOU. Tocar no nome APANHA;
+                {/* quadradinho = cor de QUEM ADICIONOU. Tocar no nome APANHA;
                     ARRASTAR para a direita apaga (swipe-to-delete). */}
                 {g.itens.map((it) => (
                   <ItemLista key={it.id} it={it} cor={corDe(it.adicionado_por)} qtd={qtdTxt}
@@ -944,7 +944,7 @@ function Lista({ go, back, destaque }) {
                   qtd={qtdTxt} onApanhar={apanhar} onRemover={remover} />
               ))}
             </>)}
-          </>)}
+          </div>)}
         {/* "Dá para cozinhar" vive no FIM da lista — não rouba espaço aos itens no topo */}
         {refeicoes.length > 0 && (
           <div className="disc-card recfim">
@@ -996,6 +996,74 @@ function Lista({ go, back, destaque }) {
       {habAberto && <HabituaisSheet onFechar={() => setHabAberto(false)} onAdd={addNome} />}
       {variantesItem && <VariantesSheet it={variantesItem} onFechar={() => setVariantesItem(null)} onEscolher={(v) => escolherVariante(variantesItem, v)} />}
     </>
+  );
+}
+
+// ONDE IR HOJE? — com esta lista, que mercado compensa (backend normaliza/ondeIr.js: talões da casa +
+// promoções em vigor, nunca o preço de catálogo). Faixa na lista → folha com a comparação.
+function OndeIr({ itens }) {
+  const [r, setR] = useState(null); const [aberto, setAberto] = useState(false);
+  // só volta a perguntar quando muda o que se compra, e depois de a lista sossegar
+  const chave = itens.filter((i) => !i._otimista).map((i) => `${i.id}:${i.nome}:${i.quantidade}:${i.qtd_medida || ''}`).sort().join('|');
+  useEffect(() => {
+    let vivo = true;
+    const tm = setTimeout(() => ondeIrLista().then((d) => vivo && setR(d)).catch(() => vivo && setR((x) => x || { mercados: [] })), 900);
+    return () => { vivo = false; clearTimeout(tm); };
+  }, [chave]);
+  if (r && !r.mercados.length) return null; // sem rede ou poucos produtos conhecidos: não aconselha
+  const m = r?.mercados[0];
+  return (
+    <>
+      <button className="irfaixa" disabled={!m} onClick={() => setAberto(true)}>
+        {m ? <span className="ir-logos"><LojaLogo nome={m.loja} size={42} />{r.empate && <LojaLogo nome={r.empate} size={42} />}</span> : <span className="jc-spin" />}
+        <span className="ir-t"><small>{t('ir.titulo')}</small>
+          <b>{m ? t(r.empate ? 'ir.empate' : 'ir.chamada', { loja: m.loja, outra: r.empate }) : t('ir.calculando')}</b>
+          {m && <span>{t('ir.resumo', { total: eur(m.total), tem: m.tem, n: r.com_dados })}</span>}</span>
+        {m && <i><Ico name="chevron" size={18} stroke={2.6} /></i>}
+      </button>
+      {aberto && m && createPortal(<OndeIrSheet r={r} onFechar={() => setAberto(false)} />, document.querySelector('.v2'))}
+    </>
+  );
+}
+function OndeIrSheet({ r, onFechar }) {
+  const [sel, setSel] = useState(r.mercados[0].loja);
+  const m = r.mercados.find((x) => x.loja === sel) || r.mercados[0];
+  const n = r.com_dados, d = r.dupla;
+  const la = m.itens.filter((x) => !x.falta), fora = m.itens.filter((x) => x.falta);
+  const nota = (x) => (x.promo ? t('ir.promo', { ate: String(x.promo.ate).slice(5, 10).split('-').reverse().join('/') })
+    : !x.compara ? t('ir.naoCompara') : Math.abs(x.custo - x.habitual) >= 0.05 ? t('ir.costuma', { v: eur(x.habitual) }) : null);
+  return (
+    <div className="sheet-bg" onClick={onFechar}>
+      <div className="sheet irsheet" onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-h"><b>{t('ir.titulo')}</b><button className="sheet-x" aria-label={t('lista.fechar')} onClick={onFechar}><Ico name="close" size={18} /></button></div>
+        <div className="sheet-body">
+          <div className="ir-loja">
+            <div className="ir-toldo" />
+            <div className="ir-cab"><LojaLogo nome={m.loja} size={58} /><div><b>{m.loja}</b><span><strong>{eur(m.total)}</strong> {t('ir.estimado')}</span></div></div>
+            <div className="ir-nums"><span><b>{m.tem}</b>/{n} {t('ir.tem')}</span><span><b>{m.mais_barato}</b> {t('ir.barato')}</span></div>
+            {r.empate && m === r.mercados[0] && <p>{t('ir.empateNota')}</p>}
+          </div>
+          <div className="sec">{t('ir.outros')}</div>
+          <div className="ir-lista">{r.mercados.map((x) => (
+            <button key={x.loja} className={x.loja === m.loja ? 'on' : ''} aria-pressed={x.loja === m.loja} onClick={() => setSel(x.loja)}>
+              <LojaLogo nome={x.loja} size={32} />
+              <span className="ir-b"><b>{x.loja}</b><span className="ir-barra"><em style={{ width: `${(x.tem / n) * 100}%` }} /></span><small>{t('ir.linha', { tem: x.tem, n })}</small></span>
+              <strong>{eur(x.total)}</strong>
+            </button>))}</div>
+          {d && <div className="ir-dupla"><span className="ir-logos">{d.lojas.map((l) => <LojaLogo key={l} nome={l} size={34} />)}</span>
+            <div><b>{t('ir.dupla', { a: d.lojas[0], b: d.lojas[1] })}</b><span>{[d.poupa > 0.05 && t('ir.duplaPoupa', { v: eur(d.poupa) }), d.a_mais > 0 && t('ir.duplaMais', { n: d.a_mais })].filter(Boolean).join(' · ')}</span></div></div>}
+          <div className="sec">{t('ir.noMercado', { loja: m.loja })}</div>
+          <div className="papel"><div className="papel-in">
+            {la.map((x) => <div className="lc" key={x.id}><span className="lc-t"><b>{nomeTalao(x.nome)}</b>{nota(x) && <span className={x.promo ? 'pr' : ''}>{nota(x)}</span>}</span><i className="lc-p" /><span className="lc-v">{eur(x.custo)}</span></div>)}
+            {fora.length > 0 && <div className="ir-fora">{t('ir.faltam')}</div>}
+            {fora.map((x) => <div className="lc fora" key={x.id}><span className="lc-t"><b>{nomeTalao(x.nome)}</b></span><i className="lc-p" /><span className="lc-v">{eur(x.habitual)}</span></div>)}
+            <div className="papel-tot"><span>{t('ir.estimado')}</span><b>{eur(m.total)}</b></div>
+          </div></div>
+          {r.sem_dados.length > 0 && <p className="ir-nota">{t('ir.semDados', { nomes: r.sem_dados.map(nomeTalao).join(', ') })}</p>}
+          <p className="ir-nota">{t('ir.nota')}</p>
+        </div>
+      </div>
+    </div>
   );
 }
 

@@ -442,6 +442,12 @@ export async function promocoesCasa() {
   if (!r.ok) throw new Error(`promocoes ${r.status}`);
   return (await r.json()).promocoes || [];
 }
+// Conselho: a que mercado ir com esta lista (talões da casa + promoções em vigor).
+export async function ondeIrLista() {
+  const r = await call('/api/lista/onde-ir');
+  if (!r.ok) throw new Error(`onde-ir ${r.status}`);
+  return r.json();
+}
 // Refeições possíveis com a lista atual (LLM cacheado por hash da lista).
 export async function refeicoesLista() {
   const r = await call('/api/lista/refeicoes');

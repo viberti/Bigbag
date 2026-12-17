@@ -256,6 +256,72 @@
 .v2 .lc-v{font:800 16px var(--disp);white-space:nowrap}
 .v2 .papel-tot{display:flex;justify-content:space-between;align-items:baseline;margin-top:5px;padding-top:10px;border-top:2px dashed #cdd3bf;font:600 13.5px var(--font);color:var(--ink-2)}
 .v2 .papel-tot b{font:800 21px var(--disp);color:var(--leaf-d)}
+/* LISTA — uma folha de caderno: linhas pautadas, quadradinho na cor de quem pediu */
+.v2 .folha{position:relative;margin:20px 0 8px;padding:18px 12px 14px 14px;background:#fffef8;border-radius:6px 6px 16px 16px;box-shadow:var(--sh-sm)}
+.v2 .folha::before{content:'';position:absolute;left:10px;right:10px;top:-9px;height:20px;background:radial-gradient(circle at 50% 14px,#7f9a72 0 3.5px,transparent 4px),linear-gradient(90deg,transparent calc(50% - 2px),#aebfa3 calc(50% - 2px) calc(50% + 2px),transparent calc(50% + 2px)) 0 0/100% 14px no-repeat;background-size:22px 100%,22px 14px;background-repeat:repeat-x}
+.v2 .folha .sec{padding:15px 0 3px;font-size:16px;color:#a8401f}
+.v2 .folha .sec::before{display:none}.v2 .folha .sec::after{display:none}
+.v2 .folha .sec.boughtsec{color:var(--ink-2);margin-top:14px}
+.v2 .folha .swrow{margin:0;border-bottom:1px solid #cfe0ea}
+.v2 .folha .swrow-bg{border-radius:4px}
+.v2 .folha .item{min-height:54px;padding:8px 0;gap:11px;border:0;border-radius:0;box-shadow:none;background:#fffef8}
+.v2 .folha .item.done{opacity:1}
+.v2 .folha .item.novo{animation:novoLinha 2.6s ease}
+@keyframes novoLinha{0%,25%{background:#f7e7ae}100%{background:#fffef8}}
+.v2 .folha .isub,.v2 .folha .pickcart{color:var(--ink-2);font-size:12.5px}
+.v2 .folha .ipromo{color:#a8401f}
+.v2 .folha .qty{gap:1px}
+.v2 .folha .qty button{width:36px;height:44px;border:0;background:none;font-size:21px}
+.v2 .lquad{width:23px;height:23px;flex:none;border:3px solid;border-radius:7px;display:grid;place-items:center}
+/* sugestões: papelinhos numa linha só, que desliza */
+.v2 .descob .disc-card{padding:10px 0 0;background:none;border:0;box-shadow:none}
+.v2 .descob .disc-h{margin-bottom:6px}
+.v2 .descob .disc-chips{flex-wrap:nowrap;overflow-x:auto;gap:9px;margin:0 -16px;padding:3px 16px 9px;scrollbar-width:none}
+.v2 .descob .disc-chips::-webkit-scrollbar{display:none}
+.v2 .descob .disc-chip{flex:none;min-height:42px;border-radius:3px 3px 12px 3px;background:#f7e7ae;box-shadow:0 2px 4px rgba(90,80,40,.18);white-space:nowrap}
+.v2 .descob .disc-chip:nth-child(3n+2){background:#cfe3b4}.v2 .descob .disc-chip:nth-child(3n){background:#f6cdbb}
+.v2 .disc-card.recfim{margin-top:18px;background:#f6cdbb;border:0;border-radius:18px;box-shadow:none;padding:14px 16px}
+.v2 .recfim .disc-rec{border-top-color:#e6ab94}
+/* ONDE IR HOJE? — fachada de loja com toldo */
+.v2 .irfaixa{display:flex;align-items:center;gap:13px;width:100%;min-height:74px;margin:8px 0 2px;padding:17px 14px 11px;border:0;border-radius:8px 8px 18px 18px;background:repeating-linear-gradient(90deg,#4f9a5b 0 18px,#f7fff2 18px 36px) 0 0/100% 9px no-repeat,#d9ebc6;color:var(--ink);text-align:left;cursor:pointer}
+.v2 .irfaixa:disabled{cursor:default}
+.v2 .ir-logos{display:flex;flex:none}.v2 .ir-logos>*+*{margin-left:-12px}
+.v2 .ir-t{flex:1;min-width:0}
+.v2 .ir-t small{display:block;font:700 12.5px var(--font);color:#3b6335}
+.v2 .ir-t b{display:block;font:800 19px/1.2 var(--disp)}
+.v2 .ir-t>span{font:600 12.5px var(--font);color:#4a5d40}
+.v2 .irfaixa i{display:grid;transform:rotate(-90deg);color:#3b6335}
+.v2 .irsheet{max-height:90vh;background:var(--cream)}
+.v2 .ir-loja{overflow:hidden;border-radius:10px 10px 18px 18px;background:#d9ebc6}
+.v2 .ir-toldo{height:24px;background:radial-gradient(circle at 50% 12px,#4f9a5b 0 12px,transparent 12.5px) 0 0/48px 24px,radial-gradient(circle at 50% 12px,#f7fff2 0 12px,transparent 12.5px) 24px 0/48px 24px,repeating-linear-gradient(90deg,#4f9a5b 0 24px,#f7fff2 24px 48px) 12px 0/100% 12px no-repeat}
+.v2 .ir-cab{display:flex;align-items:center;gap:14px;padding:8px 16px 12px}
+.v2 .ir-cab b{display:block;font:800 23px/1.2 var(--disp)}
+.v2 .ir-cab span{font:600 13.5px var(--font);color:#4a5d40}
+.v2 .ir-cab strong{font:800 18px var(--disp);color:var(--ink)}
+.v2 .ir-nums{display:flex;gap:20px;padding:0 16px 14px;font:600 13px var(--font);color:#4a5d40}
+.v2 .ir-nums b{font:800 17px var(--disp);color:var(--ink)}
+.v2 .ir-loja p{margin:0;padding:0 16px 14px;font:600 13px/1.4 var(--font);color:#4a5d40}
+.v2 .ir-lista button{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px 10px;border:0;border-bottom:1.5px solid #cfdcb9;background:none;color:var(--ink);text-align:left;cursor:pointer}
+.v2 .ir-lista button.on{background:#e6f0d8;border-radius:12px}
+.v2 .ir-b{flex:1;min-width:0}.v2 .ir-b b{font:700 14.5px var(--font)}
+.v2 .ir-b small{font:500 12.5px var(--font);color:var(--ink-2)}
+.v2 .ir-barra{display:block;height:7px;margin:4px 0 2px;border-radius:4px;background:#d5dec6;overflow:hidden}
+.v2 .ir-barra em{display:block;height:100%;border-radius:4px;background:var(--leaf)}
+.v2 .ir-lista strong{font:800 16px var(--disp);white-space:nowrap}
+.v2 .ir-dupla{display:flex;align-items:center;gap:13px;margin:14px 0 2px;padding:12px 14px;border-radius:16px;background:#f7dd9a}
+.v2 .ir-dupla b{display:block;font:800 15px var(--disp)}.v2 .ir-dupla div span{font:600 13px var(--font);color:#5f4a2c}
+.v2 .irsheet .lc{min-height:44px;cursor:default}.v2 .irsheet .lc-t .pr{color:#a8401f;font-weight:700}
+.v2 .irsheet .lc.fora{color:var(--ink-2)}
+.v2 .ir-fora{margin-top:8px;padding-top:11px;border-top:2px dashed #cdd3bf;font:700 13px var(--font);color:var(--ink-2)}
+.v2 .ir-nota{margin:10px 4px 0;font:500 12.5px/1.45 var(--font);color:var(--ink-2)}
+/* PROMOÇÕES — prateleira de etiquetas */
+.v2 .prateleira{display:grid;grid-template-columns:1fr 1fr;gap:12px 10px}
+.v2 .etq.gr{flex:auto;min-width:0;min-height:176px;padding:12px 10px 12px 28px;cursor:default}
+.v2 .etq.gr .etq-l{margin:0}
+.v2 .etq.gr .etq-n{height:auto;-webkit-line-clamp:3}
+.v2 .etq.gr:nth-child(4n+2),.v2 .etq.gr:nth-child(4n+3){background:#f6cdbb}.v2 .etq.gr:nth-child(4n){background:#f7dd9a}
+.v2 .etq-s{padding-right:42px;margin-top:auto;min-height:40px;font:600 12px/1.35 var(--font);color:#5f4a2c}
+.v2 .etq.gr .promo-add{position:absolute;right:9px;bottom:10px}
 /* MAIS — painel de consulta · quatro blocos de cor · linhas simples */
 .v2 .consulta{position:relative;overflow:hidden;margin:0 -16px;padding:16px 20px 20px;background:linear-gradient(160deg,#67b262,#3f7a3f);color:#f7fff2}
 .v2 .consulta .mkbig{position:absolute;right:-8px;top:-14px;opacity:.28}

@@ -16,7 +16,8 @@ import { classificarPorCatalogo } from '../normaliza/classificarCatalogo.js';
 import { marcaDeterministica } from '../normaliza/marca.js';
 import { pecasDaLinha } from '../normaliza/formato.js';
 import { aplicarPrecoCatalogo, aplicarSeccaoCatalogo } from '../normaliza/referenciaCatalogo.js';
-import { aplicarPromocoes, promocoesCompradas, versaoPromocoes } from '../normaliza/promocoesLista.js';
+import { ondeIr, REGRAS as REGRAS_IR } from '../normaliza/ondeIr.js';
+import { aplicarPromocoes, promocoesCompradas, promocoesPorLoja, versaoPromocoes } from '../normaliza/promocoesLista.js';
 import { pesoPelaImagem, versaoPesoImg } from '../ingest/pesoImagem.js';
 import { chatCompletion } from '../openrouter.js';
 import { config } from '../config.js';
@@ -126,7 +127,7 @@ const tamanhoDaCompra = (r) => precosComparaveis([r])[0].tamanho || r.tam_ean ||
 async function comprasDosSkus(pool, ids) {
   if (!ids.length) return [];
   const [rows] = await pool.query(
-    `SELECT i.sku_id, i.fatura_id, i.ean, i.linha_peso AS lp, i.peso_em_falta AS pef, i.is_clearance AS saldo, GREATEST(i.quantidade,1) AS q,
+    `SELECT i.sku_id, i.fatura_id, f.data_compra AS data, i.ean, i.linha_peso AS lp, i.peso_em_falta AS pef, i.is_clearance AS saldo, GREATEST(i.quantidade,1) AS q,
             i.preco_por_base AS ppb, ${PU} AS pu, ${COLS_PECAS}, s.unidade_base AS unidade, COALESCE(l.cadeia,l.nome) AS loja
        FROM item i JOIN fatura f ON f.id=i.fatura_id JOIN loja l ON l.id=f.loja_id JOIN sku_normalizado s ON s.id=i.sku_id
       WHERE i.sku_id IN (?) AND i.is_non_product=0 ORDER BY f.data_compra DESC, i.id DESC`, [ids]);
@@ -234,6 +235,7 @@ async function resolverComHistorico(pool, itens, mercado, opts) {
   // NOME "à talão": a marca já está resolvida (it.marca) e mostra-se à parte — tira-a
   // do nome (caso Tomilho/Mercadona: marca repetida no nome E na linha de baixo).
   for (const it of itens) if (it.marca && it.nome) it.nome = nomeSemMarca(it.nome, it.marca);
+  if (opts.skusPorItem) for (const [id, sids] of skuIdsPorItem) opts.skusPorItem.set(id, { sids, compras: comprasMarca.get(id) });
   if (!allSkuIds.size) return;
   const ids = [...allSkuIds];
   const ph = ids.map(() => '?').join(',');
@@ -822,6 +824,47 @@ listaRouter.get('/promocoes', async (req, res) => {
   } catch (e) {
     console.error('[lista/promocoes] erro:', e.message);
     res.status(500).json({ erro: 'Falha a carregar as promoções' });
+  }
+});
+
+// CONSELHO DE MERCADO: a que mercado ir com esta lista (normaliza/ondeIr.js). `ate` (só ensaio) = ignora
+// o que se comprou desse dia em diante.
+export async function conselhoMercado(pool, itens, { pais = 'PT', ate = null } = {}) {
+  const skusPorItem = new Map();
+  await resolverItensLista(pool, itens, null, { pais, skusPorItem });
+  const dia = ate || new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Lisbon' }).format(new Date());
+  const [ativas] = await pool.query(
+    `SELECT COALESCE(l.cadeia,l.nome) AS loja FROM fatura f JOIN loja l ON l.id=f.loja_id
+      WHERE f.data_compra > ? - INTERVAL 6 MONTH AND f.data_compra <= ? GROUP BY 1 HAVING COUNT(*) >= ?`, [dia, dia, REGRAS_IR.MIN_IDAS]);
+  const d = new Date(`${dia}T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() - REGRAS_IR.MESES);
+  const desde = d.toISOString().slice(0, 10);
+  const todas = await comprasDosSkus(pool, [...new Set([...skusPorItem.values()].flatMap((x) => [...x.sids]))]);
+  for (const it of itens) {
+    const x = skusPorItem.get(it.id);
+    it.compras = (x?.compras || todas.filter((r) => x?.sids.has(r.sku_id)))
+      .filter((r) => !Number(r.saldo) && r.data >= desde && (ate ? r.data < ate : true))
+      .map((r) => ({ loja: r.loja, data: r.data, ppb: Number(r.ppb), unidade: r.unidade, pu: Number(r.pu) || Number(r.pago_peca), pef: Number(r.pef) }));
+    it.promos = !ate && pais === 'PT' ? await promocoesPorLoja(pool, it) : [];
+  }
+  return ondeIr(itens, ativas.map((a) => a.loja));
+}
+const _ondeIr = new Map(); // assinatura da lista → resposta (a lista abre-se muitas vezes sem mudar)
+listaRouter.get('/onde-ir', async (req, res) => {
+  try {
+    const pool = getPool(), lista = listaDe(req);
+    const [itens] = await pool.query(
+      "SELECT id, nome, ean, quantidade, unidade, qtd_medida, categoria, estado FROM lista_item WHERE lista = ? AND estado = 'ativo' ORDER BY criado_em, id", [lista]);
+    const [[mx]] = await pool.query('SELECT MAX(id) AS m FROM item');
+    const chave = listaSig(itens, req.user?.pais, mx?.m, lista, await versaoPromocoes(pool));
+    if (!_ondeIr.has(chave)) {
+      if (_ondeIr.size > 20) _ondeIr.clear();
+      const p = conselhoMercado(pool, itens, { pais: req.user?.pais || 'PT' });
+      _ondeIr.set(chave, p); p.catch(() => _ondeIr.delete(chave));
+    }
+    res.json(await _ondeIr.get(chave));
+  } catch (e) {
+    console.error('[lista/onde-ir] erro:', e.message);
+    res.status(500).json({ erro: 'Falha a comparar os mercados' });
   }
 });
 

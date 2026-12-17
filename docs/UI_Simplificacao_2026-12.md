@@ -64,7 +64,16 @@ A 1.ª volta (tudo em cartões) está na tag `v0.0.190.66`.
 - **Tudo como era:** repor `AppV2.jsx`, `cartoon.css` e `i18n.js` a partir da tag, commit e
   `bash scripts/deploy.sh -f`. Antes, confirmar se houve outras mudanças nesses arquivos depois da tag.
 
+## Lista e Promoções (3.ª volta)
+
+- **Lista:** folha de caderno pautada em vez de cartões. O quadradinho à esquerda tem a cor de quem pediu
+  (antes: borda direita do cartão) e também serve para apanhar. Sugestões numa linha que desliza.
+- **Onde ir hoje?:** faixa com toldo no topo da lista → comparação dos mercados (`OndeIr`, `OndeIrSheet`).
+- **Promoções:** prateleira de etiquetas, duas por linha (antes: cartões). Só as mais baratas do que a casa paga.
+
+A versão anterior está na tag `v0.0.190.67`.
+
 ## Proposto e ainda NÃO feito: a Lista
 
-Um só campo para adicionar, com voz e código dentro dele; sugestões numa linha; promoção como etiqueta;
-− e + só ao tocar na quantidade; forma visível de apagar (hoje só arrastando).
+Um só campo para adicionar, com voz e código dentro dele; − e + só ao tocar na quantidade; forma visível
+de apagar (hoje só arrastando).
