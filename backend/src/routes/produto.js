@@ -31,7 +31,7 @@ import { alertasDoPerfil, avaliarParaPerfil, compararProdutosLLM } from '../inge
 import { tituloProduto } from '../normaliza/titulo.js';
 import { garantirFichaPT, pareceEstrangeiro } from '../ingest/traduz.js';
 import { enriquecerDespensaLLM } from '../ingest/classificarDespensa.js';
-import { analiseEan } from '../normaliza/ean.js';
+import { analiseEan, empresaAssertaMarca } from '../normaliza/ean.js';
 import { resolverItensLista } from './lista.js';
 import { matchImagemB64, vetorizarImagemB64, cosseno } from '../normaliza/matchImagem.js';
 import { mestrePorEan } from '../normaliza/mestreEan.js';
@@ -490,7 +490,7 @@ export async function consolidarProduto({ itemId, eanQ, skuId: skuParam, pais })
   if (ean && /^\d{13}$/.test(ean)) {
     const [[emp]] = await getPool().query('SELECT marca, pais AS pais_emp, share, n_produtos FROM ean_empresa WHERE prefixo = ?', [ean.slice(0, 8)]);
     analiseEanInfo = analiseEan(ean, {
-      empresa: emp ? { prefixo: ean.slice(0, 8), marca: emp.share >= 0.8 ? emp.marca : null, marca_provavel: emp.marca, pais: emp.pais_emp, coerencia: Number(emp.share), n: emp.n_produtos } : null,
+      empresa: emp ? { prefixo: ean.slice(0, 8), marca: empresaAssertaMarca(emp) ? emp.marca : null, marca_provavel: emp.marca, pais: emp.pais_emp, coerencia: Number(emp.share), n: emp.n_produtos } : null,
     });
   }
   // VOTO da análise do EAN: empresa → MARCA quando nenhuma fonte deu marca (caso Nesquik).
@@ -503,7 +503,10 @@ export async function consolidarProduto({ itemId, eanQ, skuId: skuParam, pais })
         ORDER BY (fonte IN (?)) DESC, id ASC LIMIT 1`, [ean, fontesPais]);
     marcaCatalogo = cm?.marca || null;
   }
-  const marcaFonte = base?.marca || vlm?.marca || off?.marca || marcaCatalogo || null;
+  // marca do SKU (vem do talão/nomes já conhecidos): vale mais que um palpite pelo prefixo do EAN
+  let marcaSku = null;
+  if (skuId) { const [[sm]] = await getPool().query('SELECT marca FROM sku_normalizado WHERE id = ?', [skuId]); marcaSku = sm?.marca || null; }
+  const marcaFonte = base?.marca || vlm?.marca || off?.marca || marcaCatalogo || marcaSku || null;
   let marcaResolvida = marcaFonte || analiseEanInfo?.empresa?.marca || null;
   let marcaVia = marcaFonte ? 'fonte' : (analiseEanInfo?.empresa?.marca ? 'ean_empresa' : null);
   // GUARD: uma "marca" que é na verdade um TIPO/genérico (Leite, Iogurte…) é dado errado da fonte
@@ -604,8 +607,8 @@ produtoRouter.post('/identificar', requireAuth, receberFotos, async (req, res) =
     // alta). Ajuda a desempatar a leitura e deixa-nos detetar conflito EAN↔pacote.
     let pistaMarca = null;
     if (eanManual && /^\d{13}$/.test(eanManual)) {
-      const [[emp]] = await getPool().query('SELECT marca, share FROM ean_empresa WHERE prefixo = ?', [eanManual.slice(0, 8)]);
-      if (emp && Number(emp.share) >= 0.8) pistaMarca = emp.marca;
+      const [[emp]] = await getPool().query('SELECT marca, share, n_produtos FROM ean_empresa WHERE prefixo = ?', [eanManual.slice(0, 8)]);
+      if (empresaAssertaMarca(emp)) pistaMarca = emp.marca;
     }
     // VLM sobre as fotos (com a pista do EAN, se houver)
     let vlm = null, custo = 0;

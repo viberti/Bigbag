@@ -75,6 +75,11 @@ export function paisDoEan(ean) {
   return { prefixo: p3, nome: r[2], iso: r[3], interno: r[3] === null && r[2].startsWith('Interno') };
 }
 
+// Prefixo→marca só vale com amostra mínima: 2 produtos de 2 deram "Auchan" a uma goiabada Rainha
+// comprada no Lidl (2026-12-17). Revisão: dono, 2026-12-17.
+export const EMPRESA_MIN_N = 5;
+export const empresaAssertaMarca = (emp) => !!emp && Number(emp.share) >= 0.8 && Number(emp.n_produtos) >= EMPRESA_MIN_N;
+
 // Análise determinística completa do EAN (o passo 0 do fusor). A `empresa` (prefixo→marca)
 // é minada e vive em ean_empresa (BD) — entra aqui via parâmetro quando disponível.
 export function analiseEan(ean, { empresa = null } = {}) {

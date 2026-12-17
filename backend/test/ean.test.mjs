@@ -18,3 +18,11 @@ test('comprimentos/entradas inválidas', () => {
   assert.equal(eanValido(null), false);
   assert.equal(eanValido(undefined), false);
 });
+
+import { empresaAssertaMarca } from '../src/normaliza/ean.js';
+test('marca pelo prefixo do EAN exige amostra mínima (caso goiabada Rainha→"Auchan")', () => {
+  assert.equal(empresaAssertaMarca({ share: 1, n_produtos: 2 }), false);
+  assert.equal(empresaAssertaMarca({ share: 1, n_produtos: 8 }), true);
+  assert.equal(empresaAssertaMarca({ share: 0.5, n_produtos: 50 }), false);
+  assert.equal(empresaAssertaMarca(null), false);
+});
