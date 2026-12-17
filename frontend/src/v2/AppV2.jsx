@@ -69,6 +69,20 @@ const lojaCor = (nome) => { const n = String(nome || '').toLowerCase();
   if (n.includes('lidl')) return ['#0050aa', 'LI']; if (n.includes('aldi')) return ['#1f3a93', 'AL'];
   if (n.includes('minipre')) return ['#e94e1b', 'MP']; if (n.includes('auchan')) return ['#e2231a', 'AU'];
   return ['#67b2c9', (nome || '?').slice(0, 2).toUpperCase()]; };
+// Logo quadrado da loja; sem logo, o quadrado de cor com as iniciais. Loja nova = pôr o ficheiro em
+// v2/logos com o nome da cadeia (minúsculas, sem acentos, hífens).
+const LOGOS = Object.entries(import.meta.glob('./logos/*.webp', { eager: true, import: 'default' }))
+  .map(([f, url]) => [f.slice(8, -5).replace(/-/g, ' '), url]);
+const logoDaLoja = (nome) => {
+  const n = ` ${String(nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()} `;
+  return LOGOS.find(([k]) => n.includes(` ${k} `))?.[1];
+};
+function LojaLogo({ nome, size = 40 }) {
+  const url = logoDaLoja(nome); const st = { width: size, height: size, borderRadius: Math.round(size * 0.26) };
+  if (url) return <img className="fdot logo" src={url} alt="" style={st} />;
+  const [c, ini] = lojaCor(nome);
+  return <span className="fdot" style={{ ...st, background: c, fontSize: Math.round(size * 0.36) }}>{ini}</span>;
+}
 // DESPENSA: classificação MAIS FINA que a lista. A lista quer corredores grossos (guiar no mercado);
 // a despensa é o inventário de casa → detalha. seccaoLista divide a mercearia em CONDIMENTOS (azeites/
 // molhos/sal/temperos) e CAFÉ-CHÁ, e separa a CHARCUTARIA — secções próprias com rótulo e ordem.
@@ -320,46 +334,72 @@ function Shell({ nome, onSair, pais }) {
 
 /* ── INÍCIO ──────────────────────────────────────────────────────────────── */
 let _promos = []; // última resposta: o cartão não pisca ao voltar ao Início
-// Cartão de atalho: ícone, título, uma linha de explicação e a seta. Início e Mais usam o mesmo.
-function Atalho({ ic, cor, titulo, sub, onClick }) {
-  return (
-    <button className="atalho" onClick={onClick}>
-      <span className="at-ic" style={cor ? { color: cor } : undefined}><Ico name={ic} size={24} stroke={2} /></span>
-      <span className="at-tx"><b>{titulo}</b>{sub && <span>{sub}</span>}</span>
-      <span className="at-go"><Ico name="chevron" size={18} stroke={2.4} /></span>
-    </button>
-  );
-}
+// Cada parte do Início tem a forma do que é (dono, 2026-12-17: "são todos cards, fica monótono"):
+// a lista é uma prancheta, as promoções são etiquetas de preço, as compras são um talão.
 function Home({ go, user }) {
   const [promos, setPromos] = useState(_promos);
-  const [nLista, setNLista] = useState(null);
+  const [itens, setItens] = useState(null);
   const [notas, setNotas] = useState(null);
   useEffect(() => {
-    obterLista().then((d) => setNLista((d.itens || []).filter((i) => i.estado !== 'carrinho').length)).catch(() => setNLista(null));
+    obterLista().then((d) => setItens((d.itens || []).filter((i) => i.estado !== 'carrinho'))).catch(() => setItens(null));
     listarNotas().then(setNotas).catch(() => setNotas([]));
     promocoesCasa().then((p) => { _promos = p; setPromos(p); }).catch(() => {});
   }, []);
   const hoje = new Date();
   const doMes = (notas || []).filter((n) => { const d = parseDia(n.data); return d && d.getMonth() === hoje.getMonth() && d.getFullYear() === hoje.getFullYear(); });
+  const n = itens?.length;
+  const aVista = n > 5 ? itens.slice(0, 4) : itens || []; // 5 linhas no papel: a última diz quantos faltam
+  // uma etiqueta por tipo de produto, só o que já vale hoje
+  const etiquetas = promos.filter((p, i) => !p.comeca_depois && promos.findIndex((x) => !x.comeca_depois && x.compramos === p.compramos) === i).slice(0, 8);
+  const verPromos = () => go('promocoes', { promos });
   return (
     <>
       <Ctop title={t('inicio.ola', { nome: user })} sub={t('inicio.sub')} />
-      <div className="scrollarea">
-        <Atalho ic="list" titulo={t('inicio.lista')} onClick={() => go('lista')}
-          sub={nLista == null ? '…' : nLista === 0 ? t('inicio.listaVazia') : t(nLista === 1 ? 'inicio.lista1' : 'inicio.listaN', { n: nLista })} />
+      <div className="scrollarea inicio">
+        <button className="prancheta" onClick={() => go('lista')}>
+          <span className="pr-mola" aria-hidden="true" />
+          <span className="pr-topo"><b>{t('inicio.lista')}</b>{n > 0 && <i>{n}</i>}</span>
+          <span className="pr-papel">
+            {n === 0 ? <span className="pr-vazia">{t('inicio.listaVazia')}</span>
+              : aVista.map((it) => <span className="pr-l" key={it.id}><em aria-hidden="true" />{nomeTalao(it.nome)}</span>)}
+            {n > aVista.length && <span className="pr-l pr-mais">{t('inicio.listaMais', { n: n - aVista.length })}</span>}
+            {itens == null && <span className="pr-vazia">…</span>}
+          </span>
+        </button>
         {/* só aparece quando há promoção de algo que a casa já comprou (dono, 2026-12-16) */}
-        {promos.length > 0 && <Atalho ic="promo" cor="#c2553a" titulo={t('promo.icone')} sub={t('inicio.promos')} onClick={() => go('promocoes', { promos })} />}
-        <div className="clabel-row"><span className="clabel">{t('inicio.ultimas')}</span><button className="seeall" onClick={() => go('notas')}>{t('inicio.verTudo')}</button></div>
-        {doMes.length > 0 && <div className="ini-mes">{t('inicio.mes', { mes: MESF[hoje.getMonth()], total: eur(doMes.reduce((a, n) => a + (Number(n.total) || 0), 0)) })}</div>}
-        {notas == null ? <p className="empty">…</p> : notas.length === 0 ? <p className="empty">{t('inicio.semCompras')}</p>
-          : notas.slice(0, 4).map((n) => { const [c, ini] = lojaCor(n.loja || n.mercado); return (
-            <div className="frow" key={n.id} onClick={() => go('recibo', { id: n.id })}>
-              <span className="fdot" style={{ background: c }}>{ini}</span>
-              <div className="fb"><div className="fn">{n.loja || n.mercado || 'Compra'}</div><div className="fs">{dataCurta(n.data)}{n.n_itens ? ` · ${n.n_itens} itens` : ''}</div></div>
-              <span className="fp">{eur(n.total)}</span>
-            </div>); })}
+        {promos.length > 0 && (<>
+          <div className="clabel-row"><span className="clabel">{t('promo.icone')}</span><button className="ini-ver" onClick={verPromos}>{t('inicio.verTodas', { n: promos.length })}</button></div>
+          <div className="etiquetas">
+            {etiquetas.map((p) => { const x = promoPartes(p); return (
+              <button className="etq" key={`${p.loja}|${p.nome}|${p.de}`} onClick={verPromos}>
+                <span className="etq-n">{nomeTalao(p.nome)}</span>
+                <span className="etq-p"><b>{x.preco}</b><s>{x.antes}</s></span>
+                <span className="etq-l"><LojaLogo nome={p.loja} size={20} />{p.loja}</span>
+              </button>); })}
+          </div>
+        </>)}
+        <div className="clabel-row"><span className="clabel">{t('inicio.ultimas')}</span><button className="ini-ver" onClick={() => go('notas')}>{t('inicio.verTudo')}</button></div>
+        {notas == null ? <p className="empty">…</p> : notas.length === 0 ? <p className="empty">{t('inicio.semCompras')}</p> : (
+          <div className="papel"><div className="papel-in">
+            {notas.slice(0, 4).map((x) => <LinhaCompra key={x.id} n={x} onClick={() => go('recibo', { id: x.id })} />)}
+            {doMes.length > 0 && <div className="papel-tot"><span>{t('inicio.mes', { mes: MESF[hoje.getMonth()].toLowerCase() })}</span><b>{eur(doMes.reduce((a, x) => a + (Number(x.total) || 0), 0))}</b></div>}
+          </div></div>
+        )}
       </div>
     </>
+  );
+}
+// Uma compra como linha de talão (Início e Compras): loja, dia, pontinhos, valor.
+function LinhaCompra({ n, onClick }) {
+  const loja = n.loja || n.mercado || 'Outro';
+  return (
+    <button className="lc" onClick={onClick} disabled={!onClick}>
+      <LojaLogo nome={loja} size={38} />
+      <span className="lc-t"><b>{loja}</b><span>{dataCurta(n.data)}{n.aLer ? ` · ${t('talao.lendoItens')}` : n.n_itens ? ` · ${n.n_itens} itens` : ''}</span></span>
+      <span className="lc-p" aria-hidden="true" />
+      {n.aLer && <span className="jc-spin" />}
+      <span className="lc-v">{eur(n.total)}</span>
+    </button>
   );
 }
 
@@ -368,20 +408,24 @@ function Mais({ go, user, abrirConta }) {
   const [perfis, setPerfis] = useState([]);
   useEffect(() => { listarPerfis().then((p) => setPerfis(p || [])).catch(() => {}); }, []);
   const ativo = perfis.find((p) => p.ativo) || perfis[0];
+  const consultar = [['scan', 'mais.codigo', () => go('scanner', { k: Date.now() })], ['photoprod', 'mais.foto', () => go('scanner', { k: Date.now(), modoIni: 'foto' })],
+    ['mic', 'mais.voz', () => go('voz')], ['search', 'mais.nome', () => go('texto')]];
+  const blocos = [['recipe', 'receitas', () => { primeReceitas(); go('receitas'); }], ['talao', 'despensa', () => go('despensa')],
+    ['compare', 'comparar', () => go('comparar')], ['history', 'historico', () => go('historico')]];
+  const linhas = [['leaf', t('mais.saude'), ativo?.nome, () => go('perfilsaude')], ['user', t('mais.conta'), user, abrirConta]];
   return (
     <>
       <Ctop title={t('nav.mais')} />
       <div className="scrollarea">
-        <div className="sec">{t('mais.produtos')}</div>
-        <Atalho ic="scan" titulo={t('mais.consultar')} sub={t('mais.consultarSub')} onClick={() => go('scanner', { k: Date.now() })} />
-        <Atalho ic="compare" titulo={t('mais.comparar')} sub={t('mais.compararSub')} onClick={() => go('comparar')} />
-        <Atalho ic="history" titulo={t('mais.historico')} sub={t('mais.historicoSub')} onClick={() => go('historico')} />
-        <div className="sec">{t('mais.casa')}</div>
-        <Atalho ic="talao" cor="var(--amber-d)" titulo={t('mais.despensa')} sub={t('mais.despensaSub')} onClick={() => go('despensa')} />
-        <Atalho ic="recipe" cor="var(--coral)" titulo={t('mais.receitas')} sub={t('mais.receitasSub')} onClick={() => { primeReceitas(); go('receitas'); }} />
-        <div className="sec">{t('mais.voce')}</div>
-        <Atalho ic="leaf" titulo={t('mais.saude')} sub={ativo?.nome ? t('mais.saudeSub', { nome: ativo.nome }) : null} onClick={() => go('perfilsaude')} />
-        <Atalho ic="user" titulo={t('mais.conta')} sub={user} onClick={abrirConta} />
+        <div className="consulta">
+          <span className="mkbig"><Mk size={96} /></span>
+          <b>{t('mais.consultar')}</b><p>{t('mais.consultarSub')}</p>
+          <div className="cs-m">{consultar.map(([ic, k, on]) => <button key={k} onClick={on}><span><Ico name={ic} size={25} stroke={2} /></span>{t(k)}</button>)}</div>
+        </div>
+        <div className="blocos">{blocos.map(([ic, k, on]) => (
+          <button key={k} className={`blc ${k}`} onClick={on}><Ico name={ic} size={46} stroke={1.7} /><b>{t(`mais.${k}`)}</b><span>{t(`mais.${k}Sub`)}</span></button>))}</div>
+        <div className="mlinhas">{linhas.map(([ic, tt, v, on]) => (
+          <button key={tt} onClick={on}><Ico name={ic} size={21} stroke={2} color="var(--leaf-d)" /><b>{tt}</b><span>{v}</span><i><Ico name="chevron" size={16} stroke={2.4} /></i></button>))}</div>
         <div className="v2-ver">BigBag · versão {APP_VERSION}</div>
       </div>
     </>
@@ -396,10 +440,10 @@ function Promocoes({ back, promos = [] }) {
   useEffect(() => { lerLista().then(({ itens }) => setNaLista((s) => new Set([...s, ...itens.map((i) => chave(i.nome))]))); }, []);
   const juntar = (nome) => { setNaLista((s) => new Set(s).add(chave(nome))); juntarFila([{ nome }]); };
   const Linha = (p) => {
-    const x = promoPartes(p); const [cor, ini] = lojaCor(p.loja); const tem = naLista.has(chave(p.compramos));
+    const x = promoPartes(p); const tem = naLista.has(chave(p.compramos));
     return (
       <div className="frow promo" key={`${p.loja}|${x.produto}|${p.de}`}>
-        <span className="fdot" style={{ background: cor }}>{ini}</span>
+        <LojaLogo nome={p.loja} />
         <div className="fb">
           <div className="fn">{x.produto}</div>
           <div className="fs">{x.loja} {x.quando}</div>
@@ -514,10 +558,10 @@ function Busca({ go, back }) {
                   <>
                     <div className="busca-count">{res.length} {res.length === 1 ? 'resultado' : 'resultados'}</div>
                     {res.map((it) => {
-                      const [c, ini] = lojaCor(it.loja); const marca = limparMarca(it.marca);
+                      const marca = limparMarca(it.marca);
                       return (
                         <div className="frow" key={it.id} onClick={() => go('recibo', { id: it.fatura_id })}>
-                          <span className="fdot" style={{ background: c }}>{ini}</span>
+                          <LojaLogo nome={it.loja} />
                           <div className="fb">
                             <div className="fn"><Realce texto={nomeTalao(it.produto)} re={re} />{marca && <em className="ri-marca">{marca}</em>}</div>
                             <div className="fs">{it.loja || 'Compra'} · {dataCurta(it.data)}</div>
@@ -1594,7 +1638,7 @@ function Notas({ go, back, partilhado, enviarNasCompras }) {
   const mesDe = (n) => { const d = parseDia(n.data); return !d ? { k: -1, l: '—' } : { k: d.getFullYear() * 12 + d.getMonth(), l: MESF[d.getMonth()] }; };
   // chips por loja, ordenados por nº de compras
   const cont = {}; lista.forEach((n) => { const k = nomeLoja(n); cont[k] = (cont[k] || 0) + 1; });
-  const chips = [['todas', 'Todas', null, lista.length], ...Object.entries(cont).sort((a, b) => b[1] - a[1]).map(([nm, c]) => [nm, nm, lojaCor(nm)[0], c])];
+  const chips = [['todas', 'Todas', null, lista.length], ...Object.entries(cont).sort((a, b) => b[1] - a[1]).map(([nm, c]) => [nm, nm, nm, c])];
   // quem está a ser lido já ocupa o seu lugar na data; no topo só o que ainda não tem lugar
   const { linhas: filt, topo } = posicionarTaloes(notas, jobs, filtro);
   // agrupa por mês (desc), com total por mês
@@ -1620,9 +1664,9 @@ function Notas({ go, back, partilhado, enviarNasCompras }) {
         </div>
         {chips.length > 1 && (
           <div className="storefilter">
-            {chips.map(([id, nm, cor, ct]) => (
+            {chips.map(([id, nm, loja, ct]) => (
               <span key={id} className={`sf ${filtro === id ? 'on' : ''}`} onClick={() => setFiltro(id)}>
-                {cor && <i style={{ background: cor }} />}{nm}{ct != null && <span className="ct"> {ct}</span>}
+                {loja && <LojaLogo nome={loja} size={20} />}{nm}{ct != null && <span className="ct"> {ct}</span>}
               </span>
             ))}
           </div>
@@ -1656,13 +1700,7 @@ function Notas({ go, back, partilhado, enviarNasCompras }) {
           : grupos.map((g) => (
             <React.Fragment key={g.k}>
               <div className="monthsep-retro"><span className="ms-month">{g.l}</span><span className="ms-rule" /><span className="ms-badge"><b>{eur(g.total)}</b></span></div>
-              {g.itens.map((n) => { const [c, ini] = lojaCor(nomeLoja(n)); return (
-                <div className={`frow${n.aLer ? ' a-ler' : ''}`} key={n.id} onClick={n.aLer ? undefined : () => go('recibo', { id: n.id })}>
-                  <span className="fdot" style={{ background: c }}>{ini}</span>
-                  <div className="fb"><div className="fn">{nomeLoja(n)}</div><div className="fs">{dataCurta(n.data)}{n.aLer ? ` · ${t('talao.lendoItens')}` : n.n_itens ? ` · ${n.n_itens} itens` : ''}</div></div>
-                  {n.aLer && <span className="jc-spin" />}
-                  <span className="fp">{eur(n.total)}</span>
-                </div>); })}
+              <div className="papel"><div className="papel-in">{g.itens.map((n) => <LinhaCompra key={n.id} n={n} onClick={n.aLer ? undefined : () => go('recibo', { id: n.id })} />)}</div></div>
             </React.Fragment>
           ))}
       </div>
@@ -1796,14 +1834,13 @@ function Recibo({ go, back, id }) {
     const t = setInterval(() => { detalhesNota(id).then(setD).catch(() => {}); }, 2000);
     return () => clearInterval(t);
   }, [aConcluir, id]);
-  const [c, ini] = lojaCor(nota?.loja || nota?.mercado);
   return (
     <>
       <Ctop title="Talão" back onBack={back} />
       <div className="scrollarea">
         {d == null ? <p className="empty">…</p> : d.erro ? <p className="empty">Não foi possível carregar.</p> : (
           <>
-            <div className="rec-band"><span className="fdot" style={{ background: c, width: 46, height: 46, borderRadius: 13, font: '800 16px var(--disp)' }}>{ini}</span>
+            <div className="rec-band"><LojaLogo nome={nota?.loja || nota?.mercado} size={46} />
               <div><div style={{ font: '800 16px var(--disp)', color: 'var(--ink)' }}>{nota?.loja || nota?.mercado || 'Compra'}</div><div style={{ font: '600 12.5px var(--font)', color: 'var(--ink-2)' }}>{dataCurta(nota?.data)} · {itens.length} {itens.length === 1 ? 'item' : 'itens'}</div></div>
               <span className="rec-tot">{eur(nota?.total)}</span></div>
             {aConcluir && <p className="empty" style={{ padding: '10px 0' }}>{t('talao.aConcluir')}</p>}
@@ -2838,9 +2875,9 @@ function FichaRemedio({ info, abrir }) {
   );
 }
 
-function Scanner({ go, back, somente, itemId, nomeItem, paraLista, paraComparar, addCmp, k }) { // itemId: identificar linha do talão; paraLista: ADICIONAR à lista; paraComparar: ADICIONAR ao cesto de comparação
-  const [modo, setModo] = useState('codigo');
-  useEffect(() => { setModo('codigo'); setFoto(null); }, [k]);
+function Scanner({ go, back, somente, itemId, nomeItem, paraLista, paraComparar, addCmp, k, modoIni = 'codigo' }) { // itemId: identificar linha do talão; paraLista: ADICIONAR à lista; paraComparar: ADICIONAR ao cesto de comparação
+  const [modo, setModo] = useState(modoIni);
+  useEffect(() => { setModo(modoIni); setFoto(null); }, [k, modoIni]);
   const [erro, setErro] = useState(false);
   const [luz, setLuz] = useState(false);
   const [temLuz, setTemLuz] = useState(false);

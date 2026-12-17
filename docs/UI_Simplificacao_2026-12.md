@@ -24,13 +24,13 @@ no meio do Início; a barra tinha Histórico e Perfil, quase sem uso; o botão c
 | Botão central na Lista: ler código para a lista | 4.º botão redondo da própria Lista |
 | Botão central em Comparar: ler código para comparar | Botão "Ler código de barras" na própria tela |
 | Botão central em Minhas compras: ler talão | Igual, agora em todas as telas com barra |
-| Início: cartão verde grande "A minha lista" | Cartão simples "Lista de compras" |
+| Início: cartão verde grande "A minha lista" | Prancheta verde com os primeiros produtos |
 | Início: ícones Receitas, Comparar, Despensa | Mais |
 | Início: ícone Gastos | Compras › cartão verde "ver análise" |
 | Início: ícone Buscar | Compras › lupa no topo |
-| Início: ícone Promoções com número vermelho | Cartão "Promoções" no Início, sem número |
+| Início: ícone Promoções com número vermelho | Etiquetas de preço no Início + "ver as N" |
 | Início: cartão "Ler novo talão" | Botão central |
-| Início: "Comprado há pouco" (2 compras) | "Últimas compras" (4) com o total do mês |
+| Início: "Comprado há pouco" (2 compras) | "Últimas compras" (4) num talão de papel, com o total do mês |
 | Início: avatar (país, versão, sair) | Mais › Conta e país (mesmo menu) |
 | Aba Histórico | Mais › Histórico |
 | Aba Perfil (avatar com um botão) | Mais › Perfil de saúde, direto no editor |
@@ -39,13 +39,28 @@ no meio do Início; a barra tinha Histórico e Perfil, quase sem uso; o botão c
 
 Também corrigido: voltar de um talão às Compras reenviava a foto que as tinha aberto.
 
+## Desenho (mesmo dia, 2.ª volta)
+
+O dono gostou da simplificação mas não do desenho: "são todos cards, fica muito monótono". Regra: **cada
+parte tem a forma do que é**, em vez de uma pilha de caixas iguais.
+
+- **Início:** prancheta (lista), etiquetas de preço (promoções), talão de papel picotado (compras).
+- **Compras:** cada mês é um talão (`LinhaCompra`, partilhada com o Início).
+- **Mais:** painel "Consultar produto" com Código · Foto · Voz · Nome, quatro blocos de cor
+  (receitas, despensa, comparar, histórico) e duas linhas simples (perfil de saúde, conta).
+- **Logos das lojas** (`LojaLogo`) no lugar do quadrado com iniciais, que fica para quem não tem logo.
+  Ficheiros em `frontend/src/v2/logos/<cadeia>.webp` (120×120, dos sites e apps oficiais); loja nova =
+  acrescentar o ficheiro.
+
+A 1.ª volta (tudo em cartões) está na tag `v0.0.190.66`.
+
 ## Como trazer algo de volta
 
 - **Ver o código antigo:** `git show ui-antes-simplificacao:frontend/src/v2/AppV2.jsx`
   (funções `Nav`, `Home`, `Perfil`, e em `Shell` o `navCur`/`onScan`/`scanNotas`).
 - **Uma peça só:** copiar o bloco da função antiga. Os estilos antigos continuam em `cartoon.css`
   (`.herolist`, `.quick`, `.round-act`, `.circ-n`, `.talao-cta`, `.perfil-hero`, `.cmp-arrow`).
-- **Pôr algo na barra:** lista `tabs` em `Nav` + `TABS`. **No Início:** mais um `<Atalho …/>` em `Home`.
+- **Pôr algo na barra:** lista `tabs` em `Nav` + `TABS`. **No Início:** mais um bloco em `Home`.
 - **Tudo como era:** repor `AppV2.jsx`, `cartoon.css` e `i18n.js` a partir da tag, commit e
   `bash scripts/deploy.sh -f`. Antes, confirmar se houve outras mudanças nesses arquivos depois da tag.
 

@@ -217,15 +217,65 @@
 .v2 .cnav .nb-scan{flex:0 0 auto;width:62px;height:62px;border-radius:50%;margin:-28px 6px 0;background:#e6c46a;border:4px solid var(--card);box-shadow:0 0 0 2px #cfa948,0 5px 12px rgba(120,90,40,.25);color:#5a4410;display:grid;place-items:center;cursor:pointer}
 .v2 .cnav .nb:active .nb-scan{transform:scale(.93)}
 .v2 .cnav .nb-talao{color:#7a5b12;font-weight:800}
-/* atalho: linha grande com ícone (Início e Mais) */
-.v2 .atalho{display:flex;align-items:center;gap:13px;width:100%;margin:0 0 10px;padding:13px 14px;background:var(--card);border:2px solid #fff;border-radius:var(--r-sm);box-shadow:var(--sh-sm);cursor:pointer;text-align:left;color:var(--leaf-d)}
-.v2 .atalho:active{transform:scale(.99)}
-.v2 .at-ic{display:grid;place-items:center;width:44px;height:44px;border-radius:14px;background:var(--leaf-soft);flex:0 0 auto}
-.v2 .at-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.v2 .at-tx b{font:800 16px var(--disp);color:var(--ink)}
-.v2 .at-tx span{font:600 12.5px var(--font);color:var(--ink-2)}
-.v2 .at-go{display:grid;transform:rotate(-90deg);color:var(--ink-3)}
-.v2 .ini-mes{font:600 13px var(--font);color:var(--ink-2);margin:-6px 2px 11px}
+/* INÍCIO — prancheta (lista) · etiquetas (promoções) · talão (compras) */
+.v2 .inicio{padding-bottom:34px}
+.v2 .inicio .clabel-row{margin:22px 2px 10px}
+.v2 .ini-ver{background:none;border:0;padding:8px 2px;font:700 13.5px var(--font);color:var(--leaf-d);cursor:pointer}
+.v2 .prancheta{position:relative;display:block;width:100%;margin:14px 0 0;padding:20px 12px 12px;border:0;border-radius:22px;background:linear-gradient(160deg,#67b262,#3f7a3f);box-shadow:var(--sh);text-align:left;cursor:pointer}
+.v2 .prancheta:active{transform:scale(.99)}
+.v2 .pr-mola{position:absolute;top:-9px;left:50%;width:92px;height:22px;margin-left:-46px;border-radius:9px 9px 5px 5px;background:#e6c46a;border:2px solid #cfa948}
+.v2 .pr-mola::after{content:'';position:absolute;top:4px;left:50%;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#3f7a3f}
+.v2 .pr-topo{display:flex;align-items:center;justify-content:space-between;padding:0 8px 9px;color:#f7fff2}
+.v2 .pr-topo b{font:800 21px var(--disp)}
+.v2 .pr-topo i{font:800 24px/1 var(--disp);font-style:normal}
+.v2 .pr-papel{display:block;min-height:60px;padding:5px 14px 7px;border-radius:8px 8px 14px 14px;background:repeating-linear-gradient(#fffef8 0 31px,#cfe0ea 31px 32px);background-position:0 5px}
+.v2 .pr-l{display:flex;align-items:center;gap:10px;height:32px;font:600 15px var(--font);color:var(--ink);overflow:hidden;white-space:nowrap}
+.v2 .pr-l em{width:14px;height:14px;border:2px solid var(--leaf);border-radius:5px;flex:none}
+.v2 .pr-mais{padding-left:24px;color:var(--ink-2)}
+.v2 .pr-vazia{display:block;padding:14px 0;font:600 14px var(--font);color:var(--ink-2)}
+.v2 .etiquetas{display:flex;gap:14px;overflow-x:auto;margin:0 -16px;padding:6px 16px 12px;scrollbar-width:none}
+.v2 .etiquetas::-webkit-scrollbar{display:none}
+.v2 .etq{position:relative;flex:0 0 148px;display:flex;flex-direction:column;gap:5px;padding:12px 12px 11px 30px;border:0;text-align:left;cursor:pointer;background:#f7dd9a;border-radius:4px 14px 14px 4px;clip-path:polygon(18px 0,100% 0,100% 100%,18px 100%,0 calc(100% - 22px),0 22px)}
+.v2 .etq:nth-child(even){background:#f6cdbb}
+.v2 .etq::before{content:'';position:absolute;left:10px;top:50%;width:11px;height:11px;margin-top:-6px;border-radius:50%;background:var(--cream)}
+.v2 .etq-n{font:700 13.5px/1.25 var(--font);color:var(--ink);height:34px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.v2 .etq-p{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 7px}
+.v2 .etq-p b{font:800 21px/1.1 var(--disp);color:#a8401f}
+.v2 .etq-p s{font:600 12px var(--font);color:#7a5a3a}
+.v2 .etq-l{margin-top:auto;display:flex;align-items:center;gap:6px;font:700 12px var(--font);color:#5f4a2c}
+.v2 .fdot.logo{object-fit:cover;background:#fff;box-shadow:0 0 0 1px rgba(59,74,48,.14)}
+/* talão de papel com a borda de baixo picotada (Início e Compras) */
+.v2 .papel{filter:drop-shadow(0 4px 7px rgba(70,90,55,.16));margin-bottom:8px}
+.v2 .papel-in{background:#fffefa;padding:6px 14px 18px;border-radius:6px 6px 0 0;-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/16px 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/16px 100%}
+.v2 .lc{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:6px 0;background:none;border:0;text-align:left;cursor:pointer;color:var(--ink)}
+.v2 .lc:disabled{cursor:default}
+.v2 .lc-t{min-width:0}
+.v2 .lc-t b{display:block;font:700 15px var(--font)}
+.v2 .lc-t span{font:500 12.5px var(--font);color:var(--ink-2)}
+.v2 .lc-p{flex:1;min-width:12px;border-bottom:2px dotted #cdd3bf;margin-top:2px}
+.v2 .lc-v{font:800 16px var(--disp);white-space:nowrap}
+.v2 .papel-tot{display:flex;justify-content:space-between;align-items:baseline;margin-top:5px;padding-top:10px;border-top:2px dashed #cdd3bf;font:600 13.5px var(--font);color:var(--ink-2)}
+.v2 .papel-tot b{font:800 21px var(--disp);color:var(--leaf-d)}
+/* MAIS — painel de consulta · quatro blocos de cor · linhas simples */
+.v2 .consulta{position:relative;overflow:hidden;margin:0 -16px;padding:16px 20px 20px;background:linear-gradient(160deg,#67b262,#3f7a3f);color:#f7fff2}
+.v2 .consulta .mkbig{position:absolute;right:-8px;top:-14px;opacity:.28}
+.v2 .consulta>b{font:800 23px var(--disp)}
+.v2 .consulta p{margin:1px 0 15px;font:600 13.5px var(--font)}
+.v2 .cs-m{display:flex;justify-content:space-between}
+.v2 .cs-m button{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:64px;padding:0;border:0;background:none;color:#f7fff2;font:700 13px var(--font);cursor:pointer}
+.v2 .cs-m button span{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:#fbfdf6;color:var(--leaf-d)}
+.v2 .blocos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0 12px}
+.v2 .blc{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;min-height:104px;padding:12px 14px;border:0;border-radius:22px;text-align:left;cursor:pointer;color:var(--ink)}
+.v2 .blc:active{transform:scale(.98)}
+.v2 .blc>span:first-child{position:absolute;right:11px;top:11px;opacity:.6}
+.v2 .blc b{font:800 18px/1.15 var(--disp)}
+.v2 .blc b+span{font:600 12.5px var(--font)}
+.v2 .blc.receitas{background:#f6cdbb;color:#7d2f16}.v2 .blc.despensa{background:#f7dd9a;color:#6b4708}
+.v2 .blc.comparar{background:#bfe0dc;color:#1f5852}.v2 .blc.historico{background:#cfe3b4;color:#34591f}
+.v2 .mlinhas button{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:0 4px;background:none;border:0;border-bottom:1.5px solid #cfdcb9;color:var(--ink);cursor:pointer;text-align:left}
+.v2 .mlinhas b{flex:1;font:700 15px var(--font)}
+.v2 .mlinhas b+span{font:500 13.5px var(--font);color:var(--ink-2)}
+.v2 .mlinhas i{display:grid;transform:rotate(-90deg);color:var(--ink-3)}
 .v2 .clabel{font:800 17px var(--disp);color:var(--ink);letter-spacing:.3px}
 .v2 .clabel-row{display:flex;align-items:center;justify-content:space-between;margin:18px 2px 11px}
 .v2 .seeall{background:var(--leaf-soft);border:1.5px solid var(--leaf);font:800 12.5px var(--disp);color:var(--leaf-d);cursor:pointer;padding:6px 13px;border-radius:999px}
