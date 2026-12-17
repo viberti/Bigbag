@@ -110,23 +110,25 @@ function Ctop({ title, sub, back, amber, av, action, onBack, onAv }) {
     </div>
   );
 }
-function Nav({ cur, go, cmpCheio, onLimite, onScan, scanTitle }) {
-  const tabs = [['home', 'Início', 'home'], ['list', 'Lista', 'lista'], ['history', 'Histórico', 'historico'], ['user', 'Perfil', 'perfil']];
+// BARRA DE BAIXO (2026-12-17): o botão central faz SEMPRE a mesma coisa — ler um talão, a ação mais
+// usada. Antes mudava com a tela; o que fazia em cada uma está em docs/UI_Simplificacao_2026-12.md.
+function Nav({ cur, go, onTalao }) {
+  const fileRef = useRef(null);
+  const tabs = [['home', t('nav.inicio'), 'home'], ['list', t('nav.lista'), 'lista'], ['receipt', t('nav.compras'), 'notas'], ['more', t('nav.mais'), 'mais']];
   const Tab = ([ic, lb, id]) => (
     <button key={id} className={`nb ${cur === id ? 'on' : ''}`} onClick={() => go(id)}>
       <span className="ni"><Ico name={ic} size={23} stroke={2} /></span>{lb}
     </button>
   );
-  const aoScan = () => {
-    if (onScan) { onScan(); return; } // override por tela (ex.: Minhas compras → ler talão)
-    if (cur === 'comparar') { if (cmpCheio) { onLimite?.(); return; } go('scanner', { paraComparar: true }); return; }
-    go('scanner', { k: Date.now() }); // k muda a cada toque → o Scanner volta ao modo CÓDIGO mesmo já estando aberto
-  };
   return (
     <div className="cnav">
       {tabs.slice(0, 2).map(Tab)}
-      <button className="nb-scan" title={scanTitle || (cur === 'comparar' ? 'Escanear para comparar' : 'Consultar produto')} onClick={aoScan}><Ico name="scan" size={28} stroke={2.4} color="#5a4410" /></button>
+      <button className="nb nb-talao" onClick={() => fileRef.current?.click()}>
+        <span className="nb-scan"><Ico name="camera" size={28} stroke={2.2} color="#5a4410" /></span>{t('nav.lerTalao')}
+      </button>
       {tabs.slice(2).map(Tab)}
+      <input ref={fileRef} type="file" accept="image/*" capture="environment" style={{ display: 'none' }}
+        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onTalao(f); }} />
     </div>
   );
 }
@@ -253,7 +255,9 @@ function MenuConta({ user, pais, onFechar, onSair }) {
     </div>
   );
 }
-const TABS = new Set(['home', 'lista', 'historico', 'perfil']);
+const TABS = new Set(['home', 'lista', 'notas', 'mais']);
+const MAX_CMP = 6; // produtos por comparação (Comparar e Histórico)
+const COM_REGUA = new Set([...TABS, 'comparar', 'ficha', 'historico']); // + o scanner em modo consulta
 function Shell({ nome, onSair, pais }) {
   const [view, setView] = useState({ id: 'home', p: {} });
   const stack = useRef([]);
@@ -262,13 +266,11 @@ function Shell({ nome, onSair, pais }) {
   // e enche-se com SCANS (≠ Histórico, que mostra o já-consultado).
   const [cmp, setCmp] = useState([]); // [{ ean, nome }]
   const [conta, setConta] = useState(false); // menu do avatar (país + sair)
-  const addCmp = useCallback((it) => setCmp((c) => (it?.ean && !c.some((x) => String(x.ean) === String(it.ean)) && c.length < 4) ? [...c, { ean: String(it.ean), nome: it.nome || null }] : c), []);
+  const addCmp = useCallback((it) => setCmp((c) => (it?.ean && !c.some((x) => String(x.ean) === String(it.ean)) && c.length < MAX_CMP) ? [...c, { ean: String(it.ean), nome: it.nome || null }] : c), []);
   const removeCmp = useCallback((ean) => setCmp((c) => c.filter((x) => String(x.ean) !== String(ean))), []);
   const clearCmp = useCallback(() => setCmp([]), []);
-  const [aviso, setAviso] = useState(''); // toast curto (ex.: limite do comparador)
-  // a tela "Minhas compras" regista aqui a sua ação de LER TALÃO → a régua dispara-a pelo scan central.
-  const scanNotas = useRef(null);
-  useEffect(() => { if (!aviso) return undefined; const t = setTimeout(() => setAviso(''), 3800); return () => clearTimeout(t); }, [aviso]);
+  // com as Compras já abertas, a régua entrega-lhes a foto do talão por aqui (senão abre-as com ela)
+  const enviarNasCompras = useRef(null);
   // BASE LOCAL: pré-carrega as fichas (identificação+nutrição de ~63k EANs PT+Mercadona-ES)
   // para o scan responder instantâneo/offline. Fire-and-forget, auto-limitada a 1x/hora.
   useEffect(() => { sincronizarFichasBulk(); }, []);
@@ -295,18 +297,14 @@ function Shell({ nome, onSair, pais }) {
     if (tipo === 'receita' && link) { _linkPartilhado = link; go('receitas'); return; } // link de receita partilhado
     (async () => { const file = await lerTalaoPartilhado(); if (file) go('notas', { partilhado: file }); })();
   }, [go]);
-  // a Comparar mostra a nav (para consultar mais itens pelo botão central) sem ser um TAB
-  // que limpa a pilha — entra empilhada, o back volta de onde veio; nenhum tab fica aceso.
-  // a ficha (informação do produto) também leva a barra inferior — `cur` não casa nenhuma aba
-  // (nada destacado), o scan central vira "consultar produto". cnav é flex (não tapa o conteúdo).
-  // a régua aparece nos TABS, na comparar, na ficha E na CONSULTA por scan (modo default — não
-  // nos fluxos de tarefa do scanner: identificar linha/adicionar à lista/comparar, que voltam).
+  // a régua aparece nas abas, na comparar, no histórico, na ficha e na CONSULTA por scan (não nos fluxos de
+  // tarefa do scanner: identificar linha/adicionar à lista/comparar, que voltam).
   const consultaScan = view.id === 'scanner' && !view.p?.itemId && !view.p?.paraLista && !view.p?.paraComparar;
-  // a régua aparece também nas "Minhas compras" (notas) — aí o scan central LÊ O TALÃO (≠ consultar produto).
-  const navCur = TABS.has(view.id) ? view.id : (view.id === 'comparar' ? 'comparar' : (view.id === 'ficha' ? 'ficha' : (view.id === 'notas' ? 'notas' : (consultaScan ? 'scanner' : null))));
-  const common = { go, back, user: nome, onSair, abrirConta: () => setConta(true), cmp, addCmp, removeCmp, clearCmp, scanNotas }; // `user` (não `nome`) p/ não colidir com o `nome` de produto nas params de tela
+  const navCur = COM_REGUA.has(view.id) || consultaScan ? view.id : null;
+  const onTalao = (f) => { if (enviarNasCompras.current) enviarNasCompras.current(f); else go('notas', { partilhado: f }); };
+  const common = { go, back, user: nome, onSair, abrirConta: () => setConta(true), cmp, addCmp, removeCmp, clearCmp, enviarNasCompras }; // `user` (não `nome`) p/ não colidir com o `nome` de produto nas params de tela
   const Screen = {
-    home: Home, lista: Lista, historico: Historico, perfil: Perfil,
+    home: Home, lista: Lista, historico: Historico, mais: Mais,
     notas: Notas, gastos: Gastos, gastoscat: GastosCat, ficha: Ficha, comparar: Comparar,
     texto: Texto, despensa: Despensa, recibo: Recibo, receitas: Receitas, promocoes: Promocoes, perfilsaude: PerfilSaude,
     scanner: Scanner, voz: Voz, busca: Busca,
@@ -314,67 +312,77 @@ function Shell({ nome, onSair, pais }) {
   return (
     <div className="v2"><Motif />
       <Screen {...common} {...view.p} />
-      {navCur && <Nav cur={navCur} go={go} cmpCheio={cmp.length >= 4}
-        onScan={navCur === 'notas' ? () => scanNotas.current?.() : navCur === 'lista' ? () => go('scanner', { paraLista: true }) : null}
-        scanTitle={navCur === 'notas' ? 'Ler talão' : navCur === 'lista' ? 'Ler código p/ a lista' : null}
-        onLimite={() => setAviso('Já tem 4 produtos — o máximo para comparar aqui. Para comparar mais, use o Histórico.')} />}
+      {navCur && <Nav cur={navCur} go={go} onTalao={onTalao} />}
       {conta && <MenuConta user={nome} pais={pais} onFechar={() => setConta(false)} onSair={onSair} />}
-      {aviso && <div className="toast" role="status">{aviso}</div>}
     </div>
   );
 }
 
 /* ── INÍCIO ──────────────────────────────────────────────────────────────── */
-let _promos = []; // última resposta: o ícone não pisca ao voltar ao Início
-function Home({ go, user, abrirConta }) {
+let _promos = []; // última resposta: o cartão não pisca ao voltar ao Início
+// Cartão de atalho: ícone, título, uma linha de explicação e a seta. Início e Mais usam o mesmo.
+function Atalho({ ic, cor, titulo, sub, onClick }) {
+  return (
+    <button className="atalho" onClick={onClick}>
+      <span className="at-ic" style={cor ? { color: cor } : undefined}><Ico name={ic} size={24} stroke={2} /></span>
+      <span className="at-tx"><b>{titulo}</b>{sub && <span>{sub}</span>}</span>
+      <span className="at-go"><Ico name="chevron" size={18} stroke={2.4} /></span>
+    </button>
+  );
+}
+function Home({ go, user }) {
   const [promos, setPromos] = useState(_promos);
   const [nLista, setNLista] = useState(null);
   const [notas, setNotas] = useState(null);
   useEffect(() => {
     obterLista().then((d) => setNLista((d.itens || []).filter((i) => i.estado !== 'carrinho').length)).catch(() => setNLista(null));
-    listarNotas().then((n) => setNotas(n.slice(0, 2))).catch(() => setNotas([]));
+    listarNotas().then(setNotas).catch(() => setNotas([]));
     promocoesCasa().then((p) => { _promos = p; setPromos(p); }).catch(() => {});
   }, []);
+  const hoje = new Date();
+  const doMes = (notas || []).filter((n) => { const d = parseDia(n.data); return d && d.getMonth() === hoje.getMonth() && d.getFullYear() === hoje.getFullYear(); });
   return (
     <>
-      <Ctop title={`Olá, ${user}`} sub="vamos às compras?" av={inicial(user)} onAv={abrirConta} />
+      <Ctop title={t('inicio.ola', { nome: user })} sub={t('inicio.sub')} />
       <div className="scrollarea">
-        <div className="herolist" onClick={() => go('lista')}>
-          <span className="mkbig"><Mk size={110} /></span>
-          <div className="k">A minha lista</div>
-          <div className="v">{nLista == null ? '…' : `${nLista} ${nLista === 1 ? 'produto' : 'produtos'}`}</div>
-          <div className="s">na sua lista de compras</div>
-          <button className="go">Ver a lista →</button>
-        </div>
-        <div className="quick">
-          {[['recipe', 'Receitas', () => { primeReceitas(); go('receitas'); }, 'var(--coral)'],
-            ['compare', 'Comparar', () => go('comparar'), undefined],
-            ['talao', 'Despensa', () => go('despensa'), 'var(--amber-d)'],
-            ['chart', 'Gastos', () => go('gastos'), '#3b86c4'],
-            ['search', 'Buscar', () => go('busca'), 'var(--leaf-d)'],
-            // só aparece quando há promoção de algo que a casa já comprou (dono, 2026-12-16)
-            ...(promos.length ? [['promo', t('promo.icone'), () => go('promocoes', { promos }), '#c2553a', promos.length]] : [])].map(([ic, lb, on, col, n]) => (
-            <button key={lb} className="round-act" onClick={on}>
-              <span className="circ" style={col ? { color: col } : undefined}><Ico name={ic} size={24} stroke={2} />{n ? <i className="circ-n">{n > 99 ? '99+' : n}</i> : null}</span><b>{lb}</b>
-            </button>
-          ))}
-        </div>
-        {/* entrada CLARA para registar um talão (foto OU PDF) — reusa o fluxo de processamento das Compras */}
-        <label className="talao-cta">
-          <input type="file" accept="image/*" capture="environment" style={{ display: 'none' }}
-            onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) go('notas', { partilhado: f }); }} />
-          <span className="talao-cta-ic"><Ico name="receipt" size={26} stroke={2} color="#7a5b12" /></span>
-          <div className="talao-cta-tx"><b>Ler novo talão</b><span>fotografe a fatura da compra</span></div>
-          <span className="talao-cta-go"><Ico name="camera" size={20} color="var(--amber-d)" /></span>
-        </label>
-        <div className="clabel-row"><span className="clabel">Comprado há pouco</span><button className="seeall" onClick={() => go('notas')}>Ver tudo →</button></div>
-        {notas == null ? <p className="empty">…</p> : notas.length === 0 ? <p className="empty">Sem compras ainda.</p>
-          : notas.map((n) => { const [c, ini] = lojaCor(n.loja || n.mercado); return (
+        <Atalho ic="list" titulo={t('inicio.lista')} onClick={() => go('lista')}
+          sub={nLista == null ? '…' : nLista === 0 ? t('inicio.listaVazia') : t(nLista === 1 ? 'inicio.lista1' : 'inicio.listaN', { n: nLista })} />
+        {/* só aparece quando há promoção de algo que a casa já comprou (dono, 2026-12-16) */}
+        {promos.length > 0 && <Atalho ic="promo" cor="#c2553a" titulo={t('promo.icone')} sub={t('inicio.promos')} onClick={() => go('promocoes', { promos })} />}
+        <div className="clabel-row"><span className="clabel">{t('inicio.ultimas')}</span><button className="seeall" onClick={() => go('notas')}>{t('inicio.verTudo')}</button></div>
+        {doMes.length > 0 && <div className="ini-mes">{t('inicio.mes', { mes: MESF[hoje.getMonth()], total: eur(doMes.reduce((a, n) => a + (Number(n.total) || 0), 0)) })}</div>}
+        {notas == null ? <p className="empty">…</p> : notas.length === 0 ? <p className="empty">{t('inicio.semCompras')}</p>
+          : notas.slice(0, 4).map((n) => { const [c, ini] = lojaCor(n.loja || n.mercado); return (
             <div className="frow" key={n.id} onClick={() => go('recibo', { id: n.id })}>
               <span className="fdot" style={{ background: c }}>{ini}</span>
               <div className="fb"><div className="fn">{n.loja || n.mercado || 'Compra'}</div><div className="fs">{dataCurta(n.data)}{n.n_itens ? ` · ${n.n_itens} itens` : ''}</div></div>
               <span className="fp">{eur(n.total)}</span>
             </div>); })}
+      </div>
+    </>
+  );
+}
+
+/* ── MAIS — tudo o que se usa de vez em quando ───────────────────────────── */
+function Mais({ go, user, abrirConta }) {
+  const [perfis, setPerfis] = useState([]);
+  useEffect(() => { listarPerfis().then((p) => setPerfis(p || [])).catch(() => {}); }, []);
+  const ativo = perfis.find((p) => p.ativo) || perfis[0];
+  return (
+    <>
+      <Ctop title={t('nav.mais')} />
+      <div className="scrollarea">
+        <div className="sec">{t('mais.produtos')}</div>
+        <Atalho ic="scan" titulo={t('mais.consultar')} sub={t('mais.consultarSub')} onClick={() => go('scanner', { k: Date.now() })} />
+        <Atalho ic="compare" titulo={t('mais.comparar')} sub={t('mais.compararSub')} onClick={() => go('comparar')} />
+        <Atalho ic="history" titulo={t('mais.historico')} sub={t('mais.historicoSub')} onClick={() => go('historico')} />
+        <div className="sec">{t('mais.casa')}</div>
+        <Atalho ic="talao" cor="var(--amber-d)" titulo={t('mais.despensa')} sub={t('mais.despensaSub')} onClick={() => go('despensa')} />
+        <Atalho ic="recipe" cor="var(--coral)" titulo={t('mais.receitas')} sub={t('mais.receitasSub')} onClick={() => { primeReceitas(); go('receitas'); }} />
+        <div className="sec">{t('mais.voce')}</div>
+        <Atalho ic="leaf" titulo={t('mais.saude')} sub={ativo?.nome ? t('mais.saudeSub', { nome: ativo.nome }) : null} onClick={() => go('perfilsaude')} />
+        <Atalho ic="user" titulo={t('mais.conta')} sub={user} onClick={abrirConta} />
+        <div className="v2-ver">BigBag · versão {APP_VERSION}</div>
       </div>
     </>
   );
@@ -933,12 +941,12 @@ function Lista({ go, back, destaque }) {
         )}
         {(aviso || semRede) && <div className="addlegend" style={{ justifyContent: 'center', color: 'var(--ink-2)' }}>{aviso || 'Sem internet — o que você mudar fica guardado e segue depois.'}</div>}
         <div className="addbar">
-          {/* o scan da lista vem do botão central da régua (Nav → paraLista) — sem ícone próprio aqui */}
           <button className="addfab hab" title="Habituais — produtos que costuma comprar" onClick={() => setHabAberto(true)}><Ico name="list" size={23} stroke={2} color="#3f7a3f" /></button>
           <button className={`addfab mic ${gravando ? 'rec' : ''}`} title="Ditar para a lista" onClick={alternarVoz} disabled={proc}>
             <Ico name="mic" size={24} stroke={2} color="#f4fff0" />
           </button>
           <button className={`addfab plus ${escrever ? 'on' : ''}`} title="Escrever" onClick={() => setEscrever((v) => !v)}><Ico name="plus" size={24} stroke={2.4} color="#3f7a3f" /></button>
+          <button className="addfab scan" title={t('lista.lerCodigo')} aria-label={t('lista.lerCodigo')} onClick={() => go('scanner', { paraLista: true })}><Ico name="scan" size={23} stroke={2} color="#3f7a3f" /></button>
         </div>
       </div>
       {habAberto && <HabituaisSheet onFechar={() => setHabAberto(false)} onAdd={addNome} />}
@@ -1041,7 +1049,7 @@ function Historico({ go, back, addCmp, clearCmp }) {
   const [sel, setSel] = useState(() => new Set());
   useEffect(() => { listarHistoricoProduto(10).then(setDados).catch(() => setDados({ erro: true })); }, []);
   const produtos = dados && !dados.erro ? dados.produtos : [];
-  const toggle = (ean) => setSel((s) => { const n = new Set(s); n.has(ean) ? n.delete(ean) : (n.size < 6 && n.add(ean)); return n; });
+  const toggle = (ean) => setSel((s) => { const n = new Set(s); n.has(ean) ? n.delete(ean) : (n.size < MAX_CMP && n.add(ean)); return n; });
   const escolhidos = produtos.filter((p) => p.ean && sel.has(p.ean));
   const temEan = produtos.some((p) => p.ean);
   const action = temEan && (
@@ -1070,7 +1078,7 @@ function Historico({ go, back, addCmp, clearCmp }) {
           })}
       </div>
       {cmp && sel.size >= 2 && (
-        <div className="actfoot">
+        <div className="actfoot cmp-foot">
           <button className="cbtn cbtn-leaf" style={{ width: '100%' }} onClick={() => { clearCmp(); escolhidos.forEach((p) => addCmp({ ean: p.ean, nome: p.nome })); go('comparar'); }}>
             Comparar {sel.size} produtos
           </button>
@@ -1104,10 +1112,10 @@ function ItemCmp({ item, onRemover }) {
 }
 
 /* ── COMPARAR ────────────────────────────────────────────────────────────── */
-// Cesto PRÓPRIO (vive no Shell): começa LIMPO e enche-se com SCANS (botão central da nav,
+// Cesto PRÓPRIO (vive no Shell): começa LIMPO e enche-se com SCANS (botão "Ler código" da tela,
 // que entra em modo "para comparar"). ≠ Histórico (que mostra o que já se consultou). O
 // botão "Comparar" começa DESABILITADO e habilita ao 2.º produto.
-function Comparar({ back, cmp = [], removeCmp, clearCmp }) {
+function Comparar({ go, back, cmp = [], removeCmp, clearCmp }) {
   const [res, setRes] = useState(null);
   const [carregando, setCarregando] = useState(false);
   const podeComparar = cmp.length >= 2;
@@ -1139,20 +1147,19 @@ function Comparar({ back, cmp = [], removeCmp, clearCmp }) {
         ) : cmp.length === 0 ? (
           <div className="cmp-empty">
             <div className="cmp-bubble">Leia o código de barras dos produtos que deseja comparar</div>
-            <svg className="cmp-arrow" viewBox="0 0 104 220" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <path d="M60 6 C 104 60, 84 155, 50 204" stroke="var(--leaf-d)" strokeWidth="6" strokeLinecap="round" />
-              <path d="M50 204 L 35 185 M50 204 L 65 185" stroke="var(--leaf-d)" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
           </div>
         ) : cmp.map((item, i) => (
           <ItemCmp key={`${item.ean}-${i}`} item={item} onRemover={(ean) => { removeCmp(ean); setRes(null); }} />
         ))}
       </div>
-      {!res && cmp.length > 0 && (
-        <div className="actfoot">
-          <button className="cbtn cbtn-leaf" style={{ width: '100%' }} disabled={!podeComparar || carregando} onClick={comparar}>
-            {carregando ? 'Comparando…' : podeComparar ? `Comparar ${cmp.length} produtos` : 'Comparar'}
+      {!res && (
+        <div className="actfoot cmp-foot">
+          <button className="cbtn cbtn-amber" style={{ width: '100%' }} disabled={cmp.length >= MAX_CMP} onClick={() => go('scanner', { paraComparar: true })}>
+            <Ico name="scan" size={18} color="#3a2606" /> {cmp.length >= MAX_CMP ? t('cmp.limite', { n: MAX_CMP }) : t('cmp.lerCodigo')}
           </button>
+          {cmp.length > 0 && <button className="cbtn cbtn-leaf" style={{ width: '100%', marginTop: 8 }} disabled={!podeComparar || carregando} onClick={comparar}>
+            {carregando ? 'Comparando…' : podeComparar ? `Comparar ${cmp.length} produtos` : 'Comparar'}
+          </button>}
         </div>
       )}
     </>
@@ -1521,7 +1528,8 @@ function Despensa({ go, back }) {
 
 /* ── MINHAS COMPRAS (notas) — hero do mês + filtro de loja + meses + FAB ──── */
 const MESF = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
-function Notas({ go, back, partilhado, scanNotas }) {
+const jaEnviados = new WeakSet(); // fotos já enviadas: voltar de um talão às Compras não as envia outra vez
+function Notas({ go, back, partilhado, enviarNasCompras }) {
   const [notas, setNotas] = useState(null);
   // PRESERVAR a última escolha do filtro de mercado entre aberturas (localStorage).
   const [filtro, setFiltroRaw] = useState(() => { try { return localStorage.getItem('compras_filtro') || 'todas'; } catch { return 'todas'; } });
@@ -1534,8 +1542,6 @@ function Notas({ go, back, partilhado, scanNotas }) {
     setVistos(v);
     try { localStorage.setItem('taloes_repetidos_vistos', JSON.stringify(v)); } catch { /* noop */ }
   };
-  const fileRef = useRef(null);
-  const partilhadoEnviado = useRef(false);
   const terminadosVistos = useRef(new Set());
   const carregar = useCallback(() => { listarNotas().then(setNotas).catch(() => setNotas((ns) => ns || [])); }, []);
   // os que ainda estão no telefone (por enviar) + os do servidor
@@ -1569,20 +1575,18 @@ function Notas({ go, back, partilhado, scanNotas }) {
     await envio;
     carregarJobs(); // troca o cartão local pelo job real do servidor (ou mostra "não enviado")
   }, [carregarJobs]);
-  async function lerTalao(e) { const f = e.target.files?.[0]; e.target.value = ''; await enviar(f); }
   const repetir = useCallback(async (id, local) => {
     setJobs((js) => js.map((j) => (j.id === id ? { ...j, estado: 'em_analise' } : j)));
     try { await (local ? repetirTalao(id, 'v2') : repetirLeitura(id)); } catch { /* noop */ }
     carregarJobs();
   }, [carregarJobs]);
-  // a régua de navegação dispara o "ler talão" pelo scan central (abre a câmara nativa).
+  // com esta tela aberta, o "Ler talão" da régua entrega a foto aqui
   useEffect(() => {
-    if (!scanNotas) return undefined;
-    scanNotas.current = () => fileRef.current?.click();
-    return () => { scanNotas.current = null; };
-  }, [scanNotas]);
+    enviarNasCompras.current = enviar;
+    return () => { enviarNasCompras.current = null; };
+  }, [enviarNasCompras, enviar]);
   // talão chegado por partilha (Share Target): envia 1× ao montar
-  useEffect(() => { if (partilhado && !partilhadoEnviado.current) { partilhadoEnviado.current = true; enviar(partilhado); } }, [partilhado, enviar]);
+  useEffect(() => { if (partilhado && !jaEnviados.has(partilhado)) { jaEnviados.add(partilhado); enviar(partilhado); } }, [partilhado, enviar]);
   const lista = notas || [];
   const nomeLoja = (n) => n.loja || n.mercado || 'Outro';
   // se a loja guardada já não tem compras, volta a "todas" (evita lista vazia)
@@ -1605,7 +1609,8 @@ function Notas({ go, back, partilhado, scanNotas }) {
   const heroLine = grupos.length > 1 ? (pct >= 0 ? `${pct}% menos que em ${grupos[1].l}` : `${-pct}% mais que em ${grupos[1].l}`) : '';
   return (
     <>
-      <Ctop title="Minhas compras" sub={filtro === 'todas' ? 'todos os mercados' : filtro} back onBack={back} />
+      <Ctop title="Minhas compras" sub={filtro === 'todas' ? 'todos os mercados' : filtro} back onBack={back}
+        action={<button className="hist-cmp" title={t('compras.buscar')} aria-label={t('compras.buscar')} onClick={() => go('busca')}><Ico name="search" size={20} stroke={2.2} /></button>} />
       <div className="scrollarea">
         <div className="herolist" onClick={() => go('gastos')}>
           <div className="k">Gasto em {grupos[0]?.l || 'este mês'}</div>
@@ -1661,8 +1666,6 @@ function Notas({ go, back, partilhado, scanNotas }) {
             </React.Fragment>
           ))}
       </div>
-      {/* o scan central da régua aciona este input (câmara nativa) — ver Notas/scanNotas */}
-      <input ref={fileRef} type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={lerTalao} />
     </>
   );
 }
@@ -1838,31 +1841,6 @@ function Recibo({ go, back, id }) {
             )}
           </>
         )}
-      </div>
-    </>
-  );
-}
-
-/* ── PERFIL ──────────────────────────────────────────────────────────────── */
-// Tela "Perfil nutricional" (separador) — minimalista (dono, 2026-06-16): SÓ o avatar do membro
-// ativo; todo o detalhe (características, notas, importar texto, trocar/criar membro) vive no
-// EDITOR. Tocar no cartão abre o editor.
-function Perfil({ user, go }) {
-  const [perfis, setPerfis] = useState(null);
-  useEffect(() => { listarPerfis().then(setPerfis).catch(() => setPerfis([])); }, []);
-  const ativo = (perfis || []).find((p) => p.ativo) || (perfis || [])[0];
-  const nome = ativo?.nome || user;
-  return (
-    <>
-      <Ctop title="Perfil nutricional" sub="membro ativo" />
-      <div className="scrollarea">
-        <button className="perfil-hero" onClick={() => go('perfilsaude')}>
-          <span className="ph-av">{inicial(nome)}</span>
-          <div className="ph-nm">{nome}</div>
-          <div className="ph-sb">perfil ativo · usado nos pareceres</div>
-          <span className="ph-cta"><Ico name="leaf" size={16} stroke={2.2} color="#fff" /> Editar perfil de saúde</span>
-        </button>
-        <div className="v2-ver">BigBag · versão {APP_VERSION}</div>
       </div>
     </>
   );
@@ -2862,10 +2840,7 @@ function FichaRemedio({ info, abrir }) {
 
 function Scanner({ go, back, somente, itemId, nomeItem, paraLista, paraComparar, addCmp, k }) { // itemId: identificar linha do talão; paraLista: ADICIONAR à lista; paraComparar: ADICIONAR ao cesto de comparação
   const [modo, setModo] = useState('codigo');
-  // CONSULTA default (sem fluxo de tarefa) → mostra a régua de navegação; o scan vem da régua,
-  // por isso o botão "Código" sai da barra de métodos e a régua reabre sempre no modo código (k).
-  const naRegua = !itemId && !paraLista && !paraComparar;
-  useEffect(() => { setModo('codigo'); setFoto(null); }, [k]); // toque no scan da régua → volta ao código
+  useEffect(() => { setModo('codigo'); setFoto(null); }, [k]);
   const [erro, setErro] = useState(false);
   const [luz, setLuz] = useState(false);
   const [temLuz, setTemLuz] = useState(false);
@@ -3111,8 +3086,7 @@ function Scanner({ go, back, somente, itemId, nomeItem, paraLista, paraComparar,
               ['produto', 'photoprod', 'Foto', () => { setModo('foto'); setFoto(null); }],
               ['voz', 'mic', 'Voz', () => go('voz')],
               ['texto', 'search', 'Texto', () => go('texto')],
-            ].filter(([id]) => !((naRegua || paraLista) && id === 'codigo')) // consulta E lista: o código vem do scan da régua → barra mostra só Foto·Voz·Texto
-              .filter(([id]) => !somente || somente.includes(id)).map(([id, ic, lb, on]) => (
+            ].filter(([id]) => !somente || somente.includes(id)).map(([id, ic, lb, on]) => (
               <button key={id} className={`smode ${(id === 'codigo' && code) || (id === 'produto' && !code) ? 'on' : ''}`} onClick={on}>
                 <Ico name={ic} size={24} stroke={2} /><span>{lb}</span>
               </button>
