@@ -3,8 +3,8 @@
 import { parseDia } from '../../../backend/src/normaliza/dia.js';
 
 // → { total, compras, lojas: [{ nome, vezes, total }] }, a loja onde se gastou mais primeiro.
-// N dias a contar com hoje: com 7, num sábado entra desde o domingo anterior.
-export function comprasRecentes(notas, hoje = new Date(), dias = 7) {
+// N dias a contar com hoje (30 = último mês, dono 2026-12-19; não é o mês do calendário).
+export function comprasRecentes(notas, hoje = new Date(), dias = 30) {
   const desde = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - (dias - 1));
   const lojas = new Map();
   let total = 0, compras = 0;

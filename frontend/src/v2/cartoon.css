@@ -250,14 +250,14 @@
 .v2 .etq-l{margin-top:auto;display:flex;align-items:center;gap:6px;font:700 12px var(--font);color:#5f4a2c}
 .v2 .fdot.logo{object-fit:cover;background:#fff;box-shadow:0 0 0 1px rgba(59,74,48,.14)}
 /* no Início a etiqueta é baixa: logo ao lado, nome numa linha, preços na outra */
-.v2 .etiquetas .etq{flex:0 0 auto;max-width:184px;flex-direction:row;align-items:center;gap:7px;padding:8px 10px 8px 22px;clip-path:polygon(13px 0,100% 0,100% 100%,13px 100%,0 calc(100% - 15px),0 15px)}
+.v2 .etiquetas .etq{flex:0 0 auto;min-width:190px;max-width:221px;flex-direction:row;align-items:center;gap:7px;padding:8px 10px 8px 22px;clip-path:polygon(13px 0,100% 0,100% 100%,13px 100%,0 calc(100% - 15px),0 15px)}
 .v2 .etiquetas .etq::before{left:7px;width:9px;height:9px;margin-top:-4.5px}
 .v2 .etiquetas .etq .fdot{display:grid;border-radius:8px}
 .v2 .etq-t{min-width:0}
 .v2 .etiquetas .etq-n{display:block;height:auto;font-size:13px;white-space:nowrap;text-overflow:ellipsis}
 .v2 .etiquetas .etq-p{gap:0 6px;flex-wrap:nowrap;white-space:nowrap}
 .v2 .etiquetas .etq-p b{font-size:18px}
-/* últimos 7 dias: autocolantes dos mercados, juntos e tortos, e o total ao lado */
+/* último mês: autocolantes dos mercados, juntos e tortos, e o total ao lado */
 .v2 .semana{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:72px;padding:2px 4px 12px 2px;background:none;border:0;text-align:left;cursor:pointer;color:var(--ink)}
 .v2 .sm-lojas{display:flex;align-items:center}
 .v2 .sm-l{position:relative;display:block;margin-left:-4px;transform:rotate(6deg) translateY(5px)}

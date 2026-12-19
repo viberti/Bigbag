@@ -12,8 +12,8 @@ test('agrupa por loja, soma e ordena pelo gasto', () => {
   assert.deepEqual(r.lojas.map((l) => [l.nome, l.vezes]), [['Aldi', 1], ['Lidl', 2]]);
 });
 
-test('7 dias a contar com hoje: dia 13 entra, dia 12 não', () => {
-  const r = comprasRecentes([n('A', '2026-12-13', 1), n('B', '2026-12-12', 2)], hoje);
+test('30 dias a contar com hoje: 20 de novembro entra, 19 não', () => {
+  const r = comprasRecentes([n('A', '2026-11-20', 1), n('B', '2026-11-19', 2)], hoje);
   assert.deepEqual(r.lojas.map((l) => l.nome), ['A']);
 });
 
