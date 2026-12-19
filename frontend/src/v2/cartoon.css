@@ -249,7 +249,21 @@
 .v2 .etq-p s{font:600 12px var(--font);color:#7a5a3a}
 .v2 .etq-l{margin-top:auto;display:flex;align-items:center;gap:6px;font:700 12px var(--font);color:#5f4a2c}
 .v2 .fdot.logo{object-fit:cover;background:#fff;box-shadow:0 0 0 1px rgba(59,74,48,.14)}
-/* talão de papel com a borda de baixo picotada (Início e Compras) */
+/* últimos 7 dias: autocolantes dos mercados, juntos e tortos, e o total ao lado */
+.v2 .semana{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:72px;padding:2px 4px 6px 2px;background:none;border:0;text-align:left;cursor:pointer;color:var(--ink)}
+.v2 .sm-lojas{display:flex;align-items:center}
+.v2 .sm-l{position:relative;display:block;margin-left:-4px;transform:rotate(6deg) translateY(5px)}
+.v2 .sm-l:first-child{margin-left:0;z-index:1;transform:rotate(-7deg)}
+.v2 .sm-l:nth-child(3){transform:rotate(-5deg) translateY(-5px)}
+.v2 .sm-l:nth-child(4){transform:rotate(9deg) translateY(4px)}
+.v2 .sm-l:nth-child(5){transform:rotate(-4deg) translateY(-3px)}
+.v2 .sm-l .fdot{display:grid;border:3px solid #fffefa;box-shadow:0 3px 7px rgba(59,74,48,.26)}
+.v2 .sm-l i{position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);z-index:2;padding:2px 6px;border-radius:var(--r-pill);background:var(--leaf-d);color:#fff;font:800 11.5px/1.2 var(--font);font-style:normal}
+.v2 .sm-mais{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;border:3px solid #fffefa;background:#f7dd9a;box-shadow:0 3px 7px rgba(59,74,48,.26);font:800 15px var(--disp);color:#5f4a2c}
+.v2 .sm-v{text-align:right;white-space:nowrap}
+.v2 .sm-v b{display:block;font:800 25px/1.1 var(--disp);color:var(--leaf-d)}
+.v2 .sm-v span,.v2 .sm-nada{font:600 13px var(--font);color:var(--ink-2)}
+/* talão de papel com a borda de baixo picotada (Compras) */
 .v2 .papel{filter:drop-shadow(0 4px 7px rgba(70,90,55,.16));margin-bottom:8px}
 .v2 .papel-in{background:#fffefa;padding:6px 14px 18px;border-radius:6px 6px 0 0;-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/16px 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/16px 100%}
 .v2 .lc{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:6px 0;background:none;border:0;text-align:left;cursor:pointer;color:var(--ink)}

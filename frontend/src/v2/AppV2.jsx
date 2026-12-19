@@ -30,6 +30,7 @@ import { limparMarca, nomeTalao, formatoProduto, agregarItensTalao } from '../pr
 import { setMoeda as setMoedaLista, agruparSec, fmtMedida, fmtTamanho, ehOvoDuzia, precoLista, promoTxt, promoPartes } from '../listaFormato.js';
 import { lerLista, mudar, juntar as juntarFila, despachar } from './listaFila.js';
 import { enviarTalao, repetirTalao, descartarTalao, taloesPorEnviar } from './talaoEnvio.js';
+import { comprasRecentes } from './comprasRecentes.js';
 import { notasGuardadas, atualizarNotas, talaoGuardado, esquecerNotas } from './taloesLocais.js';
 import { prepararFoto } from './talaoFoto.js';
 import { ICON } from './icons.js';
@@ -349,10 +350,8 @@ function Home({ go, user, abrirConta }) {
     atualizarNotas().then(setNotas).catch(() => setNotas((ns) => ns || []));
     promocoesCasa().then((p) => { _promos = p; setPromos(p); }).catch(() => {});
   }, []);
-  const hoje = new Date();
-  const doMes = (notas || []).filter((n) => { const d = parseDia(n.data); return d && d.getMonth() === hoje.getMonth() && d.getFullYear() === hoje.getFullYear(); });
   const n = itens?.length;
-  const aVista = n > 5 ? itens.slice(0, 4) : itens || []; // 5 linhas no papel: a última diz quantos faltam
+  const aVista = n > 8 ? itens.slice(0, 7) : itens || []; // 8 linhas no papel: a última diz quantos faltam
   // uma etiqueta por tipo de produto, só o que já vale hoje
   const etiquetas = promos.filter((p, i) => !p.comeca_depois && promos.findIndex((x) => !x.comeca_depois && x.compramos === p.compramos) === i).slice(0, 8);
   const verPromos = () => go('promocoes', { promos });
@@ -385,18 +384,31 @@ function Home({ go, user, abrirConta }) {
               </button>); })}
           </div>
         </>)}
-        <div className="clabel-row"><span className="clabel">{t('inicio.ultimas')}</span><button className="ini-ver" onClick={() => go('notas')}>{t('inicio.verTudo')}</button></div>
-        {notas == null ? <p className="empty">…</p> : notas.length === 0 ? <p className="empty">{t('inicio.semCompras')}</p> : (
-          <div className="papel"><div className="papel-in">
-            {notas.slice(0, 4).map((x) => <LinhaCompra key={x.id} n={x} onClick={() => go('recibo', { id: x.id })} />)}
-            {doMes.length > 0 && <div className="papel-tot"><span>{t('inicio.mes', { mes: MESF[hoje.getMonth()].toLowerCase() })}</span><b>{eur(doMes.reduce((a, x) => a + (Number(x.total) || 0), 0))}</b></div>}
-          </div></div>
-        )}
+        <div className="clabel-row"><span className="clabel">{t('inicio.semana')}</span><button className="ini-ver" onClick={() => go('notas')}>{t('inicio.verTudo')}</button></div>
+        {notas == null ? <p className="empty">…</p> : notas.length === 0 ? <p className="empty">{t('inicio.semCompras')}</p> : <SemanaCompras notas={notas} onClick={() => go('notas')} />}
       </div>
     </>
   );
 }
-// Uma compra como linha de talão (Início e Compras): loja, dia, pontinhos, valor.
+// Os mercados dos últimos 7 dias como autocolantes juntos: o maior é onde se gastou mais, "2×" se
+// se foi lá mais de uma vez (dono, 2026-12-19: a lista é o mais importante, isto é só um resumo).
+const MAX_LOJAS = 5;
+function SemanaCompras({ notas, onClick }) {
+  const { total, compras, lojas } = comprasRecentes(notas);
+  const mostra = lojas.length > MAX_LOJAS ? lojas.slice(0, MAX_LOJAS - 1) : lojas;
+  return (
+    <button className="semana" onClick={onClick}>
+      {compras === 0 ? <span className="sm-nada">{t('inicio.semanaNada')}</span> : (<>
+        <span className="sm-lojas">
+          {mostra.map((l, i) => <span className="sm-l" key={l.nome} role="img" aria-label={l.nome}><LojaLogo nome={l.nome} size={i === 0 ? 54 : 44} />{l.vezes > 1 && <i>{l.vezes}×</i>}</span>)}
+          {lojas.length > mostra.length && <span className="sm-l sm-mais">+{lojas.length - mostra.length}</span>}
+        </span>
+        <span className="sm-v"><b>{eur(total)}</b><span>{t(compras === 1 ? 'inicio.compra1' : 'inicio.comprasN', { n: compras })}</span></span>
+      </>)}
+    </button>
+  );
+}
+// Uma compra como linha de talão (Compras): loja, dia, pontinhos, valor.
 function LinhaCompra({ n, onClick }) {
   const loja = n.loja || n.mercado || 'Outro';
   return (

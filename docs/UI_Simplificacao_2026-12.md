@@ -81,3 +81,7 @@ de apagar (hoje só arrastando).
 ## Início sem saudação (2026-12-19, dono)
 
 Saiu "Olá, {nome} / vamos às compras?" do topo do Início. A faixa de título saiu por inteiro (gastava ~60 px): o avatar com a inicial fica no canto direito do topo da prancheta e abre o menu da conta (perfil de saúde, país, versão, sair). Para trazer de volta: `Ctop` aceita `title` e `sub`; textos antigos `inicio.ola` / `inicio.sub` no git.
+
+## Início: "Últimos 7 dias" em vez de "Últimas compras" (2026-12-19, dono)
+
+As 4 últimas compras em linhas ocupavam quase tanto como a lista, que é o mais importante. Agora são só os logos dos mercados dos últimos 7 dias, juntos como autocolantes (o maior é onde se gastou mais; "2×" = duas idas), e o total. O espaço ganho foi para a lista (de 5 para 8 linhas). Cálculo em `v2/comprasRecentes.js`. Saíram daqui o talão com as linhas e o "total em {mês}" (as linhas e os totais por mês continuam em Compras); para trazer de volta: versão 0.0.190.74.
