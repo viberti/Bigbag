@@ -80,4 +80,4 @@ de apagar (hoje só arrastando).
 
 ## Início sem saudação (2026-12-19, dono)
 
-Saiu "Olá, {nome} / vamos às compras?" do topo do Início. No lugar: logo + "BigBag" e, no canto direito, o avatar com a inicial, que abre o menu da conta (perfil de saúde, país, versão, sair). Para trazer de volta: `Ctop` aceita `title` e `sub`; textos antigos `inicio.ola` / `inicio.sub` no git.
+Saiu "Olá, {nome} / vamos às compras?" do topo do Início. A faixa de título saiu por inteiro (gastava ~60 px): o avatar com a inicial fica no canto direito do topo da prancheta e abre o menu da conta (perfil de saúde, país, versão, sair). Para trazer de volta: `Ctop` aceita `title` e `sub`; textos antigos `inicio.ola` / `inicio.sub` no git.

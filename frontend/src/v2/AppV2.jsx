@@ -358,8 +358,9 @@ function Home({ go, user, abrirConta }) {
   const verPromos = () => go('promocoes', { promos });
   return (
     <>
-      <Ctop title="BigBag" av={inicial(user)} onAv={abrirConta} />
       <div className="scrollarea inicio">
+        {/* sem faixa de título: o avatar da conta fica no topo da prancheta (dono, 2026-12-19) */}
+        <div className="pr-casa">
         <button className="prancheta" onClick={() => go('lista')}>
           <span className="pr-mola" aria-hidden="true" />
           <span className="pr-topo"><b>{t('inicio.lista')}</b>{n > 0 && <i>{n}</i>}</span>
@@ -370,6 +371,8 @@ function Home({ go, user, abrirConta }) {
             {itens == null && <span className="pr-vazia">…</span>}
           </span>
         </button>
+        <button className="pr-av" onClick={abrirConta} aria-label={t('mais.conta')}><span>{inicial(user)}</span></button>
+        </div>
         {/* só aparece quando há promoção de algo que a casa já comprou (dono, 2026-12-16) */}
         {promos.length > 0 && (<>
           <div className="clabel-row"><span className="clabel">{t('promo.icone')}</span><button className="ini-ver" onClick={verPromos}>{t('inicio.verTodas', { n: promos.length })}</button></div>
