@@ -120,7 +120,7 @@ export async function substituirLeitura(pool, faturaId, { dados, rec, itens, nee
 
 export async function reprocessarFatura(pool, faturaId) {
   const [[f]] = await pool.query(
-    'SELECT f.ficheiro_original, f.metodo_extracao, f.data_compra, l.cadeia FROM fatura f JOIN loja l ON l.id = f.loja_id WHERE f.id = ?',
+    'SELECT f.ficheiro_original, f.metodo_extracao, f.data_compra, f.atcud, l.cadeia FROM fatura f JOIN loja l ON l.id = f.loja_id WHERE f.id = ?',
     [faturaId],
   );
   if (!f?.ficheiro_original) throw new Error('Nota sem ficheiro guardado');
@@ -187,7 +187,8 @@ export async function reprocessarFatura(pool, faturaId) {
   if (!itens.length || talaoSemValores({ ...dados, itens })) throw new Error('A releitura não trouxe itens nem valores — mantive a leitura anterior');
   if (dados.total_impresso == null) dados.total_impresso = rec.totalReconciliado;
   // a data guardada não muda no reprocesso; se a relida não a confirma, fica para rever
-  const dataPorConfirmar = !dados.data_compra || String(dados.data_compra).slice(0, 10) !== String(f.data_compra).slice(0, 10);
+  // (data vinda do QR fiscal é exata: não precisa de confirmação)
+  const dataPorConfirmar = !f.atcud && (!dados.data_compra || String(dados.data_compra).slice(0, 10) !== String(f.data_compra).slice(0, 10));
   const needsReview = !rec.extracaoBate || linhasInc.length > 0 || dataPorConfirmar;
 
   dados.desconto_global = rec.descontoGlobal; // inclui o cupão que vinha espalhado pelas linhas

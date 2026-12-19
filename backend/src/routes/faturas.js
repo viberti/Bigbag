@@ -11,6 +11,7 @@ import { config } from '../config.js';
 import { getPool } from '../db.js';
 import { pecasDaLinha } from '../normaliza/formato.js';
 import { criarJob, processarJob, repetirJob } from '../ingest/filaNotas.js';
+import { lerQrFiscal } from '../normaliza/qrFiscal.js';
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024 } });
 
@@ -31,6 +32,7 @@ faturasRouter.post('/', requireAuth, upload.single('fatura'), async (req, res) =
     await writeFile(ficheiro, req.file.buffer, { mode: 0o600 });
     const jobId = await criarJob(getPool(), {
       ficheiro, mime, metodo: ehPdf ? 'ocr_llm' : 'vlm', origemCaptura, userId: req.user.id,
+      qr: lerQrFiscal(req.body?.qr), // QR fiscal lido no telefone (opcional)
     });
     // dispara o processamento sem o esperar; a varredura (server.js) é a rede de segurança
     processarJob(getPool(), jobId).catch((e) => console.error('[faturas] job', jobId, e.message));

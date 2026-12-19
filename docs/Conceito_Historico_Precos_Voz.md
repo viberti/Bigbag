@@ -232,6 +232,14 @@ O motivo é a falha, não a média: numa foto difícil inventou produtos plausí
 
 **OCR local** (PP-OCR genérico, num PC, sobre as imagens já reduzidas): nomes lidos a ≥90% de semelhança — Lidl 271/278, Mercadona 562/581, Aldi 182/197, Continente 143/251. Promissor nos três primeiros, insuficiente no Continente com estas fotos. Por medir: o mesmo com o talão recortado do original e num telefone.
 
+### 4.10 O telefone prepara a foto: recorte, QR fiscal e aviso de corte (2026-12-19)
+
+`frontend/src/v2/talaoFoto.js` (`prepararFoto`) corre na foto ORIGINAL, antes de reduzir e enviar. Qualquer falha envia o ficheiro como veio.
+
+1. **Recorte** (`v2/talaoRecorte.js`, puro, sem OpenCV). Procura TEXTO (muitos traços separados sobre papel neutro), não claridade: mesa branca, madeira clara e reflexos também são claros. Só corta os LADOS, abrange todas as colunas com texto e só corta se a faixa ocupar ≤75% da largura. Medido em 132 fotos reais (OCR com posições): **nenhuma perdeu texto do talão**, e assim ficou em todos os limiares vizinhos. Corta em cerca de 55–60% das fotos; nas outras (quase sempre madeira clara) envia a foto a 1600 px em vez de 1100. Os limiares foram afinados nas mesmas fotos em que foram medidos. Capturas de ecrã (<1500 px de largura) não se cortam.
+2. **QR fiscal** (`normaliza/qrFiscal.js`, partilhado): leitor do telefone (`BarcodeDetector`), com o ZXing de reserva (11 de 20 nas fotos guardadas, já reduzidas). Vai o TEXTO do QR; o servidor interpreta-o outra vez. Com ele: a loja (pelo NIF já conhecido), o dia e o total aparecem logo ao enviar; um talão já guardado é reconhecido **antes de qualquer IA** (código único ATCUD, ou NIF + dia + nº); dia, nº e NIF do QR ganham à leitura. O **total não ganha**: com depósito devolvido, o do QR é maior do que o pago. QR cujo dia E total não coincidem com a leitura é de outro papel → ignorado.
+3. **Aviso de corte:** sem QR e com texto até à borda de baixo → "O talão parece cortado", com a foto, "Tirar outra foto" e "Enviar assim mesmo". Nunca bloqueia. A frequência de avisos a mais só se sabe com fotos à resolução da câmara (as guardadas estão reduzidas).
+
 ## 5. Subsistema B — Consulta por nota de voz (o foco)
 
 ### 5.1 Fluxo (assíncrono, estilo WhatsApp)

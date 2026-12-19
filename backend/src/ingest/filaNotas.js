@@ -5,17 +5,22 @@
 // serviço a meio) é re-apanhado por varrerPendentes; após MAX_TENT erros fica 'falhou'.
 import { readFile } from 'node:fs/promises';
 import { processarNotaDeFicheiro, posPersistencia } from './processarNota.js';
+import { lojaDoNif } from './persist.js';
+import { lerQrFiscal } from '../normaliza/qrFiscal.js';
 
 const MAX_TENT = 3;
 const LEASE_MIN = 4;          // lease mais velho que isto = worker morreu → outro pode pegar
 const RENOVA_MS = 60_000;     // enquanto processa, renova o lease (talão denso pode passar dos 4 min)
 
 // Cria o job 'em_analise' (a imagem já foi gravada no disco pelo chamador). Devolve o id.
-export async function criarJob(pool, { ficheiro, mime, metodo = 'vlm', origemCaptura = null, userId = null }) {
+// Com o QR fiscal (`lerQrFiscal`) a loja, o dia e o total sabem-se já: o talão nasce na sua posição.
+export async function criarJob(pool, { ficheiro, mime, metodo = 'vlm', origemCaptura = null, userId = null, qr = null }) {
+  const loja = qr ? await lojaDoNif(pool, qr.nif).catch(() => null) : null;
   const [r] = await pool.query(
-    `INSERT INTO fatura_job (usuario_id, ficheiro_original, mime, metodo, origem_captura, estado)
-     VALUES (?, ?, ?, ?, ?, 'em_analise')`,
-    [userId || null, ficheiro, mime || null, metodo, origemCaptura],
+    `INSERT INTO fatura_job (usuario_id, ficheiro_original, mime, qr, metodo, origem_captura, loja_nome, total, data_compra, estado)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'em_analise')`,
+    [userId || null, ficheiro, mime || null, qr?.texto || null, metodo, origemCaptura,
+      loja ? loja.slice(0, 120) : null, loja ? qr.total : null, loja ? qr.dia : null],
   );
   return r.insertId;
 }
@@ -65,6 +70,7 @@ export async function processarJob(pool, jobId) {
       ficheiroOriginal: job.ficheiro_original,
       origemCaptura: job.origem_captura,
       userId: job.usuario_id,
+      qr: lerQrFiscal(job.qr),
       // Loja, data e total (~2 s): o talão aparece já na sua posição, com os itens por ler.
       aoCabecalho: (c) => pool.query(
         'UPDATE fatura_job SET loja_nome = ?, total = ?, data_compra = ? WHERE id = ?',

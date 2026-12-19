@@ -30,6 +30,7 @@ import { limparMarca, nomeTalao, formatoProduto, agregarItensTalao } from '../pr
 import { setMoeda as setMoedaLista, agruparSec, fmtMedida, fmtTamanho, ehOvoDuzia, precoLista, promoTxt, promoPartes } from '../listaFormato.js';
 import { lerLista, mudar, juntar as juntarFila, despachar } from './listaFila.js';
 import { enviarTalao, repetirTalao, descartarTalao, taloesPorEnviar } from './talaoEnvio.js';
+import { prepararFoto } from './talaoFoto.js';
 import { ICON } from './icons.js';
 import { BIGBAG_MARK } from './brand.js';
 import { login as loginLocal, logout as logoutLocal, getToken } from '../auth/local.js';
@@ -1654,6 +1655,9 @@ function Notas({ go, back, partilhado, enviarNasCompras }) {
     setVistos(v);
     try { localStorage.setItem('taloes_repetidos_vistos', JSON.stringify(v)); } catch { /* noop */ }
   };
+  const [aPreparar, setAPreparar] = useState(0);    // fotos a recortar/ler o QR no telefone
+  const [cortada, setCortada] = useState(null);     // { p, url }: foto cortada à espera da decisão
+  const outraRef = useRef(null);
   const terminadosVistos = useRef(new Set());
   const carregar = useCallback(() => { listarNotas().then(setNotas).catch(() => setNotas((ns) => ns || [])); }, []);
   // os que ainda estão no telefone (por enviar) + os do servidor
@@ -1678,15 +1682,27 @@ function Notas({ go, back, partilhado, enviarNasCompras }) {
     const novos = jobs.filter((j) => (j.estado === 'pronto' || j.estado === 'precisa_revisao') && !terminadosVistos.current.has(chave(j)));
     if (novos.length) { novos.forEach((j) => terminadosVistos.current.add(chave(j))); carregar(); }
   }, [jobs, carregar]);
-  const enviar = useCallback(async (f) => {
-    if (!f) return;
+  const enviarPronta = useCallback(async (p) => {
     // RESPOSTA IMEDIATA: cartão otimista "Em análise" na hora; o VLM corre em fundo no servidor.
     // A foto fica guardada no telefone até o servidor a confirmar (talaoEnvio.js).
-    const envio = enviarTalao(f, 'v2');
+    const envio = enviarTalao(p.file, 'v2', p.qr);
     carregarJobs();
     await envio;
     carregarJobs(); // troca o cartão local pelo job real do servidor (ou mostra "não enviado")
   }, [carregarJobs]);
+  // O telefone recorta o talão, lê o QR e vê se ficou cortado ANTES de enviar (talaoFoto.js).
+  const enviar = useCallback(async (f) => {
+    if (!f) return;
+    setAPreparar((n) => n + 1);
+    const p = await prepararFoto(f);
+    setAPreparar((n) => n - 1);
+    if (p.cortada) setCortada({ p, url: URL.createObjectURL(p.file) }); else enviarPronta(p);
+  }, [enviarPronta]);
+  const decidirCortada = (acao) => {
+    const { p, url } = cortada;
+    URL.revokeObjectURL(url); setCortada(null);
+    if (acao === 'enviar') enviarPronta(p); else if (acao === 'outra') outraRef.current?.click();
+  };
   const repetir = useCallback(async (id, local) => {
     setJobs((js) => js.map((j) => (j.id === id ? { ...j, estado: 'em_analise' } : j)));
     try { await (local ? repetirTalao(id, 'v2') : repetirLeitura(id)); } catch { /* noop */ }
@@ -1739,6 +1755,12 @@ function Notas({ go, back, partilhado, enviarNasCompras }) {
             ))}
           </div>
         )}
+        {aPreparar > 0 && (
+          <div className="jobcard em_analise">
+            <span className="jc-spin" />
+            <div className="jc-b"><div className="jc-t">{t('talao.recebido')}</div><div className="jc-s">{t('talao.preparando')}</div></div>
+          </div>
+        )}
         {/* primeiros segundos, falhas e talões repetidos; o resto já está na lista, na sua data */}
         {topo.filter((j) => !(j.duplicada && vistos.includes(j.id))).map((j) => (
           <div className={`jobcard ${j.duplicada ? 'repetido' : j.estado}`} key={j.id}>
@@ -1772,6 +1794,20 @@ function Notas({ go, back, partilhado, enviarNasCompras }) {
             </React.Fragment>
           ))}
       </div>
+      <input ref={outraRef} type="file" accept="image/*" capture="environment" hidden
+        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; enviar(f); }} />
+      {cortada && (
+        // sem fechar ao tocar fora: a foto perdia-se sem a pessoa decidir
+        <div className="sheet-bg">
+          <div className="sheet">
+            <div className="sheet-h"><b>{t('talao.cortadoTitulo')}</b><button className="sheet-x" aria-label={t('talao.descartar')} onClick={() => decidirCortada(null)}><Ico name="close" size={18} /></button></div>
+            <div className="sheet-sub">{t('talao.cortadoSub')}</div>
+            <img className="corte-img" src={cortada.url} alt="" />
+            <button className="corte-b" onClick={() => decidirCortada('outra')}><Ico name="camera" size={20} stroke={2.2} />{t('talao.outraFoto')}</button>
+            <button className="corte-b sec" onClick={() => decidirCortada('enviar')}>{t('talao.enviarAssim')}</button>
+          </div>
+        </div>
+      )}
     </>
   );
 }

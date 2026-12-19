@@ -9,7 +9,8 @@ import { extrairFatura, extrairFaturaDeTexto } from './extract.js';
 import { extrairTextoPdf } from './pdf.js';
 import { preProcessarImagem } from './imagem.js';
 import { distribuirDesconto, pistaCirurgica, validarLinhas, problemasLeitura } from './reconcile.js';
-import { persistirFatura, duplicadaPeloCabecalho } from './persist.js';
+import { persistirFatura, duplicadaPeloCabecalho, duplicadaPeloQr } from './persist.js';
+import { aplicarQr } from '../normaliza/qrFiscal.js';
 import { substituirLeitura } from './reprocess.js';
 import { extrairFormato, precoPorBase } from '../normaliza/formato.js';
 import { normalizarItensFatura, mergeNomesIdenticos } from '../normaliza/matcher.js';
@@ -24,8 +25,16 @@ import { dataCompraSuspeita, hojeEm } from '../normaliza/dia.js';
 
 export async function processarNotaDeFicheiro(
   pool,
-  { buffer, mime, originalname = null, ficheiroOriginal, origemCaptura = null, userId = null, aoGravar = null, aoCabecalho = null } = {},
+  { buffer, mime, originalname = null, ficheiroOriginal, origemCaptura = null, userId = null, aoGravar = null, aoCabecalho = null, qr = null } = {},
 ) {
+  // QR fiscal lido no telefone: um talão já guardado reconhece-se aqui, sem gastar leitura nenhuma.
+  const jaQr = await duplicadaPeloQr(pool, qr).catch((e) => { console.error('[nota] dedup pelo QR:', e.message); return null; });
+  if (jaQr) {
+    return {
+      duplicada: true, fatura_id: jaQr.id, loja: { cadeia: jaQr.cadeia, nome: jaQr.nome },
+      data_compra: jaQr.data_compra, total_impresso: jaQr.total_impresso, needs_review: false,
+    };
+  }
   const ehPdf = mime === 'application/pdf' || /\.pdf$/i.test(originalname || ficheiroOriginal || '');
 
   // 1) extração — PDF (texto+LLM) OU imagem (VLM), com loop de auto-correção
@@ -55,8 +64,9 @@ export async function processarNotaDeFicheiro(
 
   // Uma leitura completa: dados do VLM + reconciliação + linhas incoerentes.
   const ler = async (hint, aoCab) => {
-    const dados = await reextrair(hint, aoCab);
-    return { dados, rec: reconciliar(dados), linhasInc: validarLinhas(dados.itens) };
+    const { dados, usado: qrUsado } = aplicarQr(await reextrair(hint, aoCab), qr);
+    if (qr && !qrUsado) console.warn(`[nota] QR ignorado: dia e total não coincidem com a leitura (${qr.dia} ${qr.total})`);
+    return { dados, qrUsado, rec: reconciliar(dados), linhasInc: validarLinhas(dados.itens) };
   };
   const porCorrigir = (l) => (!l.rec.extracaoBate || l.linhasInc.length > 0) && l.dados.total_impresso != null;
 
@@ -75,7 +85,7 @@ export async function processarNotaDeFicheiro(
 
   // Da leitura ao que se grava: itens reconciliados com €/base, total e data garantidos.
   const hoje = hojeEm(); // dia em Portugal, não o dia UTC
-  const preparar = ({ dados: d, rec, linhasInc }) => {
+  const preparar = ({ dados: d, rec, linhasInc, qrUsado }) => {
     const extracaoJson = {
       loja: d.loja,
       data_compra: d.data_compra,
@@ -99,13 +109,14 @@ export async function processarNotaDeFicheiro(
     // como o prompt manda) → vale a da CAPTURA, que erra no máximo um dia, e vai para revisão.
     // Gravada com a data errada, a compra afundava no histórico (foi o bug relatado). O valor
     // lido pelo VLM fica no extracaoJson.
-    const dataSusp = dados.data_compra ? dataCompraSuspeita(dados.data_compra, hoje, metodo) : 'data ilegível no talão';
+    // Dia vindo do QR é exato: um talão antigo fotografado hoje é mesmo antigo.
+    const dataSusp = qrUsado ? null : dados.data_compra ? dataCompraSuspeita(dados.data_compra, hoje, metodo) : 'data ilegível no talão';
     if (dataSusp) {
       console.warn(`[nota] data suspeita: ${dados.data_compra} — ${dataSusp} → uso a data da captura`);
       dados.data_compra = hoje;
     }
     const needsReview = !rec.extracaoBate || linhasInc.length > 0 || !!dataSusp;
-    return { dados, rec, extracaoJson, semValores, dataSusp, needsReview };
+    return { dados, rec, extracaoJson, semValores, dataSusp, needsReview, atcud: qrUsado ? qr.atcud : null };
   };
 
   // A soma não fechou → a correção leva 10–60 s. O total e os produtos já vêm certos (só um ou
@@ -113,13 +124,14 @@ export async function processarNotaDeFicheiro(
   // revisão, e corrige-se a seguir. Sem valores, não há nada que mostrar: corrige antes.
   let leitura;
   try {
-    leitura = await ler(undefined, async (cab) => {
+    leitura = await ler(undefined, async (lido) => {
       // Loja, data e total chegam em ~2 s: um talão já guardado pára aqui (não se lê o resto);
       // um novo aparece logo na sua posição em Minhas compras.
+      const { dados: cab, usado: qrUsado } = aplicarQr(lido, qr);
       const ja = await duplicadaPeloCabecalho(pool, cab);
       if (ja) throw Object.assign(new Error('talão já guardado'), { duplicada: { fatura_id: ja, cab } });
       if (!aoCabecalho || !(Number(cab.total_impresso) > 0)) return;
-      const susp = !cab.data_compra || dataCompraSuspeita(cab.data_compra, hoje, metodo);
+      const susp = !qrUsado && (!cab.data_compra || dataCompraSuspeita(cab.data_compra, hoje, metodo));
       await aoCabecalho({ loja: cab.loja, total_impresso: cab.total_impresso, data_compra: susp ? hoje : cab.data_compra });
     });
   } catch (e) {
@@ -155,6 +167,7 @@ export async function processarNotaDeFicheiro(
     discrepancia: p.rec.discrepancia,
     needsReview: p.needsReview,
     extracaoJson: p.extracaoJson,
+    atcud: p.atcud,
   });
   if (resultado.duplicada) {
     return {

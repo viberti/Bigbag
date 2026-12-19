@@ -5,30 +5,30 @@ import { enviarFatura } from '../api.js';
 
 const CACHE = 'bigbag-talao-envio';
 const url = (id) => `/__talao_envio/${id}`;
-const vivos = new Map(); // id → { file, estado, erro } nesta sessão
+const vivos = new Map(); // id → { file, qr, estado } nesta sessão
 const abrir = async () => ('caches' in window ? caches.open(CACHE) : null);
 
-export async function enviarTalao(file, origem, id = `local-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`) {
-  vivos.set(id, { file, estado: 'em_analise' });
+export async function enviarTalao(file, origem, qr = null, id = `local-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`) {
+  vivos.set(id, { file, qr, estado: 'em_analise' });
   try {
     await (await abrir())?.put(url(id), new Response(file, {
-      headers: { 'Content-Type': file.type || 'image/jpeg', 'X-Nome': encodeURIComponent(file.name || 'talao') },
+      headers: { 'Content-Type': file.type || 'image/jpeg', 'X-Nome': encodeURIComponent(file.name || 'talao'), 'X-Qr': encodeURIComponent(qr || '') },
     }));
   } catch { /* sem espaço/sem cache → segue só em memória */ }
   try {
-    const r = await enviarFatura(file, origem);
+    const r = await enviarFatura(file, origem, qr);
     if (!r?.job_id) throw new Error(r?.erro || 'falha');
     await descartarTalao(id);
     return true;
   } catch {
-    vivos.set(id, { file, estado: 'falhou' });
+    vivos.set(id, { file, qr, estado: 'falhou' });
     return false;
   }
 }
 
 export async function repetirTalao(id, origem) {
-  const file = vivos.get(id)?.file || await lerGuardado(id);
-  if (file) return enviarTalao(file, origem, id);
+  const g = vivos.get(id) || await lerGuardado(id);
+  if (g) return enviarTalao(g.file, origem, g.qr, id);
   await descartarTalao(id);
   return false;
 }
@@ -38,7 +38,8 @@ async function lerGuardado(id) {
     const r = await (await abrir())?.match(url(id));
     if (!r) return null;
     const b = await r.blob();
-    return new File([b], decodeURIComponent(r.headers.get('X-Nome') || 'talao'), { type: r.headers.get('Content-Type') || b.type });
+    const file = new File([b], decodeURIComponent(r.headers.get('X-Nome') || 'talao'), { type: r.headers.get('Content-Type') || b.type });
+    return { file, qr: decodeURIComponent(r.headers.get('X-Qr') || '') || null };
   } catch { return null; }
 }
 

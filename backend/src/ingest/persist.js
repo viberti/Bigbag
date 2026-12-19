@@ -1,6 +1,7 @@
 import { hojeEm } from '../normaliza/dia.js';
 import { classificarLoja } from './classify.js';
 import { eanValido } from './produto.js';
+import { mesmoDocumento } from '../normaliza/qrFiscal.js';
 
 // Persiste uma fatura extraída + reconciliada. Tudo numa transação.
 // Loja: upsert por NIF (chave natural). `preco_por_base` já vem calculado
@@ -49,6 +50,26 @@ export async function duplicadaPeloCabecalho(pool, cab) {
   return cands.find((c) => mesmoTalao(cab, c))?.id ?? null;
 }
 
+// Nome da loja pelo NIF (o mais usado, se houver mais de uma loja da cadeia) → string ou null.
+export async function lojaDoNif(pool, nif) {
+  const [[l]] = await pool.query(
+    `SELECT COALESCE(l.cadeia, l.nome) AS rotulo FROM loja l JOIN fatura f ON f.loja_id = l.id
+      WHERE REPLACE(COALESCE(l.nif,''),'PT','') = ? GROUP BY rotulo ORDER BY COUNT(*) DESC LIMIT 1`, [nif]);
+  return l?.rotulo || null;
+}
+
+// Talão já guardado, reconhecido pelo QR fiscal ANTES de qualquer leitura por IA → fatura ou null.
+// Mesmo código único; ou, nos talões de antes do QR, mesma loja (NIF) e dia com o mesmo nº.
+export async function duplicadaPeloQr(pool, qr) {
+  if (!qr) return null;
+  const [cands] = await pool.query(
+    `SELECT f.id, f.atcud, f.numero_fatura, f.data_compra, f.total_impresso, l.cadeia, l.nome
+       FROM fatura f JOIN loja l ON l.id = f.loja_id
+      WHERE REPLACE(COALESCE(l.nif,''),'PT','') = ? AND (f.data_compra = ? OR (f.atcud IS NOT NULL AND f.atcud = ?))`,
+    [qr.nif, qr.dia, qr.atcud]);
+  return cands.find((c) => mesmoDocumento(qr, c)) || null;
+}
+
 // Puro: os dois cabeçalhos (já com cadeia, dia e total iguais) são o MESMO papel?
 export function mesmoTalao({ numero_fatura, data_compra }, cand) {
   const doc = (v) => String(v || '').trim().slice(0, 60);
@@ -71,6 +92,7 @@ export async function persistirFatura(
     discrepancia = null,
     needsReview = false,
     extracaoJson = null,
+    atcud = null,
   } = {},
 ) {
   const conn = await pool.getConnection();
@@ -167,13 +189,14 @@ export async function persistirFatura(
       ? String(dados.forma_pagamento).toLowerCase() : null;
     const [rf] = await conn.query(
       `INSERT INTO fatura
-         (loja_id, data_compra, numero_fatura, nif_comprador, forma_pagamento, total_impresso, total_reconciliado, discrepancia, needs_review,
+         (loja_id, data_compra, numero_fatura, atcud, nif_comprador, forma_pagamento, total_impresso, total_reconciliado, discrepancia, needs_review,
           desconto_global, precos_com_iva, ficheiro_original, metodo_extracao, origem_captura, modelo, extracao_json)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         lojaId,
         data,
         numero,
+        atcud,
         nifComprador,
         formaPag,
         total,
