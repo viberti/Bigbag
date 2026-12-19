@@ -84,7 +84,7 @@ faturasRouter.get('/', requireAuth, async (req, res) => {
   try {
     const [notas] = await getPool().query(`
       SELECT f.id, DATE_FORMAT(f.data_compra, '%Y-%m-%d') AS data, COALESCE(l.cadeia, l.nome) AS loja,
-             f.total_impresso AS total,
+             f.total_impresso AS total, l.nif, f.numero_fatura, f.atcud, -- p/ o telefone reconhecer repetidos
              (SELECT COUNT(*) FROM item i WHERE i.fatura_id = f.id AND i.is_non_product = 0) AS n_itens
         FROM fatura f JOIN loja l ON l.id = f.loja_id
        ORDER BY f.data_compra DESC, f.id DESC`);

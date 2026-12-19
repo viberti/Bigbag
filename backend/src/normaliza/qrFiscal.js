@@ -56,3 +56,19 @@ export function mesmoDocumento(qr, cand) {
   const seq = (n) => /\/\s*(\d{3,})\s*$/.exec(String(n || ''))?.[1] || null;
   return !!seq(qr.numero) && seq(qr.numero) === seq(cand.numero_fatura) && cand.total_impresso != null && cent(cand.total_impresso, qr.total);
 }
+
+const soNif = (n) => String(n || '').replace(/^PT/i, '').trim();
+// Procura o talão do QR entre os guardados ({ nif, data, numero_fatura, atcud, total }): mesma loja e
+// mesmo dia (ou mesmo código único). A MESMA regra decide no telefone e no servidor.
+export function acharTalao(qr, guardados) {
+  if (!qr) return null;
+  return (guardados || []).find((g) => soNif(g.nif) === qr.nif
+    && (String(g.data || '').slice(0, 10) === qr.dia || (qr.atcud && g.atcud))
+    && mesmoDocumento(qr, { atcud: g.atcud, numero_fatura: g.numero_fatura, total_impresso: g.total })) || null;
+}
+// Nome da loja de um NIF: o mais usado nos talões já guardados.
+export function lojaPeloNif(nif, guardados) {
+  const n = {};
+  for (const g of guardados || []) if (g.loja && soNif(g.nif) === nif) n[g.loja] = (n[g.loja] || 0) + 1;
+  return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || null;
+}

@@ -1,7 +1,7 @@
 // Preparação da foto no telefone: QR fiscal (partilhado com o servidor) e localização do talão.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lerQrFiscal, aplicarQr, mesmoDocumento } from '../src/normaliza/qrFiscal.js';
+import { lerQrFiscal, aplicarQr, mesmoDocumento, acharTalao, lojaPeloNif } from '../src/normaliza/qrFiscal.js';
 import { localizarTalao } from '../../frontend/src/v2/talaoRecorte.js';
 
 const QR = 'A:500000000*B:999999990*C:PT*D:FS*E:N*F:20261214*G:FS 0420/0199*H:ABCD1234-199*I1:PT*N:2.52*O:24.78*Q:abcd*R:1234';
@@ -33,6 +33,19 @@ test('mesmo documento: código único manda; sem ele, o nº', () => {
   assert.equal(mesmoDocumento(q, { atcud: null, numero_fatura: 'FS O42O/0199', total_impresso: '24.78' }), true);
   assert.equal(mesmoDocumento(q, { atcud: null, numero_fatura: 'FS O42O/0199', total_impresso: '9.10' }), false);
   assert.equal(mesmoDocumento(q, { atcud: null, numero_fatura: 'FS O42O/0200', total_impresso: '24.78' }), false);
+});
+
+test('talão repetido: a mesma procura no telefone e no servidor', () => {
+  const q = lerQrFiscal(QR);
+  const g = (x) => ({ id: 1, loja: 'Lidl', nif: 'PT500000000', data: '2026-12-14', numero_fatura: 'FS 0420/0199', atcud: null, total: '24.78', ...x });
+  assert.equal(acharTalao(q, [g({ id: 9, numero_fatura: 'FS 0420/0200' }), g()]).id, 1);
+  assert.equal(acharTalao(q, [g({ nif: '500000001' })]), null);               // outra loja
+  assert.equal(acharTalao(q, [g({ data: '2026-12-13' })]), null);             // o nº recomeça noutro dia
+  assert.equal(acharTalao(q, [g({ data: '2026-12-13', atcud: 'ABCD1234-199' })]).id, 1); // dia mal lido, código igual
+  assert.equal(acharTalao(null, [g()]), null);
+  assert.equal(acharTalao(q, null), null);
+  assert.equal(lojaPeloNif('500000000', [g({ loja: 'LIDL X' }), g(), g()]), 'Lidl');
+  assert.equal(lojaPeloNif('599999999', [g()]), null);
 });
 
 // foto com fundo liso e um papel com linhas de texto (traços escuros com intervalos)

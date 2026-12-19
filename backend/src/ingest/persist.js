@@ -1,7 +1,7 @@
 import { hojeEm } from '../normaliza/dia.js';
 import { classificarLoja } from './classify.js';
 import { eanValido } from './produto.js';
-import { mesmoDocumento } from '../normaliza/qrFiscal.js';
+import { acharTalao } from '../normaliza/qrFiscal.js';
 
 // Persiste uma fatura extraída + reconciliada. Tudo numa transação.
 // Loja: upsert por NIF (chave natural). `preco_por_base` já vem calculado
@@ -63,11 +63,11 @@ export async function lojaDoNif(pool, nif) {
 export async function duplicadaPeloQr(pool, qr) {
   if (!qr) return null;
   const [cands] = await pool.query(
-    `SELECT f.id, f.atcud, f.numero_fatura, f.data_compra, f.total_impresso, l.cadeia, l.nome
+    `SELECT f.id, f.atcud, f.numero_fatura, f.data_compra, f.total_impresso, l.cadeia, l.nome, l.nif
        FROM fatura f JOIN loja l ON l.id = f.loja_id
       WHERE REPLACE(COALESCE(l.nif,''),'PT','') = ? AND (f.data_compra = ? OR (f.atcud IS NOT NULL AND f.atcud = ?))`,
     [qr.nif, qr.dia, qr.atcud]);
-  return cands.find((c) => mesmoDocumento(qr, c)) || null;
+  return acharTalao(qr, cands.map((c) => ({ ...c, data: c.data_compra, total: c.total_impresso })));
 }
 
 // Puro: os dois cabeçalhos (já com cadeia, dia e total iguais) são o MESMO papel?

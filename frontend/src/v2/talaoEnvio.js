@@ -2,6 +2,7 @@
 // confirmar que a recebeu. Se falhar (sem rede, servidor em baixo, app fechada a meio), aparece
 // como "Não enviado" em Minhas compras, com Repetir e Descartar.
 import { enviarFatura } from '../api.js';
+import { cabecalhoDoQr } from './taloesLocais.js';
 
 const CACHE = 'bigbag-talao-envio';
 const url = (id) => `/__talao_envio/${id}`;
@@ -54,5 +55,5 @@ export async function taloesPorEnviar() {
   try {
     for (const req of await (await abrir())?.keys() || []) ids.add(new URL(req.url).pathname.split('/').pop());
   } catch { /* noop */ }
-  return [...ids].map((id) => ({ id, local: true, estado: vivos.get(id)?.estado || 'falhou' }));
+  return [...ids].map((id) => ({ id, local: true, estado: vivos.get(id)?.estado || 'falhou', ...cabecalhoDoQr(vivos.get(id)?.qr) }));
 }

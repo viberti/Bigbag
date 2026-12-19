@@ -37,16 +37,20 @@ export async function lerQr(canvas) {
     const [{ BrowserQRCodeReader }, { DecodeHintType }] = await Promise.all([import('@zxing/browser'), import('@zxing/library')]);
     const leitor = new BrowserQRCodeReader(new Map([[DecodeHintType.TRY_HARDER, true]]));
     // por pedaços com sobreposição, de baixo para cima (o QR costuma fechar o talão): numa imagem
-    // muito alta este leitor salta linhas e não o vê
+    // muito alta este leitor salta linhas e não o vê. Primeiro a meia escala: é mais rápido, e com
+    // um QR muito grande este leitor falha à escala inteira.
     const { width: w, height: h } = canvas; const alto = Math.min(h, Math.round(w * 1.1));
-    for (let y = h - alto; ; y = Math.max(0, y - Math.round(alto * 0.5))) {
-      try {
-        const q = lerQrFiscal(leitor.decodeFromCanvas(desenhar(canvas, 0, y, w, alto, w, alto)).getText());
-        if (q) return q.texto;
-      } catch { /* não está neste pedaço */ }
-      if (y === 0) return null;
-      await new Promise((r) => { setTimeout(r, 0); }); // deixa o ecrã respirar e o prazo contar
+    for (const esc of [0.5, 1]) {
+      for (let y = h - alto; ; y = Math.max(0, y - Math.round(alto * 0.5))) {
+        try {
+          const q = lerQrFiscal(leitor.decodeFromCanvas(desenhar(canvas, 0, y, w, alto, w * esc, alto * esc)).getText());
+          if (q) return q.texto;
+        } catch { /* não está neste pedaço */ }
+        await new Promise((r) => { setTimeout(r, 0); }); // deixa o ecrã respirar e o prazo contar
+        if (y === 0) break;
+      }
     }
+    return null;
   } catch { return null; }
 }
 

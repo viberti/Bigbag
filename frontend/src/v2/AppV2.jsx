@@ -10,7 +10,7 @@ import { norm as normCat, singularizar, grupoDeNome, seccaoLista } from '../../.
 import { parseDia } from '../../../backend/src/normaliza/dia.js';
 import {
   verificarSessao, setAuth, clearAuth,
-  obterLista, listarNotas, listarJobsNota, repetirLeitura, detalhesNota, resumoGastos, gastosCategoria, listarDespensa, removerDespensa,
+  obterLista, listarJobsNota, repetirLeitura, detalhesNota, resumoGastos, gastosCategoria, listarDespensa, removerDespensa,
   listarHistoricoProduto, registarHistoricoProduto, infoProduto, analiseProduto,
   avaliacaoPersonalizada, alternativasProduto, compararProdutos, consultarProdutoNome, consultarProdutoEan,
   listarPerfis, ativarPerfil, carregarPerfil, salvarSaude, matchFoto, vozParaProduto, buscarProduto, identificarProduto,
@@ -30,6 +30,7 @@ import { limparMarca, nomeTalao, formatoProduto, agregarItensTalao } from '../pr
 import { setMoeda as setMoedaLista, agruparSec, fmtMedida, fmtTamanho, ehOvoDuzia, precoLista, promoTxt, promoPartes } from '../listaFormato.js';
 import { lerLista, mudar, juntar as juntarFila, despachar } from './listaFila.js';
 import { enviarTalao, repetirTalao, descartarTalao, taloesPorEnviar } from './talaoEnvio.js';
+import { notasGuardadas, atualizarNotas, talaoGuardado, esquecerNotas } from './taloesLocais.js';
 import { prepararFoto } from './talaoFoto.js';
 import { ICON } from './icons.js';
 import { BIGBAG_MARK } from './brand.js';
@@ -170,7 +171,7 @@ export default function AppV2() {
   }, []);
   useEffect(() => { if (sessao?.user) guardarSessao(sessao); }, [sessao]);
   // sair: limpa o token (e o test-auth) e volta ao login.
-  const sair = () => { logoutLocal(); clearAuth(); guardarSessao(null); setSessao(null); window.location.replace('/'); };
+  const sair = () => { logoutLocal(); clearAuth(); guardarSessao(null); esquecerNotas(); setSessao(null); window.location.replace('/'); };
   if (sessao === undefined) return <div className="v2"><div className="v2-load">…</div></div>;
   if (sessao?.semAcesso) return <SemAcesso onSair={sair} />;
   if (!sessao) return <LoginV2 onEntrar={setSessao} />;
@@ -342,10 +343,10 @@ let _promos = []; // última resposta: o cartão não pisca ao voltar ao Início
 function Home({ go, user, abrirConta }) {
   const [promos, setPromos] = useState(_promos);
   const [itens, setItens] = useState(null);
-  const [notas, setNotas] = useState(null);
+  const [notas, setNotas] = useState(notasGuardadas); // a última conhecida aparece já
   useEffect(() => {
     obterLista().then((d) => setItens((d.itens || []).filter((i) => i.estado !== 'carrinho'))).catch(() => setItens(null));
-    listarNotas().then(setNotas).catch(() => setNotas([]));
+    atualizarNotas().then(setNotas).catch(() => setNotas((ns) => ns || []));
     promocoesCasa().then((p) => { _promos = p; setPromos(p); }).catch(() => {});
   }, []);
   const hoje = new Date();
@@ -1644,7 +1645,7 @@ function Despensa({ go, back }) {
 const MESF = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const jaEnviados = new WeakSet(); // fotos já enviadas: voltar de um talão às Compras não as envia outra vez
 function Notas({ go, back, partilhado, enviarNasCompras }) {
-  const [notas, setNotas] = useState(null);
+  const [notas, setNotas] = useState(notasGuardadas);
   // PRESERVAR a última escolha do filtro de mercado entre aberturas (localStorage).
   const [filtro, setFiltroRaw] = useState(() => { try { return localStorage.getItem('compras_filtro') || 'todas'; } catch { return 'todas'; } });
   const setFiltro = useCallback((v) => { setFiltroRaw(v); try { localStorage.setItem('compras_filtro', v); } catch { /* noop */ } }, []);
@@ -1657,10 +1658,11 @@ function Notas({ go, back, partilhado, enviarNasCompras }) {
     try { localStorage.setItem('taloes_repetidos_vistos', JSON.stringify(v)); } catch { /* noop */ }
   };
   const [aPreparar, setAPreparar] = useState(0);    // fotos a recortar/ler o QR no telefone
+  const [repetidos, setRepetidos] = useState([]);   // reconhecidos no telefone, sem enviar a foto
   const [cortada, setCortada] = useState(null);     // { p, url }: foto cortada à espera da decisão
   const outraRef = useRef(null);
   const terminadosVistos = useRef(new Set());
-  const carregar = useCallback(() => { listarNotas().then(setNotas).catch(() => setNotas((ns) => ns || [])); }, []);
+  const carregar = useCallback(() => { atualizarNotas().then(setNotas).catch(() => setNotas((ns) => ns || [])); }, []);
   // os que ainda estão no telefone (por enviar) + os do servidor
   const carregarJobs = useCallback(async () => {
     const doServidor = await listarJobsNota().catch(() => null);
@@ -1687,7 +1689,8 @@ function Notas({ go, back, partilhado, enviarNasCompras }) {
     // RESPOSTA IMEDIATA: cartão otimista "Em análise" na hora; o VLM corre em fundo no servidor.
     // A foto fica guardada no telefone até o servidor a confirmar (talaoEnvio.js).
     const envio = enviarTalao(p.file, 'v2', p.qr);
-    carregarJobs();
+    // o cartão local não espera pelo servidor: com o QR já traz loja, dia e total
+    taloesPorEnviar().then((l) => setJobs((js) => [...l, ...js.filter((j) => !j.local)]));
     await envio;
     carregarJobs(); // troca o cartão local pelo job real do servidor (ou mostra "não enviado")
   }, [carregarJobs]);
@@ -1697,7 +1700,19 @@ function Notas({ go, back, partilhado, enviarNasCompras }) {
     setAPreparar((n) => n + 1);
     const p = await prepararFoto(f);
     setAPreparar((n) => n - 1);
-    if (p.cortada) setCortada({ p, url: URL.createObjectURL(p.file) }); else enviarPronta(p);
+    if (p.cortada) { setCortada({ p, url: URL.createObjectURL(p.file) }); return; }
+    const ja = talaoGuardado(p.qr);
+    if (ja) {
+      // repetido: avisa já e não envia a foto. A cópia pode estar velha (talão apagado entretanto):
+      // confere com a lista atual e, se já não lá está, envia como novo.
+      const id = `rep-${Date.now()}`;
+      setRepetidos((r) => [{ id, estado: 'pronto', duplicada: 1, fatura_id: ja.id, loja_nome: ja.loja, data_compra: ja.data }, ...r]);
+      const atuais = await atualizarNotas().catch(() => null);
+      if (atuais) setNotas(atuais);
+      if (!atuais || talaoGuardado(p.qr)) return;
+      setRepetidos((r) => r.filter((x) => x.id !== id));
+    }
+    enviarPronta(p);
   }, [enviarPronta]);
   const decidirCortada = (acao) => {
     const { p, url } = cortada;
@@ -1763,7 +1778,7 @@ function Notas({ go, back, partilhado, enviarNasCompras }) {
           </div>
         )}
         {/* primeiros segundos, falhas e talões repetidos; o resto já está na lista, na sua data */}
-        {topo.filter((j) => !(j.duplicada && vistos.includes(j.id))).map((j) => (
+        {[...repetidos, ...topo].filter((j) => !(j.duplicada && vistos.includes(j.id))).map((j) => (
           <div className={`jobcard ${j.duplicada ? 'repetido' : j.estado}`} key={j.id}>
             {j.duplicada ? (
               <>
