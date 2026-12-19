@@ -214,6 +214,24 @@ Contrato: enquanto faltam passos, `fatura_job.estado` continua `em_analise` (par
 
 **Na posição certa em ~2–3 s (2026-12-15):** o modelo escreve primeiro a loja, a data e o total. A 1.ª leitura é recebida à medida que é escrita (`lerFluxo` em `openrouter.js`, `cabecalhoParcial` em `extract.js`); mal o total está completo, o job ganha `loja_nome`/`total`/`data_compra` e Minhas compras mostra-o como uma linha na sua data, "lendo os itens…" (`v2/talaoPosicao.js`). O cartão no topo fica só para os primeiros segundos, falhas e repetidos. **Repetido reconhecido pelo cabeçalho** (`duplicadaPeloCabecalho`): mesma cadeia, dia e total E o mesmo nº de documento ou a mesma hora ao minuto → a leitura pára ali; qualquer dúvida segue para a dedup completa, que não mudou. Medido em 16 talões reais: loja+data+total em 2,0–3,5 s (uma vez 11,7 s e outra 38 s, por lentidão do fornecedor).
 
+### 4.9 DeepSeek V4.1 Flash e trabalho no telefone — medições (2026-12-19)
+
+**DeepSeek (`deepseek-v4.1-flash-1214`) não serve para ler talões.** 30 talões reais, mesma imagem e mesmo prompt:
+
+| | total certo | soma fecha | linhas com nome diferente do gravado | mediana | custo/talão |
+|---|---|---|---|---|---|
+| gemini-3.8-flash `low` (atual) | 30/30 | 26/30 | 7 de 252 | 4,2 s | 0,0055 USD |
+| DeepSeek `low` | 30/30 | 25/30 | 53 de 253 | 12,4 s (máx. 171 s) | 0,0021 USD |
+| DeepSeek sem raciocínio | 28/30 | 20/30 | 78 de 275 | 2,1 s | 0,0004 USD |
+
+O motivo é a falha, não a média: numa foto difícil inventou produtos plausíveis que não estão no talão. Usá-lo primeiro e o Gemini só quando a soma não fecha baixava para 0,0033 USD, mas nas leituras que fecham ainda há 18 de 183 linhas (10%) diferentes do gravado (Gemini: 4 de 212). Ressalva: o gravado veio do Gemini, o que o favorece na contagem de nomes. O OpenRouter distribuiu os pedidos por mais de dez fornecedores.
+
+**QR fiscal** (nos talões portugueses; traz NIF, data, nº e total): lido sem IA em 56 de 123 imagens guardadas, já reduzidas a 1100 px. Data certa em 56/56; total em 55/56 (a exceção é um depósito devolvido, abatido depois do total: total do QR ≠ valor pago). Muitas falhas são o QR fora do enquadramento.
+
+**Enquadramento:** nas 101 fotos, o texto ocupa 36% da largura (mediana). Reduz-se para 1100 px ANTES de recortar, por isso o talão fica com ~400 px. A v1 já recortava (`scanner.js`); a v2 usa a câmara simples.
+
+**OCR local** (PP-OCR genérico, num PC, sobre as imagens já reduzidas): nomes lidos a ≥90% de semelhança — Lidl 271/278, Mercadona 562/581, Aldi 182/197, Continente 143/251. Promissor nos três primeiros, insuficiente no Continente com estas fotos. Por medir: o mesmo com o talão recortado do original e num telefone.
+
 ## 5. Subsistema B — Consulta por nota de voz (o foco)
 
 ### 5.1 Fluxo (assíncrono, estilo WhatsApp)
