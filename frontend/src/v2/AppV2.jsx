@@ -351,8 +351,8 @@ function Home({ go, user, abrirConta }) {
     promocoesCasa().then((p) => { _promos = p; setPromos(p); }).catch(() => {});
   }, []);
   const n = itens?.length;
-  // a lista fica com a altura que sobra do resto do Início (~440px; linha = 32px)
-  const linhas = Math.max(6, Math.min(14, Math.floor((window.innerHeight - 440) / 32)));
+  // a lista fica com a altura que sobra do resto do Início (~450px; linha = 32px)
+  const linhas = Math.max(6, Math.min(14, Math.floor((window.innerHeight - 450) / 32)));
   const aVista = n > linhas ? itens.slice(0, linhas - 1) : itens || []; // a última linha do papel diz quantos faltam
   // uma etiqueta por tipo de produto, só o que já vale hoje
   const etiquetas = promos.filter((p, i) => !p.comeca_depois && promos.findIndex((x) => !x.comeca_depois && x.compramos === p.compramos) === i).slice(0, 8);
