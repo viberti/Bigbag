@@ -77,3 +77,7 @@ A versão anterior está na tag `v0.0.190.67`.
 
 Um só campo para adicionar, com voz e código dentro dele; − e + só ao tocar na quantidade; forma visível
 de apagar (hoje só arrastando).
+
+## Início sem saudação (2026-12-19, dono)
+
+Saiu "Olá, {nome} / vamos às compras?" do topo do Início. No lugar: logo + "BigBag" e, no canto direito, o avatar com a inicial, que abre o menu da conta (perfil de saúde, país, versão, sair). Para trazer de volta: `Ctop` aceita `title` e `sub`; textos antigos `inicio.ola` / `inicio.sub` no git.

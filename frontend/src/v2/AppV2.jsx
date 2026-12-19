@@ -122,7 +122,7 @@ function Ctop({ title, sub, back, amber, av, action, onBack, onAv }) {
         : <span className={`mk ${amber ? 'amber' : ''}`}><Mk size={30} /></span>}
       <div className="hi"><b dangerouslySetInnerHTML={{ __html: title }} />{sub && <span dangerouslySetInnerHTML={{ __html: sub }} />}</div>
       {action}
-      {av && <span className="av" onClick={onAv}>{av}</span>}
+      {av && <button className="av" onClick={onAv} aria-label={t('mais.conta')}>{av}</button>}
     </div>
   );
 }
@@ -246,7 +246,7 @@ async function lerTalaoPartilhado() {
 // Menu do avatar (topo do Início): seletor de país (PT/BR) + sair do app. Mudar o país
 // persiste (/api/me/pais) e RECARREGA a app — re-busca tudo na nova moeda/locale.
 const PAISES = [['PT', '🇵🇹', 'Portugal', '€'], ['BR', '🇧🇷', 'Brasil', 'R$']];
-function MenuConta({ user, pais, onFechar, onSair }) {
+function MenuConta({ user, pais, onFechar, onPerfil, onSair }) {
   const [aMudar, setAMudar] = useState(null);
   const mudar = async (p) => {
     if (p === pais || aMudar) return; setAMudar(p);
@@ -256,6 +256,7 @@ function MenuConta({ user, pais, onFechar, onSair }) {
     <div className="conta-bg" onClick={onFechar}>
       <div className="conta" onClick={(e) => e.stopPropagation()}>
         <div className="conta-h"><span className="conta-av">{inicial(user)}</span><b>{user}</b></div>
+        <button className="conta-pais" onClick={onPerfil}><Ico name="leaf" size={19} color="var(--leaf-d)" /><span className="conta-pn">{t('mais.saude')}</span><Ico name="chevron" size={15} color="var(--ink-3)" /></button>
         <div className="conta-cap">País</div>
         <div className="conta-paises">
           {PAISES.map(([p, fl, nm, mo]) => (
@@ -329,7 +330,7 @@ function Shell({ nome, onSair, pais }) {
     <div className="v2"><Motif />
       <Screen {...common} {...view.p} />
       {navCur && <Nav cur={navCur} go={go} onTalao={onTalao} />}
-      {conta && <MenuConta user={nome} pais={pais} onFechar={() => setConta(false)} onSair={onSair} />}
+      {conta && <MenuConta user={nome} pais={pais} onFechar={() => setConta(false)} onPerfil={() => { setConta(false); go('perfilsaude'); }} onSair={onSair} />}
     </div>
   );
 }
@@ -338,7 +339,7 @@ function Shell({ nome, onSair, pais }) {
 let _promos = []; // última resposta: o cartão não pisca ao voltar ao Início
 // Cada parte do Início tem a forma do que é (dono, 2026-12-17: "são todos cards, fica monótono"):
 // a lista é uma prancheta, as promoções são etiquetas de preço, as compras são um talão.
-function Home({ go, user }) {
+function Home({ go, user, abrirConta }) {
   const [promos, setPromos] = useState(_promos);
   const [itens, setItens] = useState(null);
   const [notas, setNotas] = useState(null);
@@ -356,7 +357,7 @@ function Home({ go, user }) {
   const verPromos = () => go('promocoes', { promos });
   return (
     <>
-      <Ctop title={t('inicio.ola', { nome: user })} sub={t('inicio.sub')} />
+      <Ctop title="BigBag" av={inicial(user)} onAv={abrirConta} />
       <div className="scrollarea inicio">
         <button className="prancheta" onClick={() => go('lista')}>
           <span className="pr-mola" aria-hidden="true" />

@@ -100,8 +100,6 @@ const STRINGS = {
     'nav.compras': 'Compras',
     'nav.mais': 'Mais',
     'nav.lerTalao': 'Ler talão',
-    'inicio.ola': 'Olá, {nome}',
-    'inicio.sub': 'vamos às compras?',
     'inicio.lista': 'Lista de compras',
     'inicio.listaVazia': 'Nada para comprar. Toque para adicionar.',
     'inicio.listaMais': 'e mais {n}…',
