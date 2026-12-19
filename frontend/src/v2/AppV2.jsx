@@ -392,15 +392,16 @@ function Home({ go, user, abrirConta }) {
 }
 // Os mercados dos últimos 7 dias como autocolantes juntos: o maior é onde se gastou mais, "2×" se
 // se foi lá mais de uma vez (dono, 2026-12-19: a lista é o mais importante, isto é só um resumo).
-const MAX_LOJAS = 5;
+const MAX_LOJAS = 6;
 function SemanaCompras({ notas, onClick }) {
   const { total, compras, lojas } = comprasRecentes(notas);
   const mostra = lojas.length > MAX_LOJAS ? lojas.slice(0, MAX_LOJAS - 1) : lojas;
+  const cheio = lojas.length > 5; // 6 logos: um pouco menores, para caberem com o total num ecrã de 360
   return (
-    <button className="semana" onClick={onClick}>
+    <button className={`semana ${cheio ? 'cheio' : ''}`} onClick={onClick}>
       {compras === 0 ? <span className="sm-nada">{t('inicio.semanaNada')}</span> : (<>
         <span className="sm-lojas">
-          {mostra.map((l, i) => <span className="sm-l" key={l.nome} role="img" aria-label={l.nome}><LojaLogo nome={l.nome} size={i === 0 ? 54 : 44} />{l.vezes > 1 && <i>{l.vezes}×</i>}</span>)}
+          {mostra.map((l, i) => <span className="sm-l" key={l.nome} role="img" aria-label={l.nome}><LojaLogo nome={l.nome} size={cheio ? (i === 0 ? 46 : 37) : (i === 0 ? 54 : 44)} />{l.vezes > 1 && <i>{l.vezes}×</i>}</span>)}
           {lojas.length > mostra.length && <span className="sm-l sm-mais">+{lojas.length - mostra.length}</span>}
         </span>
         <span className="sm-v"><b>{eur(total)}</b><span>{t(compras === 1 ? 'inicio.compra1' : 'inicio.comprasN', { n: compras })}</span></span>
