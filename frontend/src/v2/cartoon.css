@@ -238,6 +238,8 @@
 .v2 .pr-vazia{display:block;padding:14px 0;font:600 14px var(--font);color:var(--ink-2)}
 .v2 .etiquetas{display:flex;gap:14px;overflow-x:auto;margin:0 -16px;padding:6px 16px 12px;scrollbar-width:none}
 .v2 .etiquetas::-webkit-scrollbar{display:none}
+.v2 .inicio .etiquetas{padding-bottom:4px}
+.v2 .inicio .etiquetas + .clabel-row{margin:8px 2px 5px}
 .v2 .etq{position:relative;flex:0 0 148px;display:flex;flex-direction:column;gap:5px;padding:12px 12px 11px 30px;border:0;text-align:left;cursor:pointer;background:#f7dd9a;border-radius:4px 14px 14px 4px;clip-path:polygon(18px 0,100% 0,100% 100%,18px 100%,0 calc(100% - 22px),0 22px)}
 .v2 .etq:nth-child(even){background:#f6cdbb}
 .v2 .etq::before{content:'';position:absolute;left:10px;top:50%;width:11px;height:11px;margin-top:-6px;border-radius:50%;background:var(--cream)}
