@@ -218,7 +218,7 @@
 .v2 .cnav .nb:active .nb-scan{transform:scale(.93)}
 .v2 .cnav .nb-talao{color:#7a5b12;font-weight:800}
 /* INÍCIO — prancheta (lista) · etiquetas (promoções) · talão (compras) */
-.v2 .inicio{padding-top:env(safe-area-inset-top,0px);padding-bottom:34px}
+.v2 .inicio{padding-top:env(safe-area-inset-top,0px);padding-bottom:20px}
 .v2 .pr-casa{position:relative}
 .v2 .pr-av{position:absolute;top:8px;right:8px;width:48px;height:48px;padding:0;border:0;background:none;display:grid;place-items:center;cursor:pointer}
 .v2 .pr-av span{width:36px;height:36px;border-radius:50%;background:#fbfdf6;color:var(--leaf-d);display:grid;place-items:center;font:800 16px var(--disp)}
