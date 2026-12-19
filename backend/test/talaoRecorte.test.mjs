@@ -29,6 +29,10 @@ test('mesmo documento: código único manda; sem ele, o nº', () => {
   assert.equal(mesmoDocumento(q, { atcud: 'ABCD1234-200', numero_fatura: 'FS 0420/0199' }), false);
   assert.equal(mesmoDocumento(q, { atcud: null, numero_fatura: 'FS0420/0199' }), true);
   assert.equal(mesmoDocumento(q, { atcud: null, numero_fatura: null }), false);
+  // série mal lida pela IA: vale o nº sequencial, só com o total igual
+  assert.equal(mesmoDocumento(q, { atcud: null, numero_fatura: 'FS O42O/0199', total_impresso: '24.78' }), true);
+  assert.equal(mesmoDocumento(q, { atcud: null, numero_fatura: 'FS O42O/0199', total_impresso: '9.10' }), false);
+  assert.equal(mesmoDocumento(q, { atcud: null, numero_fatura: 'FS O42O/0200', total_impresso: '24.78' }), false);
 });
 
 // foto com fundo liso e um papel com linhas de texto (traços escuros com intervalos)

@@ -47,9 +47,12 @@ export function aplicarQr(dados, qr) {
 
 const soLetras = (n) => String(n || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 // O candidato guardado é ESTE talão? Mesmo código de validação, ou (talões anteriores ao QR) o mesmo
-// nº de documento. A loja, e no segundo caso o dia, já vêm filtrados pelo chamador.
+// nº de documento — ou só o nº sequencial (depois da "/") com o total igual, porque a IA troca
+// letras da série ("B0J201" por "BOJ201"). A loja, e no segundo caso o dia, já vêm filtrados pelo chamador.
 export function mesmoDocumento(qr, cand) {
   if (qr.atcud && cand.atcud) return qr.atcud === String(cand.atcud).toUpperCase();
   const a = soLetras(qr.numero), b = soLetras(cand.numero_fatura);
-  return !!a && a === b;
+  if (a && a === b) return true;
+  const seq = (n) => /\/\s*(\d{3,})\s*$/.exec(String(n || ''))?.[1] || null;
+  return !!seq(qr.numero) && seq(qr.numero) === seq(cand.numero_fatura) && cand.total_impresso != null && cent(cand.total_impresso, qr.total);
 }
