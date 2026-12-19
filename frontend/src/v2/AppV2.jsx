@@ -351,7 +351,9 @@ function Home({ go, user, abrirConta }) {
     promocoesCasa().then((p) => { _promos = p; setPromos(p); }).catch(() => {});
   }, []);
   const n = itens?.length;
-  const aVista = n > 8 ? itens.slice(0, 7) : itens || []; // 8 linhas no papel: a última diz quantos faltam
+  // a lista fica com a altura que sobra do resto do Início (~440px; linha = 32px)
+  const linhas = Math.max(6, Math.min(14, Math.floor((window.innerHeight - 440) / 32)));
+  const aVista = n > linhas ? itens.slice(0, linhas - 1) : itens || []; // a última linha do papel diz quantos faltam
   // uma etiqueta por tipo de produto, só o que já vale hoje
   const etiquetas = promos.filter((p, i) => !p.comeca_depois && promos.findIndex((x) => !x.comeca_depois && x.compramos === p.compramos) === i).slice(0, 8);
   const verPromos = () => go('promocoes', { promos });
@@ -378,9 +380,11 @@ function Home({ go, user, abrirConta }) {
           <div className="etiquetas">
             {etiquetas.map((p) => { const x = promoPartes(p); return (
               <button className="etq" key={`${p.loja}|${p.nome}|${p.de}`} onClick={verPromos}>
-                <span className="etq-n">{nomeTalao(p.nome)}</span>
-                <span className="etq-p"><b>{x.preco}</b><s>{x.antes}</s></span>
-                <span className="etq-l"><LojaLogo nome={p.loja} size={20} />{p.loja}</span>
+                <span role="img" aria-label={p.loja}><LojaLogo nome={p.loja} size={30} /></span>
+                <span className="etq-t">
+                  <span className="etq-n">{nomeTalao(p.nome)}</span>
+                  <span className="etq-p"><b>{x.preco}</b><s>{x.antes.replace('/kg', '')}</s></span>
+                </span>
               </button>); })}
           </div>
         </>)}

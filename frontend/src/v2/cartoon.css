@@ -239,7 +239,7 @@
 .v2 .pr-vazia{display:block;padding:14px 0;font:600 14px var(--font);color:var(--ink-2)}
 .v2 .etiquetas{display:flex;gap:14px;overflow-x:auto;margin:0 -16px;padding:6px 16px 12px;scrollbar-width:none}
 .v2 .etiquetas::-webkit-scrollbar{display:none}
-.v2 .inicio .etiquetas{padding-top:0;padding-bottom:0}
+.v2 .inicio .etiquetas{gap:10px;padding-top:0;padding-bottom:0}
 .v2 .etq{position:relative;flex:0 0 148px;display:flex;flex-direction:column;gap:5px;padding:12px 12px 11px 30px;border:0;text-align:left;cursor:pointer;background:#f7dd9a;border-radius:4px 14px 14px 4px;clip-path:polygon(18px 0,100% 0,100% 100%,18px 100%,0 calc(100% - 22px),0 22px)}
 .v2 .etq:nth-child(even){background:#f6cdbb}
 .v2 .etq::before{content:'';position:absolute;left:10px;top:50%;width:11px;height:11px;margin-top:-6px;border-radius:50%;background:var(--cream)}
@@ -249,6 +249,14 @@
 .v2 .etq-p s{font:600 12px var(--font);color:#7a5a3a}
 .v2 .etq-l{margin-top:auto;display:flex;align-items:center;gap:6px;font:700 12px var(--font);color:#5f4a2c}
 .v2 .fdot.logo{object-fit:cover;background:#fff;box-shadow:0 0 0 1px rgba(59,74,48,.14)}
+/* no Início a etiqueta é baixa: logo ao lado, nome numa linha, preços na outra */
+.v2 .etiquetas .etq{flex:0 0 auto;max-width:184px;flex-direction:row;align-items:center;gap:7px;padding:8px 10px 8px 22px;clip-path:polygon(13px 0,100% 0,100% 100%,13px 100%,0 calc(100% - 15px),0 15px)}
+.v2 .etiquetas .etq::before{left:7px;width:9px;height:9px;margin-top:-4.5px}
+.v2 .etiquetas .etq .fdot{display:grid;border-radius:8px}
+.v2 .etq-t{min-width:0}
+.v2 .etiquetas .etq-n{display:block;height:auto;font-size:13px;white-space:nowrap;text-overflow:ellipsis}
+.v2 .etiquetas .etq-p{gap:0 6px;flex-wrap:nowrap;white-space:nowrap}
+.v2 .etiquetas .etq-p b{font-size:18px}
 /* últimos 7 dias: autocolantes dos mercados, juntos e tortos, e o total ao lado */
 .v2 .semana{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:72px;padding:2px 4px 12px 2px;background:none;border:0;text-align:left;cursor:pointer;color:var(--ink)}
 .v2 .sm-lojas{display:flex;align-items:center}
