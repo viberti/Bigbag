@@ -557,3 +557,10 @@ Na lista escreve-se "ovos", "papel higiênico", "chocolate", "café"; na compra 
 - **Lista** (`formaLista` em `src/nomeGeral.js`): sugestões, habituais e cadência juntam tudo no pedido geral. Só corta quando todas as palavras a mais são detalhe conhecido: chocolate culinário continua a ser outro pedido. **Café, café em cápsulas, café descafeinado e café solúvel são pedidos diferentes** (`tipoCafe`; combinam-se: cápsulas descafeinadas e solúvel descafeinado são pedidos próprios): um não dá o preço nem a promoção do outro, e a compra de um não risca o outro da lista. O que a casa escreveu não se altera. As promoções continuam a comparar com a variante comprada. O preço da lista sai das 3 últimas compras do PEDIDO (não de cada variante); se nenhuma tem €/base conhecido, vale a última dos 6 meses que o tem.
 - **Curadoria dos nomes guardados:** repetidos juntam-se com `fundirSku`, só com a aprovação do dono e com backup antes; comprar uma vez só não justifica rever.
 - **Medido (2026-12-20, os mesmos 160 nomes da secção anterior, depois da curadoria e desta regra):** 151 certos, 4 repetidos, 5 errados (antes 140 / 8 / 10, mais 2 falhas de IA). Parte do ganho vem de já não haver produtos repetidos a competir. O limite que resta é a variedade de café ("CAFE BRASIL" → Café Moído).
+
+**Testado e NÃO adotado: exemplos do mesmo mercado na leitura do nome (2026-12-20).** Ideia: dar à IA até 8 nomes
+parecidos do mesmo mercado, já identificados, para ela entender as siglas. Em 289 nomes reais, com a pista do catálogo:
+produto certo 258 → 257, errado 16 → 15, repetido 14 → 16 (empate). O nome fica mais parecido com o que já temos, mas só
+nos produtos conhecidos, onde a escolha final já acertava; nos produtos novos não melhora (22 → 22 em 43) e às vezes
+copia o exemplo ("PERCBNTO SÓD" → Bicarbonato; "FEIJAO PRETO" → Feijão Preto Cozido). Um ensaio menor e sem a pista do
+catálogo tinha parecido bom: medir sempre com a pista. Siglas com sentido diferente entre mercados são raras (4 em 221).
