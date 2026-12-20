@@ -125,4 +125,8 @@ export function promoPartes(p) {
 }
 // poucos cêntimos por unidade (guardanapos, cápsulas): 3 casas, senão 0,020 e 0,013 pareciam iguais
 const porBase = (v, u) => `${v < 0.1 ? `${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} €` : eur(v)}/${u}`;
+// Cupom de um cartão de cliente: diz de quem é, porque só vale com esse cartão.
+export const cupomCurto = (c) => [t('lista.cupom', { n: c.desconto, loja: c.loja }), c.cartao && t('lista.cupomCartao', { nome: c.cartao })].filter(Boolean).join(' · ');
+export const cupomQuando = (c) => [c.comeca_depois ? t('lista.promoDe', { de: diaMes(c.de), ate: diaMes(c.ate) }) : t('lista.promoAte', { ate: diaMes(c.ate) }), c.por_ativar && t('lista.cupomAtivar')].filter(Boolean).join(' · ');
+export const cupomTxt = (c) => `${cupomCurto(c)} · ${cupomQuando(c)}`;
 export const promoTxt = (it) => (it.promo ? t('lista.promo', promoPartes(it.promo)) : null);

@@ -27,7 +27,7 @@ import { posicionarTaloes, semCabecalho } from './talaoPosicao.js';
 import { fichaLocal, sincronizarFichasBulk, registarHitLocal } from '../baseLocal.js';
 import { sincronizarCompras, buscarCompras, sugestoesCompras, normBusca } from '../compras.js';
 import { limparMarca, nomeTalao, formatoProduto, agregarItensTalao } from '../produtoDisplay.js';
-import { setMoeda as setMoedaLista, agruparSec, fmtMedida, fmtTamanho, qtdTxt, precoLista, SEM_PRECO, promoPartes } from '../listaFormato.js';
+import { setMoeda as setMoedaLista, agruparSec, fmtMedida, fmtTamanho, qtdTxt, precoLista, SEM_PRECO, promoPartes, cupomCurto, cupomQuando } from '../listaFormato.js';
 import { lerLista, mudar, juntar as juntarFila, despachar, repor } from './listaFila.js';
 import { lerMercado, gravarMercado } from './mercadoDoDia.js';
 import { partes, lerProduto, lerTexto } from './listaTexto.js';
@@ -671,6 +671,7 @@ function ItemLista({ it, cor, onApanhar, onRemover, onAbrir, riscaCor, destaque,
   const { dx, g, touch } = useSwipeDelete(() => onRemover(it));
   const nome = nomeTalao(it.nome), q = qtdLinha(it), preco = precoOuNada(it);
   const promo = it.promo && !it.promo.comeca_depois ? it.promo : null;
+  const cupom = it.cupons?.find((c) => !c.comeca_depois);
   const apanhar = () => { if (!g.current.horiz && !riscaCor && !it._otimista) onApanhar(it, true); };
   return (
     <div className="swrow" ref={innerRef}>
@@ -679,7 +680,8 @@ function ItemLista({ it, cor, onApanhar, onRemover, onAbrir, riscaCor, destaque,
         <button className="lin-a" onClick={apanhar}>
           <span className="lquad" style={{ borderColor: cor }} />
           <span className="lin-n"><span className="iname">{nome}</span>{q && <b>{q}</b>}
-            {it.la === null ? <span className="lin-la nunca">{t('lista.nuncaLa')}</span> : produtoDeLa(it) && <span className="lin-la">{produtoDeLa(it)}</span>}</span>
+            {it.la === null ? <span className="lin-la nunca">{t('lista.nuncaLa')}</span> : produtoDeLa(it) && <span className="lin-la">{produtoDeLa(it)}</span>}
+            {!riscaCor && cupom && <span className="lin-la cupom">{cupomCurto(cupom)}</span>}</span>
         </button>
         {riscaCor
           ? <span className="risca-tick"><Ico name="check" size={17} stroke={3} color="#fff" /></span>
@@ -712,6 +714,7 @@ function ItemSheet({ it, mercado, onFechar, onDelta, onDeltaMedida, onLevar, onF
           {mercado && it.la !== undefined && <div className="it-l"><Ico name="store" size={19} /><span>{it.la ? t('lista.ultimaLa', { loja: mercado, dia: String(it.la.data).slice(5, 10).split('-').reverse().join('/') }) : t('lista.nuncaLaLongo', { loja: mercado })}</span></div>}
           {precoOuNada(it) && <div className="it-l"><Ico name="receipt" size={19} /><span>{!it.preco_outro ? t('lista.preco') : it.preco_outro === 'catalogo' ? t('lista.precoOutroSite') : t('lista.precoOutro', { loja: it.preco_outro })}</span><b>{precoLista(it)}</b></div>}
           {p && <div className="it-l promo"><LojaLogo nome={it.promo.loja} size={30} /><span>{p.produto}<small>{p.loja} · {p.quando}</small></span><b>{p.preco}</b></div>}
+          {it.cupons?.map((c) => <div className="it-l promo" key={c.loja + c.cartao + c.texto}><LojaLogo nome={c.loja} size={30} /><span>{cupomCurto(c)}<small>{nomeTalao(c.texto)} · {cupomQuando(c)}</small></span><b>−{c.desconto}%</b></div>)}
           <button className="it-apagar" onClick={() => onRemover(it)}>{t('lista.apagar')}</button>
         </div>
       </div>

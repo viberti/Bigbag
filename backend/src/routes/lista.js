@@ -23,6 +23,7 @@ import { aplicarPrecoCatalogo, aplicarSeccaoCatalogo, catalogoDoMercado, precoKg
 import { ondeIr, REGRAS as REGRAS_IR } from '../normaliza/ondeIr.js';
 import { compraNoMercado, mesmoProduto, MESES as MESES_MERCADO } from '../normaliza/comprasNoMercado.js';
 import { aplicarPromocoes, promocoesCompradas, promocoesPorLoja, versaoPromocoes } from '../normaliza/promocoesLista.js';
+import { aplicarCupons, versaoCupons } from '../normaliza/cuponsLista.js';
 import { pesoPelaImagem, versaoPesoImg } from '../ingest/pesoImagem.js';
 import { chatCompletion } from '../openrouter.js';
 import { config } from '../config.js';
@@ -159,6 +160,7 @@ export async function resolverItensLista(pool, itens, mercado, opts = {}) {
   if (!opts.leve) await aplicarPrecoCatalogo(pool, itens, opts.pais, so ? catalogoDoMercado(so) : undefined);
   if (so && !opts.leve) await precoDeOutroMercado(pool, itens, opts.pais, so);
   if (!opts.leve && (opts.pais || 'PT') === 'PT') await aplicarPromocoes(pool, itens, so); // Aldi, Lidl, Pingo Doce, Continente (só Portugal)
+  if (!opts.leve && (opts.pais || 'PT') === 'PT') await aplicarCupons(pool, itens, so); // cupons dos cartões de cliente
 }
 // Lista para um mercado: o que lá não tem preço leva o de outro mercado (dono, 2026-12-20), para o total não ficar
 // curto. `it.preco_outro` = de onde vem (loja que a casa pagou, ou 'catalogo'); o cliente mostra-o com "~".
@@ -1000,7 +1002,7 @@ listaRouter.get('/', async (req, res) => {
       [lista],
     );
     const [[mx]] = await pool.query('SELECT MAX(id) AS m FROM item');
-    const etag = `"${listaSig(itens, soMercado ? `so:${mercado}` : mercado, mx?.m, lista, await versaoPromocoes(pool))}"`;
+    const etag = `"${listaSig(itens, soMercado ? `so:${mercado}` : mercado, mx?.m, lista, `${await versaoPromocoes(pool)}|${await versaoCupons(pool)}`)}"`;
     res.set('Cache-Control', 'no-cache');
     res.set('Vary', 'X-Lista'); // a resposta depende da lista pedida
     res.set('ETag', etag);

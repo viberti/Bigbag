@@ -10,7 +10,7 @@ import {
 } from './api.js';
 import { enfileirar, aplicar, novaMedida } from './estado.js';
 import { resolverId } from '../listaOutbox.js';
-import { agruparSec, setMoeda, fmtTamanho, precoLista, promoTxt, qtdTxt } from '../listaFormato.js';
+import { agruparSec, setMoeda, fmtTamanho, precoLista, promoTxt, cupomTxt, qtdTxt } from '../listaFormato.js';
 import { limparMarca, nomeTalao } from '../produtoDisplay.js';
 import { lerCodigoBarras } from '../leitorCodigo.js';
 import { t, detetarLocale } from '../i18n.js';
@@ -197,6 +197,7 @@ function Item({ it, onMarcar, onMais, onMenos, onApagar, corDe }) {
           <span className="ls-nome">{nomeTalao(it.nome)}</span>
           {sub && <span className="ls-sub">{sub}</span>}
           {!noCarrinho && it.promo && <span className="ls-promo">{promoTxt(it)}</span>}
+          {!noCarrinho && it.cupons?.map((c) => <span className="ls-promo" key={c.loja + c.cartao + c.texto}>{cupomTxt(c)}</span>)}
         </span>
       </button>
       {noCarrinho

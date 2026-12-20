@@ -379,6 +379,7 @@
 .v2 .ir-vai.volta{background:none;border:2px solid #7fa276;color:#33562e}
 .v2 .lin-n .lin-la{display:block;margin-top:1px;font:600 12.5px/1.25 var(--font);color:#5f6d50}
 .v2 .lin-n .lin-la.nunca{color:#8a5a2a}
+.v2 .lin-n .lin-la.cupom{color:#a8401f}
 .v2 .folha-nota{font:600 12.5px var(--font);color:var(--ink-2);text-align:right}
 .v2 .irsheet{max-height:90vh;background:var(--cream)}
 .v2 .ir-loja{overflow:hidden;border-radius:10px 10px 18px 18px;background:#d9ebc6}
