@@ -265,6 +265,7 @@ async function resolverComHistorico(pool, itens, mercado, opts) {
   // Nenhuma das 3 últimas com €/base (tamanho desconhecido) → vale a última dos 6 meses que o tem (rb = 1): senão sobrava
   // só o €/L de uma variante rara ("Azeite" = spray de 200 ml a 12,95 €/L).
   const comBase = new Set(rows.filter((r) => r.rn <= 3 && r.ppb != null).map((r) => r.sku_id));
+  const comReserva = new Set(rows.filter((r) => r.rn > 3 && r.ppb != null && !comBase.has(r.sku_id)).map((r) => r.sku_id));
   mark('precoQuery');
   // preço no mercado selecionado (a compra mais recente nesse mercado), por SKU
   let noMercado = new Map();
@@ -279,7 +280,7 @@ async function resolverComHistorico(pool, itens, mercado, opts) {
     noMercado = new Map(mrows.map((r) => [r.sku_id, porPeca(r)]));
   }
   const recentePorSku = new Map(); // sku_id → [{ppb, pu, unidade, loja}]
-  for (const r of rows.filter((x) => x.rn <= 3 || !comBase.has(x.sku_id)).map(porPeca)) (recentePorSku.get(r.sku_id) || recentePorSku.set(r.sku_id, []).get(r.sku_id)).push(r);
+  for (const r of rows.filter((x) => (comReserva.has(x.sku_id) ? x.rn > 3 : x.rn <= 3)).map(porPeca)) (recentePorSku.get(r.sku_id) || recentePorSku.set(r.sku_id, []).get(r.sku_id)).push(r);
   // HÁBITOS da casa (lista inteligente, fase 1): por SKU casado, em quantas idas
   // foi comprado e quantas unidades por ida. Alimenta o "produto sugerido" (o que
   // ESTA casa compra quando escreve "iogurte"), o nº de opções (abre o seletor de
