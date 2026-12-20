@@ -6,6 +6,8 @@
 // Passa tudo por resolverItensLista (o MESMO do GET /api/lista) e pelas funções de
 // apresentação da app (listaFormato.js / produtoDisplay.js). Saída: TSV legível.
 // Uso: sudo -u dev node --env-file=.env scripts/simular_lista.mjs [--json] > /tmp/sim.tsv
+import { juntarSugestoes } from '../src/sugestoesCasa.js';
+import { semDetalheNaLista } from '../src/nomeGeral.js';
 import { getPool, closePool } from '../src/db.js';
 import { resolverItensLista, generalizar } from '../src/routes/lista.js';
 import { produtos_habituais } from '../src/queries.js';
@@ -47,7 +49,7 @@ async function autocomplete(q) {
        FROM produto_busca WHERE MATCH(nome, marca) AGAINST(? IN BOOLEAN MODE) AND (generico = 1 OR popularidade > 0)
       ORDER BY score DESC, MATCH(nome, marca) AGAINST(? IN BOOLEAN MODE) DESC LIMIT 8`,
     [`\\b${last}\\b`, last, q.toLowerCase().trim(), normAlfa(q).split(' ').map(singularizar).join(' '), bool, bool]);
-  return rows;
+  return juntarSugestoes([], rows.map((r) => (r.generico ? { ...r, nome: semDetalheNaLista(r.nome) } : r)));
 }
 for (const q of ESCRITOS) {
   entradas.push({ fonte: 'esc', digitado: q, nome: q.charAt(0).toUpperCase() + q.slice(1) });

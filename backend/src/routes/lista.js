@@ -253,16 +253,18 @@ async function resolverComHistorico(pool, itens, mercado, opts) {
 // enganador; com qtd>1, 11 pães a €0,15 apareciam como €1,65. Achado 2026-06-13,
 // talão Makro. Correção de fundo (semântica da coluna) anotada p/ sessão de ingestão.
   const [rows] = await pool.query(
-    `SELECT sku_id, ppb, pu, descr, inf, fv, sku_nome, pago_emb, unidade, loja, data, pef FROM (
+    `SELECT sku_id, ppb, pu, descr, inf, fv, sku_nome, pago_emb, unidade, loja, data, pef, rn FROM (
        SELECT i.sku_id, i.preco_por_base AS ppb, ${PU} AS pu, ${COLS_PECAS}, s.unidade_base AS unidade, COALESCE(l.cadeia,l.nome) AS loja,
               i.peso_em_falta AS pef,
-              f.data_compra AS data, ROW_NUMBER() OVER (PARTITION BY i.sku_id ORDER BY
-                (i.preco_por_base IS NULL OR f.data_compra < CURDATE() - INTERVAL 6 MONTH), f.data_compra DESC, i.id DESC) AS rn
+              f.data_compra AS data, ROW_NUMBER() OVER (PARTITION BY i.sku_id ORDER BY f.data_compra DESC, i.id DESC) AS rn,
+              ROW_NUMBER() OVER (PARTITION BY i.sku_id ORDER BY
+                (i.preco_por_base IS NULL OR f.data_compra < CURDATE() - INTERVAL 6 MONTH), f.data_compra DESC, i.id DESC) AS rb
          FROM item i JOIN fatura f ON f.id=i.fatura_id JOIN loja l ON l.id=f.loja_id JOIN sku_normalizado s ON s.id=i.sku_id
         WHERE i.sku_id IN (${ph}) AND i.is_non_product=0 AND i.is_clearance=0 AND (i.preco_por_base IS NOT NULL OR i.preco_unitario IS NOT NULL)
-     ) t WHERE t.rn <= 3`, ids);
-  // ↑ compra sem €/base (tamanho desconhecido) não tira da conta uma dos últimos 6 meses que o tem: senão sobrava
+     ) t WHERE t.rn <= 3 OR t.rb = 1`, ids);
+  // Nenhuma das 3 últimas com €/base (tamanho desconhecido) → vale a última dos 6 meses que o tem (rb = 1): senão sobrava
   // só o €/L de uma variante rara ("Azeite" = spray de 200 ml a 12,95 €/L).
+  const comBase = new Set(rows.filter((r) => r.rn <= 3 && r.ppb != null).map((r) => r.sku_id));
   mark('precoQuery');
   // preço no mercado selecionado (a compra mais recente nesse mercado), por SKU
   let noMercado = new Map();
@@ -277,7 +279,7 @@ async function resolverComHistorico(pool, itens, mercado, opts) {
     noMercado = new Map(mrows.map((r) => [r.sku_id, porPeca(r)]));
   }
   const recentePorSku = new Map(); // sku_id → [{ppb, pu, unidade, loja}]
-  for (const r of rows.map(porPeca)) (recentePorSku.get(r.sku_id) || recentePorSku.set(r.sku_id, []).get(r.sku_id)).push(r);
+  for (const r of rows.filter((x) => x.rn <= 3 || !comBase.has(x.sku_id)).map(porPeca)) (recentePorSku.get(r.sku_id) || recentePorSku.set(r.sku_id, []).get(r.sku_id)).push(r);
   // HÁBITOS da casa (lista inteligente, fase 1): por SKU casado, em quantas idas
   // foi comprado e quantas unidades por ida. Alimenta o "produto sugerido" (o que
   // ESTA casa compra quando escreve "iogurte"), o nº de opções (abre o seletor de
