@@ -1,0 +1,3 @@
+# Fim de linha LF em tudo, também no `git archive` do deploy: com core.autocrlf=true no PC, os
+# scripts chegavam ao servidor em CRLF e o backup diário falhou de 2026-07 a 2026-12-20.
+* text=auto eol=lf

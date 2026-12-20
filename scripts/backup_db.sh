@@ -5,6 +5,7 @@
 # arriscadas). Retenção 14 dias. Valida o dump (gzip -t + marcador final do
 # mysqldump) — backup que não valida é apagado e o erro fica no log.
 #   uso:  bash /home/dev/bigbag/scripts/backup_db.sh
+#   sem apagar cópias antigas:  SEM_LIMPEZA=1 bash …/backup_db.sh
 #   restaurar (runbook): gunzip < FICHEIRO | mysql -u$DB_USER -p... app_bigbag
 set -euo pipefail
 cd /   # o cwd herdado do sudo pode ser ilegível p/ o dev (matou a 1.ª corrida no find)
@@ -30,30 +31,53 @@ if ! gunzip -t "$F" || ! gunzip -c "$F" | tail -1 | grep -q "Dump completed"; th
 fi
 
 # retenção local: 14 dias
-find "$DIR" -name 'app_bigbag_*.sql.gz' -mtime +14 -delete
+[[ -n "${SEM_LIMPEZA:-}" ]] || find "$DIR" -name 'app_bigbag_*.sql.gz' -mtime +14 -delete
 echo "backup OK: $F ($(du -h "$F" | cut -f1)) · $(ls "$DIR" | wc -l) na retenção local"
 
 # ── OFF-SITE (Cloudflare R2, 2026-06-13): o backup local vive no MESMO disco do
 # servidor — não protege de morte do VPS. Encripta client-side (gpg simétrico,
 # passphrase no .env E no doc privado do PC do dono — o R2 só vê blobs opacos)
 # e envia por rclone. Gracioso: sem remote configurado, avisa e não falha (o
-# backup local continua válido). Retenção remota: 90 dias.
+# backup local continua válido). Retenção remota: 90 dias E o que couber no teto.
 RCLONE=/home/dev/bin/rclone
+REMOTO=r2:bigbag-backups
+# TETO de gasto (pedido do dono, 2026-06-13): o R2 não tem hard-cap nativo — este é o
+# nosso (5 GB = metade do free tier). Até 2026-12-20 o teto RECUSAVA o envio; com dumps de
+# centenas de MB × 90 dias isso parava o off-site em poucos dias → agora saem as cópias
+# mais antigas, sempre DEPOIS de a nova estar lá, e ficam pelo menos 3.
+TETO=5368709120
+MANTER=3
+podar_remoto() {
+  local lista total n nome tam
+  lista=$("$RCLONE" lsf --files-only --format ps --separator ';' "$REMOTO" | grep '^app_bigbag_' | sort)
+  total=$(awk -F';' '{t+=$2} END {printf "%.0f", t}' <<< "$lista")
+  n=$(wc -l <<< "$lista")
+  while IFS=';' read -r nome tam; do
+    if (( total <= TETO || n <= MANTER )); then break; fi
+    "$RCLONE" deletefile "$REMOTO/$nome"
+    total=$((total - tam)); n=$((n - 1))
+  done <<< "$lista"
+  if (( total > TETO )); then echo "AVISO: off-site com $((total/1024/1024)) MB, acima do teto, com só $n cópias" >&2; fi
+}
 if [[ -n "${BACKUP_GPG_PASS:-}" ]] && "$RCLONE" listremotes 2>/dev/null | grep -q '^r2:'; then
-  # TETO de gasto (pedido do dono, 2026-06-13): o R2 não tem hard-cap nativo —
-  # este é o nosso: bucket >5 GB (metade do free tier) = NÃO envia mais (um bug
-  # de dumps gigantes/loop fica no log, nunca na fatura). Uso projetado: ~0,85 GB.
-  BYTES=$("$RCLONE" size r2:bigbag-backups/ --json 2>/dev/null | grep -o '"bytes":[0-9]*' | cut -d: -f2 || echo 0)
-  if [[ "${BYTES:-0}" -gt 5368709120 ]]; then
-    echo "TETO: bucket R2 com $((BYTES/1024/1024)) MB (>5 GB) — upload RECUSADO; investigar" >&2
-    exit 0   # o backup local fica feito; só o off-site é travado
-  fi
   G="$F.gpg"
+  trap 'rm -f "$G"' ERR   # daqui em diante o local já é válido: uma falha no envio não o apaga
   gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase "$BACKUP_GPG_PASS" -o "$G" "$F"
-  "$RCLONE" copyto "$G" "r2:bigbag-backups/$(basename "$G")" --s3-no-check-bucket
+  TAM=$(stat -c %s "$G")
+  if (( TAM * MANTER > TETO )); then
+    rm -f "$G"
+    echo "TETO: dump de $((TAM/1024/1024)) MB não cabe $MANTER vezes em 5 GB — upload RECUSADO; investigar" >&2
+    exit 1
+  fi
+  "$RCLONE" copyto "$G" "$REMOTO/$(basename "$G")" --s3-no-check-bucket
+  # só se apaga o antigo com o novo confirmado lá, inteiro
+  [[ "$("$RCLONE" lsf --format s "$REMOTO/$(basename "$G")")" == "$TAM" ]] || { rm -f "$G"; echo "ERRO: off-site não confirmado" >&2; exit 1; }
   rm -f "$G"  # o .gpg local é só veículo; o claro fica na retenção local
-  "$RCLONE" delete "r2:bigbag-backups/" --min-age 90d 2>/dev/null || true
-  echo "off-site OK: r2:bigbag-backups/$(basename "$G") · $("$RCLONE" ls r2:bigbag-backups/ | wc -l) no R2"
+  if [[ -z "${SEM_LIMPEZA:-}" ]]; then
+    "$RCLONE" delete "$REMOTO/" --min-age 90d || true
+    podar_remoto
+  fi
+  echo "off-site OK: $REMOTO/$(basename "$G") · $("$RCLONE" lsf "$REMOTO/" | wc -l) no R2"
 else
   echo "off-site: remote r2 não configurado (rclone config) — só backup local"
 fi
