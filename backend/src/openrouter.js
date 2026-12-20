@@ -7,7 +7,7 @@ import { comReserva, registrarModeloServido } from './modelos.js';
 
 const BASE = 'https://openrouter.ai/api/v1';
 
-export async function chatCompletion({ messages, model, responseFormat, timeoutMs, esforco, contexto = 'geral', aoTexto = null } = {}) {
+export async function chatCompletion({ messages, model, responseFormat, timeoutMs, esforco, maxTokens, contexto = 'geral', aoTexto = null } = {}) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeoutMs || config.openrouter.timeoutMs);
   const modeloUsado = model || config.openrouter.model;
@@ -25,6 +25,8 @@ export async function chatCompletion({ messages, model, responseFormat, timeoutM
         ...comReserva(modeloUsado),
         messages,
         ...(esforco ? { reasoning: { effort: esforco } } : {}),
+        // sem limite, o OpenRouter reserva o custo da resposta MÁXIMA e recusa (402) com saldo baixo
+        ...(maxTokens ? { max_tokens: maxTokens } : {}),
         ...(responseFormat ? { response_format: responseFormat } : {}),
         usage: { include: true },
         ...(aoTexto ? { stream: true } : {}),

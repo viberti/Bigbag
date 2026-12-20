@@ -153,6 +153,7 @@ Guarda-corpos no prompt:
 Cascata determinística com **um** passo LLM opcional:
 1. **alias exato** (cache) → instantâneo;
 2. **canonicalizar** (Camada 2, com contexto da cadeia);
+*(Desde 2026-12-20 corre antes o reconhecimento entre os produtos da casa — última secção. O passo 3 fica para quando a IA falha.)*
 3. **candidatos** = SKUs com **a mesma marca + a mesma unidade** + formato compatível
    + **sem conflito de facetas** (`facetas.js`, v2: sabor/teor/dieta multilingue —
    morango≠baunilha, magro≠meio-gordo excluem POR REGRA; faceta **ausente** num dos
@@ -529,3 +530,23 @@ SKU, que por vezes junta marcas; sem marca, separa-se pela loja e não se invent
 numa forma só. Escolher uma forma põe a marca no nome do item ("Ketchup Heinz") e o preço da lista passa a contar só as compras
 dessa marca (`RESOLVER_V` 16). Tamanho: valor pago ÷ €/base, senão a ficha. No leite simples a marca não
 importa (`MARCA_INDIFERENTE`): uma forma só.
+
+### Reconhecer entre os produtos da casa (2026-12-20)
+**Problema:** a IA dava um nome sem ver os produtos que já existem, e o matcher só procurava na MESMA marca e unidade, apesar de o SKU ser sem marca (§1). Resultado: um terço dos nomes confirmados à mão dava produto repetido ("AMORA 125 G" → "Framboesas" novo, com "AMORA" já ligada).
+**Agora** (`src/normaliza/produtosDaCasa.js`, limiares em `REGRAS`):
+1. mesmo nome, só muda o tamanho ou a pontuação → mesmo produto, sem IA (alias `regra`). Não se aplica se os tamanhos diferem mais de 1,5× (feijão 500 g seco ≠ 260 g cozido) nem se a casa já ligou esse nome a dois produtos;
+2. 12 candidatos por semelhança com todos os nomes de talão já ligados (o certo está nos 15 primeiros em 99% dos casos; sabor/teor/dieta em conflito ficam fora);
+3. a IA escolhe um ou "nenhum". Se o nome escolhido é diferente do que leu, o `modelVerificacao` (outra família) responde à mesma pergunta, às cegas; desacordo → produto novo. Sozinho, o modelo barato juntava demais (sal grosso → sal fino);
+4. IA em falha → regra antiga (marca + unidade).
+
+**Medido** (`scripts/avaliar_reconhecimento.mjs`: esconde um nome e pergunta de novo; não grava produtos). Caminho completo em 160 nomes não usados antes:
+
+| | certo | repetido | juntou errado |
+|---|---|---|---|
+| 110 confirmados à mão, antes | 71 | 32 | 7 |
+| 110 confirmados à mão, agora | 97 | 8 | 3 (+2 falhas de IA) |
+| 50 ligados pela IA antiga, antes | 46 | 2 | 2 |
+| 50 ligados pela IA antiga, agora | 43 | 0 | 7 |
+
+O segundo grupo favorece o método antigo (o "certo" foi ele que o deu, nunca confirmado) e parte dos 7 são repetidos já existentes (Gorgonzola Picante / Queijo Gorgonzola Picante). **Limite conhecido:** variedades ("Café Brasil" → Café Moído) ainda podem juntar-se ao genérico.
+**Saldo baixo no OpenRouter:** sem `max_tokens` cada chamada reserva o custo da resposta máxima e várias ao mesmo tempo dão 402; `chatCompletion` aceita `maxTokens`.

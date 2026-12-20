@@ -1,6 +1,9 @@
 // Camada 2+3 — resolver uma descrição de talão para um sku_normalizado.
 //   1) alias exato (cache) → instantâneo
 //   2) canonicalizar (LLM) → nome_canónico + marca + unidade
+//   1b) mesmo nome com outro tamanho/pontuação → o mesmo produto, sem IA (produtosDaCasa.js)
+//   2b) a IA escolhe entre os produtos parecidos que a casa já tem, de qualquer marca, ou "nenhum"
+//       (produtosDaCasa.js). O passo 3 só corre se isto falhar ou disser "nenhum" (aí só junta nome idêntico).
 //   3) candidatos = SKUs com mesma marca + unidade; pontua por SIMILARIDADE de
 //      nome (Camada 3) sobre os de formato compatível e decide:
 //        score ≥ limiarAuto        → match
@@ -20,6 +23,7 @@ import { marcaDeterministica } from './marca.js';
 import { compararFacetas } from './facetas.js';
 import { grupoDe } from './categoria.js';
 import { marcaFalsa } from '../marcaCompra.js';
+import { carregarIndice, reconhecerSemTamanho, reconhecerNaCasa, candidatosDaCasa } from './produtosDaCasa.js';
 
 const formatoProximo = (a, b) => {
   if (a == null || b == null) return a == null && b == null;
@@ -68,10 +72,13 @@ export async function prepararCanonico(db, descRaw, { canonicalizar = canonicali
   return { c, marcaDet };
 }
 
+const gravarAlias = (db, desc, sku_id, origem, confianca) => db.query(
+  'INSERT IGNORE INTO sku_alias (descricao_original, sku_id, origem, confianca) VALUES (?,?,?,?)', [desc, sku_id, origem, confianca]);
+
 export async function resolverSku(
   db,
   descricaoOriginal,
-  { canonicalizar = canonicalizarLLM, confirmar = confirmarMesmoProduto, limiarAuto = 0.85, limiarRevisao = 0.6, cadeia, preparado } = {},
+  { canonicalizar = canonicalizarLLM, confirmar = confirmarMesmoProduto, reconhecer = reconhecerNaCasa, limiarAuto = 0.85, limiarRevisao = 0.6, cadeia, preparado } = {},
 ) {
   const descRaw = String(descricaoOriginal || '').trim();
   // Chave do alias = descrição LIMPA (sem qtd/peso/preço/IVA). Antes a chave era a
@@ -83,11 +90,35 @@ export async function resolverSku(
   const [al] = await db.query('SELECT sku_id, confianca FROM sku_alias WHERE descricao_original = ?', [desc]);
   if (al.length) return { sku_id: al[0].sku_id, via: 'alias', confianca: al[0].confianca };
 
+  // 1b) a casa já conhece este nome com outro tamanho
+  let indice = null;
+  if (reconhecer) {
+    indice = await carregarIndice(db);
+    const id = reconhecerSemTamanho(indice, desc);
+    if (id) { await gravarAlias(db, desc, id, 'regra', 85); return { sku_id: id, via: 'alias', confianca: 85 }; }
+  }
+
   // 2) canonicalizar (com contexto da cadeia + pista do motor de busca interno:
   // o produto real provável no catálogo — determinístico, ancora o LLM)
   const { c, marcaDet } = preparado || await prepararCanonico(db, descRaw, { canonicalizar, cadeia });
   if (!c || (c.confianca != null && c.confianca < limiarRevisao)) {
     return { sku_id: null, via: 'revisao', canonical: c || null };
+  }
+
+  // 2b) entre os produtos que a casa já tem. A resposta preparada em paralelo só serve se os candidatos
+  // ainda forem os mesmos (o item anterior do talão pode ter criado o produto certo).
+  let nenhumServe = false;
+  if (indice) {
+    try {
+      let casa = preparado?.casa;
+      const agora = candidatosDaCasa(indice, desc, c.nome_canonico).map((x) => x.id).sort((a, b) => a - b).join(',');
+      if (!casa || casa.chave !== agora) casa = await reconhecer({ indice, desc, cadeia, nomeCanonico: c.nome_canonico });
+      if (casa.sku_id) {
+        await gravarAlias(db, desc, casa.sku_id, 'llm', casa.confianca);
+        return { sku_id: casa.sku_id, via: 'match-llm', confianca: casa.confianca, canonical: c };
+      }
+      nenhumServe = true;
+    } catch (e) { console.warn('[matcher] escolha entre produtos da casa falhou, segue a regra antiga:', e.message); }
   }
 
   // Formato/peso extrai-se da linha CRUA (o peso é o sinal: "kg x1,056" etc.).
@@ -110,7 +141,7 @@ export async function resolverSku(
   const compat = cands.filter(
     (s) => formatoProximo(s.formato_valor, formato_valor) && compararFacetas(fonteFacetas, s.nome_canonico) !== 'conflito',
   );
-  let { candidato, score } = melhorCandidato(c.nome_canonico, compat);
+  let { candidato, score } = nenhumServe ? { candidato: null, score: 0 } : melhorCandidato(c.nome_canonico, compat);
   // Dedup de nome EXATO: o nome_canonico é livre de formato, logo dois SKUs com
   // o mesmo nome (mesma marca/unidade) SÃO o mesmo produto — reutiliza, mesmo
   // que o formato difira. Evita criar duplicados idênticos a cada ingestão.
@@ -154,12 +185,7 @@ export async function resolverSku(
 
   // Confiança do mapeamento, por via (ver migração 016). Fica no alias → durável.
   const conf = via === 'match' ? 90 : via === 'match-llm' ? 75 : 60; // novo → 60
-  await db.query('INSERT IGNORE INTO sku_alias (descricao_original, sku_id, origem, confianca) VALUES (?,?,?,?)', [
-    desc,
-    sku_id,
-    'llm',
-    conf,
-  ]);
+  await gravarAlias(db, desc, sku_id, 'llm', conf);
   return { sku_id, via, score: Math.round(score * 100) / 100, confianca: conf, canonical: c };
 }
 
@@ -182,11 +208,18 @@ async function prepararNomesNovos(db, descricoes, opts) {
     const k = chave(d);
     if (!ja.has(normalizarNome(k)) && !porFazer.has(k)) porFazer.set(k, String(d).trim());
   }
+  const { reconhecer = reconhecerNaCasa, cadeia } = opts;
+  const indice = reconhecer && porFazer.size ? await carregarIndice(db) : null;
+  if (indice) for (const k of porFazer.keys()) if (reconhecerSemTamanho(indice, k)) porFazer.delete(k);
   const fila = [...porFazer];
   await Promise.all(Array.from({ length: Math.min(PARALELO_LLM, fila.length) }, async () => {
     for (let n = fila.shift(); n; n = fila.shift()) {
       // falhou → sem preparado: resolverSku volta a perguntar, sozinho, na fase sequencial
-      try { feitos.set(n[0], await prepararCanonico(db, n[1], opts)); } catch { /* ver acima */ }
+      try {
+        const p = await prepararCanonico(db, n[1], opts);
+        if (indice && p.c) p.casa = await reconhecer({ indice, desc: n[0], cadeia, nomeCanonico: p.c.nome_canonico }).catch(() => null);
+        feitos.set(n[0], p);
+      } catch { /* ver acima */ }
     }
   }));
   return (d) => feitos.get(chave(d));

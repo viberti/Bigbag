@@ -28,7 +28,7 @@ test('4 nomes novos do mesmo produto: perguntas em simultâneo, UM só SKU; falh
       ? { nome_canonico: 'Zzpar Outro', marca: 'ZZPARMARCA', categoria: 'X', unidade_base: 'un', confianca: 0.9 }
       : { nome_canonico: 'Zzpar Manteiga', marca: 'ZZPARMARCA', categoria: 'X', unidade_base: 'un', confianca: 0.9 };
   };
-  const diag = await normalizarItensFatura(conn, fid, { canonicalizar });
+  const diag = await normalizarItensFatura(conn, fid, { canonicalizar, reconhecer: null });
   const [r] = await conn.query('SELECT descricao_original d, sku_id FROM item WHERE fatura_id = ?', [fid]);
   assert.ok(pico >= 4, `perguntas em paralelo (pico ${pico}, ${JSON.stringify(diag)})`);
   assert.ok(r.every((x) => x.sku_id), 'todos resolvidos');
