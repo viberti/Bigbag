@@ -577,3 +577,5 @@ curada (com data e responsável):
   por `paraTalao` (forma do talão). Escrever "abobrinha" ou "curgete" dá o mesmo produto e o mesmo preço.
 - **De fora, por serem ambíguos:** presunto (serrano ou cozido?), requeijão, lima, esfregão, frutos secos.
 - Palavra nova = uma linha em `REGRAS` + `nomesBr.test.mjs` (a ida e volta tem de dar o mesmo produto).
+
+**Requeijão e skyr (dono, 2026-12-20):** na lista escreve-se só "requeijão" (ovelha, cabra, mistura, serrano) e "skyr" (natural). É só simplificação do nome: preço e modo vêm do produto que a casa mais compra (`pedeHabitual`, em `nomeGeral.js`), não da variante mais barata; na lista para um mercado, do que mais se compra lá.

@@ -64,6 +64,9 @@ const DETALHE = [
   [/^papel higienico$/, 2, palavras('folhas folha decorado acolchoado compacto'), (t) => t.slice(0, 2).join(' ')],
   [/^guardanapos?$/, 1, palavras('folhas folha de papel brancos branco'), () => 'Guardanapos'],
   [/^(tablete de )?chocolates?$/, 0, palavras('preto negro extra arriba equador cacau com de e sal marinho flor caramelo avelas mousse ao leite tablete'), () => 'Chocolate'],
+  // requeijão de ovelha, cabra ou mistura, skyr natural: pede-se só "requeijão" e "skyr" (dono, 2026-12-20)
+  [/^requeij(ao|oes)$/, 1, palavras('de do da e com ovelha cabra vaca mistura serrano serra estrela dop tradicional fresco'), () => 'Requeijão'],
+  [/^skyr$/, 1, palavras('natural'), () => 'Skyr'],
   [/^cafe$/, 1, palavras('moido intenso fortissimo fortissim platinum forte normal gold brasil colombia do torrado braseado ristretto soluvel instantaneo descafeinado em capsulas capsula'),
     (t) => { const c = tipoCafe(t.join(' ')); return `Café${c.includes('soluvel') ? ' Solúvel' : ''}${c.includes('descafeinado') ? ' Descafeinado' : ''}${c.includes('capsulas') ? ' em Cápsulas' : ''}`; }],
 ];
@@ -75,4 +78,7 @@ export function semDetalheNaLista(nome) {
   }
   return nome;
 }
+// Nestes o nome geral é só um jeito curto de escrever o que a casa compra sempre (requeijão = o de ovelha; skyr = o
+// natural): o preço é o desse produto, não o da variante mais barata (dono, 2026-12-20).
+export const pedeHabitual = (nome) => /^(requeij(ao|oes)|skyr)$/.test(semAcento(String(nome || '').trim()));
 export const formaLista = async (pool, nome) => semDetalheNaLista(await formaGeral(pool, nome));

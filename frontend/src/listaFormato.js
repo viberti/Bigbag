@@ -73,7 +73,12 @@ export function ehOvoDuzia(nome) {
 }
 
 export const SEM_PRECO = 'sem preço';
+// lista feita para um mercado: o valor veio de outro → aproximado ("~")
 export function precoLista(it) {
+  const p = precoDoItem(it);
+  return it.preco_outro && p !== SEM_PRECO && !p.startsWith('~') ? `~${p}` : p;
+}
+function precoDoItem(it) {
   // OVOS → preço por DÚZIA = €/ovo × 12. Antes mostrava o preço do PACOTE rotulado "/dúzia" — mas o
   // pacote mais barato por ovo era de 24 ("OVOS CLASSE M 24UN" 4,99 €) e saía "4,99 €/dúzia" (é 2,50).
   // O €/ovo só vale se plausível (0,08–0,80 €): compras sem contagem no nome têm "€/un" = preço do
@@ -82,7 +87,7 @@ export function precoLista(it) {
     const porOvo = it.unidade_base === 'un' ? (it.preco_mercado ?? it.melhor_preco) : null;
     if (porOvo != null && porOvo >= 0.08 && porOvo <= 0.8) return `${eur(porOvo * 12)}/dúzia`;
     const pacote = it.preco_pago ?? null;
-    return pacote != null ? eur(pacote) : SEM_PRECO;
+    return pacote != null ? eur(pacote) : it.preco_ref != null ? `~${eur(it.preco_ref)}` : SEM_PRECO;
   }
   // €/base (€/kg) SÓ para itens vendidos a PESO (it.unidade = modo peso). Tudo o resto — EAN, embalado, OU
   // um kg-genérico em PACOTE FIXO (rúcula "EMB.100GR") — mostra o PREÇO DO PACOTE pago (facto do talão),

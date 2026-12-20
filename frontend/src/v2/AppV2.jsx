@@ -710,7 +710,7 @@ function ItemSheet({ it, mercado, onFechar, onDelta, onDeltaMedida, onLevar, onF
           {levar && <button className="it-l" onClick={() => onLevar(it)}><Ico name="usual" size={19} /><span>{t('lista.costumaLevar', { n: it.qtd_habitual })}</span><Ico name="plus" size={17} stroke={2.6} /></button>}
           {it.variantes_n > 1 && <button className="it-l" onClick={() => onFormas(it)}><Ico name="list" size={19} /><span>{t('lista.tipos', { n: it.variantes_n })}</span><i><Ico name="chevron" size={17} stroke={2.6} /></i></button>}
           {mercado && it.la !== undefined && <div className="it-l"><Ico name="store" size={19} /><span>{it.la ? t('lista.ultimaLa', { loja: mercado, dia: String(it.la.data).slice(5, 10).split('-').reverse().join('/') }) : t('lista.nuncaLaLongo', { loja: mercado })}</span></div>}
-          {precoOuNada(it) && <div className="it-l"><Ico name="receipt" size={19} /><span>{t('lista.preco')}</span><b>{precoLista(it)}</b></div>}
+          {precoOuNada(it) && <div className="it-l"><Ico name="receipt" size={19} /><span>{!it.preco_outro ? t('lista.preco') : it.preco_outro === 'catalogo' ? t('lista.precoOutroSite') : t('lista.precoOutro', { loja: it.preco_outro })}</span><b>{precoLista(it)}</b></div>}
           {p && <div className="it-l promo"><LojaLogo nome={it.promo.loja} size={30} /><span>{p.produto}<small>{p.loja} · {p.quando}</small></span><b>{p.preco}</b></div>}
           <button className="it-apagar" onClick={() => onRemover(it)}>{t('lista.apagar')}</button>
         </div>

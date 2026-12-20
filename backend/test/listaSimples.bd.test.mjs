@@ -131,7 +131,8 @@ test('lista para um mercado: só com so=1, e nada vem de outra loja', async () =
   assert.equal(la.status, 200);
   for (const r of [lote, la]) for (const i of r.dados.itens) {
     assert.ok('la' in i);
-    assert.ok(!i.melhor_loja || i.melhor_loja === 'Continente');
+    assert.ok(!i.melhor_loja || i.melhor_loja === 'Continente' || i.preco_outro === i.melhor_loja);
+    assert.ok(!('_precoCasa' in i));
     assert.ok(!i.promo || i.promo.loja === 'Continente');
   }
   const normal = await api('/api/lista?mercado=Continente');

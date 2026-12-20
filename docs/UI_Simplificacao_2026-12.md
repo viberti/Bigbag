@@ -110,6 +110,7 @@ Pedido: "permite a escolha do mercado como opcional, por exemplo hoje a Sue quer
 Tocar em "Onde ir hoje?" (no topo) → escolher o mercado → "Fazer a lista para o…". Fotos: `docs/ui/v2_2026-12-20_mercado/`.
 
 - Cada linha mostra o produto que a casa compra lá (nome, marca, tamanho), o preço e a promoção **só desse mercado**.
+- Sem preço lá → o que a casa paga noutro mercado, ou o do site de outro, com "~" e dentro do total (o detalhe diz de onde vem).
 - "sem compra lá" = a casa não comprou lá nos últimos 12 meses; **não** quer dizer que o mercado não tenha.
 - Vale só hoje e só neste telefone (`v2/mercadoDoDia.js`): não muda a lista dos outros. "trocar" volta ao normal.
 - Código: `soDoMercado` em `routes/lista.js`, `normaliza/comprasNoMercado.js`.

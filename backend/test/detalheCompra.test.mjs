@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { detalheDe, comDetalhe, mesmoDetalhe, tipoCafe, mesmoPedido } from '../src/normaliza/detalheCompra.js';
-import { semDetalheNaLista } from '../src/nomeGeral.js';
+import { pedeHabitual, semDetalheNaLista } from '../src/nomeGeral.js';
 import { recentesPorPedido, skusDoNome } from '../src/routes/lista.js';
 import { casaNomeLista } from '../src/ingest/reconciliarLista.js';
 import { doMesmoTipo } from '../src/normaliza/referenciaCatalogo.js';
@@ -30,10 +30,12 @@ test('detalhe diferente ou em falta não é o mesmo produto', () => {
 test('na lista o pedido é um só; outro produto fica', () => {
   for (const [a, b] of [['Ovos Classe M/L', 'Ovos'], ['Papel Higiênico 4 Folhas', 'Papel Higiênico'], ['Papel Higiênico Decorado 3 Folhas', 'Papel Higiênico'], ['Guardanapo 2 Folhas', 'Guardanapos'],
     ['Chocolate Preto 85%', 'Chocolate'], ['Tablete de Chocolate Negro com Flor de Sal', 'Chocolate'], ['Chocolate Equador 70%', 'Chocolate'], ['Café Moído Intenso', 'Café'], ['Café do Brasil', 'Café'], ['Café Descafeinado Moído', 'Café Descafeinado'], ['Café Colômbia em Cápsulas', 'Café em Cápsulas'],
+    ['Requeijão de Ovelha', 'Requeijão'], ['Requeijão de Ovelha e Cabra', 'Requeijão'], ['Requeijão Serra da Estrela DOP', 'Requeijão'], ['Skyr Natural', 'Skyr'],
     ['Café Descafeinado Ristretto em Cápsulas', 'Café Descafeinado em Cápsulas']])
     assert.equal(semDetalheNaLista(a), b);
-  for (const n of ['Café em Cápsulas', 'Café Descafeinado', 'Café Solúvel Descafeinado', 'Chocolate Culinário 70%', 'Chocolate Fundir Negro', 'Ovo Líquido', 'Papel de Alumínio', 'Massa com Ovo', 'Ovos'])
+  for (const n of ['Café em Cápsulas', 'Café Descafeinado', 'Café Solúvel Descafeinado', 'Chocolate Culinário 70%', 'Chocolate Fundir Negro', 'Ovo Líquido', 'Papel de Alumínio', 'Massa com Ovo', 'Ovos', 'Skyr com Fruta', 'Requeijão Light', 'Queijo de Ovelha'])
     assert.equal(semDetalheNaLista(n), n);
+  assert.deepEqual(['Requeijão', 'skyr', 'Requeijão de Cabra', 'Ovos'].map(pedeHabitual), [true, true, false, false]);
 });
 test('preço: variantes do mesmo pedido partilham as 3 compras mais recentes; outro produto tem as suas', () => {
   const nomes = { 1: 'Ovos Classe M', 2: 'Ovos Classe M/L', 3: 'Azeite' };

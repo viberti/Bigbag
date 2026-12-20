@@ -586,6 +586,7 @@ Implementação inicial das 4 funções em `backend/src/queries.js`, com teste d
 Com `so=1` (no `POST /api/lista/lote`: `so: true`), preço, estimativa de catálogo e promoção vêm só desse mercado e
 cada item ganha `la` = `{vezes, data, nome, marca, tamanho, pago?}` (o produto mais comprado lá em 12 meses; `pago` só
 quando não há preço comparável) ou `null` (sem compra lá). Só conta o mesmo tipo de produto (`mesmoProduto`).
+Sem preço lá, o item leva o de outro mercado e `preco_outro` = a loja, ou `'catalogo'` (mostra-se com "~").
 Modo peso/unidade e quantidade habitual continuam a vir de toda a casa. Sem `so`, `mercado` mantém o sentido antigo
 (`preco_mercado`, usado pela v1). Conferir com dados reais: `scripts/simular_lista.mjs --mercado=Continente`.
 O `onde-ir` devolve também `ativas`: todos os mercados que se podem escolher.

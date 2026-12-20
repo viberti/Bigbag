@@ -87,7 +87,7 @@ const comPendentes = (itens) => fila.reduce((xs, op) => aplicar(xs, op), itens);
 
 // A lista a mostrar: a do servidor (ou a última guardada, sem rede) com o que falta enviar por cima.
 // `mercado`: a lista feita para esse mercado. Sem rede, se a guardada era para outro, os preços não servem.
-const semPrecos = (it) => ({ ...it, melhor_preco: null, melhor_loja: null, preco_mercado: null, preco_pago: null, preco_ref: null, promo: null, la: undefined });
+const semPrecos = (it) => ({ ...it, melhor_preco: null, melhor_loja: null, preco_mercado: null, preco_pago: null, preco_ref: null, preco_outro: null, promo: null, la: undefined });
 export async function lerLista(mercado = null) {
   await despachar();
   try {

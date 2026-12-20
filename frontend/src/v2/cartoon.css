@@ -314,7 +314,7 @@
 .v2 .lin button{border:0;background:none;color:inherit;cursor:pointer}
 .v2 .lin-a{flex:1;min-width:0;min-height:44px;display:flex;align-items:center;gap:11px;padding:3px 0;text-align:left}
 .v2 .lin-n{flex:1;min-width:0;line-height:1.25}
-.v2 .lin-n .iname{font-size:16px;line-height:1.25;overflow-wrap:anywhere}
+.v2 .lin-n .iname{font-size:18px;line-height:1.2;overflow-wrap:anywhere}
 .v2 .lin-n b{margin-left:8px;font:800 15px/1 var(--disp);color:#a8401f;white-space:nowrap}
 .v2 .lin-d{flex:none;display:flex;align-items:center;gap:7px;min-height:44px;padding:0 2px 0 10px;font:600 13px var(--font)}
 .v2 .lin-d>span{color:#5f6d50}
