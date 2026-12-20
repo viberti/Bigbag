@@ -26,6 +26,10 @@ export function enfileirar(fila, op, aEnviar = false) {
   if (op.op === 'concluir') {
     return fila.length && fila[fila.length - 1].op === 'concluir' ? fila.map((x) => ({ ...x })) : [...fila, { ...op }];
   }
+  // e são uma BARREIRA: o que se toca depois deles não se junta ao que veio antes (senão "riscar, tirar
+  // os riscados, desfazer, desriscar" mudava a marcação antiga e o item voltava riscado)
+  const b = fila.findLastIndex((x) => ['limpar', 'restaurar', 'concluir'].includes(x.op));
+  if (b >= 0) return [...fila.slice(0, b + 1).map((x) => ({ ...x })), ...enfileirar(fila.slice(b + 1), op)];
   if (op.op === 'medida') {
     // valor absoluto → só o último conta
     return [...fila.filter((x) => !(x.op === 'medida' && String(x.id) === String(op.id))), { ...op }];

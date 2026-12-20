@@ -71,3 +71,34 @@ test('concluir: tira os riscados do ecrã e vai para o fim da fila (depois das m
   f = enfileirar(f, { op: 'concluir' });
   assert.deepEqual(f.map((x) => x.op), ['marcar', 'concluir']);
 });
+
+const fazer = (ops, ini, aEnviar) => {
+  const fila = ops.reduce((f, op) => enfileirar(f, op, aEnviar), []);
+  return { fila, ecra: fila.reduce((xs, op) => aplicar(xs, op), ini) };
+};
+const PAO = { id: 1, nome: 'Pão', quantidade: 1, estado: 'ativo' };
+
+test('apagar, desfazer e apagar outra vez sem rede: fica apagado', () => {
+  const { fila, ecra } = fazer([{ op: 'remover', id: 1 }, { op: 'restaurar', itens: [PAO] }, { op: 'remover', id: 1 }], [PAO]);
+  assert.deepEqual(fila.map((x) => x.op), ['remover', 'restaurar', 'remover']);
+  assert.deepEqual(ecra, []);
+});
+
+test('toques depois de tirar os riscados e desfazer não mudam o que veio antes', () => {
+  const riscado = { ...PAO, estado: 'carrinho' };
+  const { fila, ecra } = fazer([
+    { op: 'marcar', id: 1, marcado: true }, { op: 'concluir' }, { op: 'restaurar', itens: [riscado] },
+    { op: 'marcar', id: 1, marcado: false }, { op: 'inc', id: 1, inc: 1 },
+  ], [PAO]);
+  assert.deepEqual(fila.map((x) => x.op), ['marcar', 'concluir', 'restaurar', 'marcar', 'inc']);
+  assert.equal(ecra[0].estado, 'ativo');
+  assert.equal(ecra[0].quantidade, 2);
+  assert.deepEqual(fazer([{ op: 'concluir' }, { op: 'restaurar', itens: [riscado] }, { op: 'concluir' }], [riscado]).ecra, []);
+});
+
+test('apagar um item ainda a caminho do servidor e desfazer: acaba com um só', () => {
+  const add = { op: 'add', tmp: 'tmp1', nome: 'Café', quantidade: 1 };
+  const { fila, ecra } = fazer([add, { op: 'remover', id: 'tmp1' }, { ...add, tmp: 'tmp2' }], [], true);
+  assert.deepEqual(fila.map((x) => x.op), ['add', 'remover', 'add']);
+  assert.deepEqual(ecra.map((x) => x.id), ['tmp2']);
+});

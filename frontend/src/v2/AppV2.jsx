@@ -27,7 +27,7 @@ import { posicionarTaloes, semCabecalho } from './talaoPosicao.js';
 import { fichaLocal, sincronizarFichasBulk, registarHitLocal } from '../baseLocal.js';
 import { sincronizarCompras, buscarCompras, sugestoesCompras, normBusca } from '../compras.js';
 import { limparMarca, nomeTalao, formatoProduto, agregarItensTalao } from '../produtoDisplay.js';
-import { setMoeda as setMoedaLista, agruparSec, fmtMedida, fmtTamanho, qtdTxt, precoLista, promoPartes } from '../listaFormato.js';
+import { setMoeda as setMoedaLista, agruparSec, fmtMedida, fmtTamanho, qtdTxt, precoLista, SEM_PRECO, promoPartes } from '../listaFormato.js';
 import { lerLista, mudar, juntar as juntarFila, despachar, repor } from './listaFila.js';
 import { partes, lerProduto, lerTexto } from './listaTexto.js';
 import { enviarTalao, repetirTalao, descartarTalao, taloesPorEnviar } from './talaoEnvio.js';
@@ -656,7 +656,9 @@ function useSwipeDelete(onRemover) {
 // ou um peso que alguém escolheu; o peso habitual calculado fica nos detalhes) e UM valor à direita, a
 // promoção em vigor ou o preço. O resto (−/+, tipos, promoção completa, apagar) abre no "⋯".
 const qtdLinha = (it) => (it.unidade ? (it.medida_derivada ? '' : qtdTxt(it)) : (it.quantidade || 1) > 1 ? qtdTxt(it).replace(/ un$/, '×') : '');
-const precoOuNada = (it) => { const p = precoLista(it); return p === 'sem preço' ? null : p; };
+const precoOuNada = (it) => { const p = precoLista(it); return p === SEM_PRECO ? null : p; };
+// produto a peso: a promoção mostra-se por kg ("Batata 1 kg … 2,69 €" era o preço do saco de 3 kg)
+const precoPromo = (it, p) => (it.unidade && p.por_base && p.unidade_base === it.unidade ? `${eur(p.por_base)}/${it.unidade}` : promoPartes(p).preco);
 function ItemLista({ it, cor, onApanhar, onRemover, onAbrir, riscaCor, destaque, innerRef }) {
   const { dx, g, touch } = useSwipeDelete(() => onRemover(it));
   const nome = nomeTalao(it.nome), q = qtdLinha(it), preco = precoOuNada(it);
@@ -673,7 +675,7 @@ function ItemLista({ it, cor, onApanhar, onRemover, onAbrir, riscaCor, destaque,
         {riscaCor
           ? <span className="risca-tick"><Ico name="check" size={17} stroke={3} color="#fff" /></span>
           : <button className="lin-d" disabled={it._otimista} aria-label={t('lista.detalhes', { nome })} onClick={() => { if (!g.current.horiz) onAbrir(it); }}>
-            {promo ? <span className="lin-promo"><LojaLogo nome={promo.loja} size={20} />{promoPartes(promo).preco}</span> : preco && <span>{preco}</span>}
+            {promo ? <span className="lin-promo"><LojaLogo nome={promo.loja} size={20} />{precoPromo(it, promo)}</span> : preco && <span>{preco}</span>}
             <Ico name="more" size={19} stroke={2.4} color="#6b7a5c" />
           </button>}
       </div>
@@ -1019,7 +1021,7 @@ function Lista({ go, back, destaque }) {
               </div>)}
         <form className="lp-barra" onSubmit={enviarTexto}>
           {gravando || proc
-            ? <button type="button" className="lp-campo lp-ouve" disabled={proc} onClick={alternarVoz}>{t(proc ? 'lista.entendendo' : 'lista.ouvindo')}</button>
+            ? <button type="button" className="lp-campo lp-ouve" disabled={proc} onClick={alternarVoz}>{t(proc ? 'lista.vozAPensar' : 'lista.vozAOuvir')}</button>
             : <div className="lp-campo">
               <input placeholder={t('lista.campo')} aria-label={t('lista.adicionar')} value={txt} onChange={(e) => onTxt(e.target.value)} enterKeyHint="done" autoComplete="off" />
               {!txt && <button type="button" aria-label={t('lista.lerCodigo')} onClick={() => go('scanner', { paraLista: true })}><Ico name="scan" size={24} stroke={2} /></button>}
