@@ -41,12 +41,12 @@ test('preço: variantes do mesmo pedido partilham as 3 compras mais recentes; ou
   const r = recentesPorPedido([l(1, '2026-12-15'), l(1, '2026-12-02'), l(1, '2026-11-18'), l(2, '2026-06-22'), l(3, '2026-01-02')], (id) => nomes[id]);
   assert.deepEqual(r.map((x) => x.data), ['2026-12-15', '2026-12-02', '2026-11-18', '2026-01-02']);
 });
-test('café, café em cápsulas e café descafeinado são pedidos diferentes: preço, baixa pelo talão e promoção', () => {
+test('café, café em cápsulas, café descafeinado e café solúvel são pedidos diferentes: preço, baixa pelo talão e promoção', () => {
   for (const [d, r] of [['CAFE NICOLA BOCAGE 10 CAP NESP', 'cafe+capsulas'], ['CAFE MOIDO DESC. CNT INT 8', 'cafe+descafeinado'], ['CAFE NICOLA DESCALEINADO 10 CAP', 'cafe+descafeinado+capsulas'],
-    ['Descafeinado', 'cafe+descafeinado'], ['Café Moído', 'cafe'], ['Filtro de Café', null], ['Cápsulas Máquina Loiça', null], ['Cafeteira', null]]) assert.equal(tipoCafe(d), r, d);
-  const prod = ['Café Moído', 'Café em Cápsulas', 'Café Descafeinado Moído', 'Café Descafeinado em Cápsulas'];
+    ['Descafeinado', 'cafe+descafeinado'], ['Café Moído', 'cafe'], ['CAFE SOLUVEL DESCAF. CNT 100G', 'cafe+soluvel+descafeinado'], ['Café Solúvel', 'cafe+soluvel'], ['Filtro de Café', null], ['Cápsulas Máquina Loiça', null], ['Cafeteira', null]]) assert.equal(tipoCafe(d), r, d);
+  const prod = ['Café Moído', 'Café em Cápsulas', 'Café Descafeinado Moído', 'Café Descafeinado em Cápsulas', 'Café Solúvel', 'Café Solúvel Descafeinado'];
   const skus = prod.map((nome_canonico, id) => ({ id, nome_canonico, grupo: 'mercearia' }));
-  for (const [pedido, i] of [['Café', 0], ['Café em cápsulas', 1], ['Café descafeinado', 2], ['Café descafeinado em cápsulas', 3]]) {
+  for (const [pedido, i] of [['Café', 0], ['Café em cápsulas', 1], ['Café descafeinado', 2], ['Café descafeinado em cápsulas', 3], ['Café solúvel', 4], ['Café solúvel descafeinado', 5]]) {
     assert.deepEqual(skusDoNome(pedido, skus).map((s) => s.id), [i], pedido);
     prod.forEach((p, j) => assert.equal(casaNomeLista(pedido, [p]), i === j, `${pedido}/${p}`));
   }

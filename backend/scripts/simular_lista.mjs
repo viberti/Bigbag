@@ -24,7 +24,7 @@ const ESCRITOS = [
   'banana', 'bananas', 'maçã', 'laranjas', 'limão', 'tomate', 'tomate cherry', 'alface', 'cebola', 'alho', 'batata', 'cenoura', 'brócolos', 'pepino', 'abacate', 'morangos', 'uvas',
   'arroz', 'massa', 'esparguete', 'feijão', 'grão', 'azeite', 'óleo', 'sal', 'açúcar', 'farinha', 'café', 'chá', 'cereais', 'aveia', 'bolachas', 'chocolate',
   'água', 'sumo de laranja', 'cerveja', 'vinho tinto',
-  'café em cápsulas', 'café descafeinado', 'café descafeinado em cápsulas', 'papel higiénico', 'detergente da loiça', 'detergente roupa', 'lixívia', 'sacos do lixo', 'pasta de dentes', 'champô', 'guardanapos', 'rolo de cozinha',
+  'café em cápsulas', 'café descafeinado', 'café descafeinado em cápsulas', 'café solúvel descafeinado', 'papel higiénico', 'detergente da loiça', 'detergente roupa', 'lixívia', 'sacos do lixo', 'pasta de dentes', 'champô', 'guardanapos', 'rolo de cozinha',
   'congelados', 'pizza', 'gelado', 'ervilhas congeladas',
 ];
 

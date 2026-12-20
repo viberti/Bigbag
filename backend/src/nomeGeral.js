@@ -55,7 +55,7 @@ export async function formaGeral(pool, nome) {
 // NA LISTA o detalhe da compra não se escreve (dono, 2026-12-20): ovos, papel higiênico, chocolate e café
 // são um pedido só; a classe, as folhas, a % de cacau e o tipo de café ficam na compra, porque mudam o preço
 // (normaliza/detalheCompra.js). Corta só quando TODAS as outras palavras são detalhe conhecido: "Chocolate
-// Culinário" é outro pedido e fica. Café, café em cápsulas e café descafeinado são pedidos diferentes (tipoCafe).
+// Culinário" é outro pedido e fica. Café, café em cápsulas, café descafeinado e café solúvel são pedidos diferentes (tipoCafe).
 // Tabela de juízo humano. Revisão: dono, 2026-12-20.
 const NUM = /^\d+%?$/;
 const palavras = (s) => new Set(s.split(/\s+/));
@@ -64,8 +64,8 @@ const DETALHE = [
   [/^papel higienico$/, 2, palavras('folhas folha decorado acolchoado compacto'), (t) => t.slice(0, 2).join(' ')],
   [/^guardanapos?$/, 1, palavras('folhas folha de papel brancos branco'), () => 'Guardanapos'],
   [/^(tablete de )?chocolates?$/, 0, palavras('preto negro extra arriba equador cacau com de e sal marinho flor caramelo avelas mousse ao leite tablete'), () => 'Chocolate'],
-  [/^cafe$/, 1, palavras('moido intenso fortissimo fortissim platinum forte normal gold brasil colombia do torrado braseado ristretto descafeinado em capsulas capsula'),
-    (t) => { const c = tipoCafe(t.join(' ')); return `Café${c.includes('descafeinado') ? ' Descafeinado' : ''}${c.includes('capsulas') ? ' em Cápsulas' : ''}`; }],
+  [/^cafe$/, 1, palavras('moido intenso fortissimo fortissim platinum forte normal gold brasil colombia do torrado braseado ristretto soluvel instantaneo descafeinado em capsulas capsula'),
+    (t) => { const c = tipoCafe(t.join(' ')); return `Café${c.includes('soluvel') ? ' Solúvel' : ''}${c.includes('descafeinado') ? ' Descafeinado' : ''}${c.includes('capsulas') ? ' em Cápsulas' : ''}`; }],
 ];
 export function semDetalheNaLista(nome) {
   const toks = String(nome || '').trim().split(/\s+/); const t = toks.map(semAcento);
