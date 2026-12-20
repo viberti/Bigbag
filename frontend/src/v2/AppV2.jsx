@@ -984,8 +984,7 @@ function Lista({ go, back, destaque }) {
                 ))}
               </React.Fragment>
             ))}
-            {ativos.length > 0 && <div className="folha-tot"><span>{t('lista.nProdutos', { n: ativos.length })}{total > 0 && ` · ${mercado ? t('lista.totalEm', { loja: mercado }) : t('lista.total')}`}</span>{total > 0 && <b>{eur(total)}</b>}</div>}
-            {mercado && ativos.some((i) => i.la !== undefined) && <div className="folha-nota">{t('ir.linha', { tem: ativos.filter((i) => i.la).length, n: ativos.length })}</div>}
+            {ativos.length > 0 && <div className="folha-tot"><span>{t('lista.nProdutos', { n: ativos.length })}{total > 0 && ` · ${t('lista.total')}`}</span>{total > 0 && <b>{eur(total)}</b>}</div>}
             {mercado && semPrecoLa > 0 && <div className="folha-nota">{t('lista.semPrecoLa', { n: semPrecoLa })}</div>}
             {carrinho.length > 0 && (<>
               <div className="sec boughtsec"><span>{t('lista.noCarrinho', { n: carrinho.length })}</span><button onClick={tirarRiscados}>{t('lista.tirarRiscados')}</button></div>

@@ -158,7 +158,6 @@ const STRINGS = {
     'lista.nuncaLa': 'sem compra lá',
     'lista.nuncaLaLongo': 'Sem compra no {loja} nos últimos 12 meses',
     'lista.ultimaLa': 'Última compra no {loja}: {dia}',
-    'lista.totalEm': 'Total estimado no {loja}',
     'lista.semPrecoLa': '{n|produto|produtos} sem preço lá, fora da conta',
     'ir.calculando': 'Comparando…',
     'ir.empate': '{loja} ou {outra}',
