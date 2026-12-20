@@ -61,3 +61,14 @@ test('"Granola musli" procura o muesli, e a granola continua outro produto', () 
   assert.ok(casaNomeLista('Granola musli', ['Muesli']));
   assert.equal(nomeBr('Granola musli'), 'Granola musli');
 });
+
+test('cenoura ralada = ripada; "Cenoura" é a inteira', () => {
+  const skus = ['Cenoura Ripada', 'Cenoura', 'Cenoura Ralada'].map((nome_canonico, i) => ({ id: i + 1, nome_canonico, grupo: 'frutas' }));
+  assert.equal(nomeBr('Cenoura Ripada'), 'Cenoura Ralada');
+  assert.equal(chaveItemLista('Cenoura Ralada'), chaveItemLista('Cenoura Ripada'));
+  assert.deepEqual(skusDoNome('Cenoura', skus).map((s) => s.id), [2]);
+  for (const n of ['Cenoura ralada', 'Cenoura ripada']) assert.deepEqual(skusDoNome(n, skus).map((s) => s.id), [1, 3], n);
+  assert.ok(casaNomeLista('Cenoura ralada', ['Cenoura Ripada']) && casaNomeLista('Cenoura ralada', ['Cenoura Ralada']));
+  assert.ok(!casaNomeLista('Cenoura', ['Cenoura Ripada']));
+  assert.equal(skusDoNome('Queijo ralado', [{ id: 9, nome_canonico: 'Queijo Mozzarella Ralado', grupo: 'lacticinios' }]).length, 1);
+});

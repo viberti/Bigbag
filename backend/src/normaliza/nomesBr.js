@@ -21,6 +21,7 @@ const REGRAS = [
   ['espargo', 'aspargo'], ['espargos', 'aspargos'], ['pimento', 'pimentão'], ['pimentos', 'pimentões'],
   ['pimentao doce', 'páprica doce'], ['pimentao fumado', 'páprica defumada'],
   ['couve roxa', 'repolho roxo'], ['couve roxa ripada', 'repolho roxo ripado'], ['couve coracao', 'repolho coração'],
+  ['cenoura ripada', 'cenoura ralada'], ['beterraba ripada', 'beterraba ralada'],
   ['feijao verde', 'vagem'], ['feijao frade', 'feijão-fradinho'], ['cebolinho', 'cebolinha'], ['coentros', 'coentro'], ['oregaos', 'orégano'], ['cominhos', 'cominho'],
   ['alho frances', 'alho-poró'],
   ['frutos vermelhos', 'frutas vermelhas'], ['frutos vermelhos congelados', 'frutas vermelhas congeladas'],

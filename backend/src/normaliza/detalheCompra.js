@@ -58,4 +58,13 @@ const mesmoPorte = (pedido, produto) => {
   const a = base(pedido), b = base(produto);
   return !PADARIA.test(a) || !PADARIA.test(b) || !PEQUENO.test(b) || PEQUENO.test(a);
 };
-export const mesmoPedido = (pedido, produto) => mesmoCafe(pedido, produto) && mesmoPorte(pedido, produto);
+
+// Legumes: o saquinho já ralado custa várias vezes o legume inteiro ("Cenoura" saía a 4,95 €/kg; dono, 2026-12-20).
+// Só conta para quem pede ralado. Queijo e coco ficam de fora: ralado é só outro formato do mesmo pedido.
+const LEGUME = /^(?:cenouras?|beterrabas?|couves?|repolhos?|curgetes?|abobrinhas?|aboboras?)\b/;
+const RALADO = /\b(?:ralad|ripad)[oa]s?\b/;
+const mesmoCorte = (pedido, produto) => {
+  const a = base(pedido), b = base(produto);
+  return !LEGUME.test(a) || !RALADO.test(b) || RALADO.test(a);
+};
+export const mesmoPedido = (pedido, produto) => mesmoCafe(pedido, produto) && mesmoPorte(pedido, produto) && mesmoCorte(pedido, produto);

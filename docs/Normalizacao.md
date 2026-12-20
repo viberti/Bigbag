@@ -575,6 +575,8 @@ curada (com data e responsável):
 - **Mostrar:** `nomeTalao` (frontend) aplica `nomeBr`. Vale para lista, talões, ficha e histórico.
 - **Comparar:** lista ↔ histórico, talão que risca a lista, catálogo e autocomplete passam **os dois lados**
   por `paraTalao` (forma do talão). Escrever "abobrinha" ou "curgete" dá o mesmo produto e o mesmo preço.
+  Legume já ralado ("ralada" = "ripada") é pedido à parte do inteiro: "Cenoura" não herda o €/kg do saquinho (`mesmoCorte` em `detalheCompra.js`).
+  "Granola musli" e "musli" procuram o muesli, sem mudar o nome na lista (`SO_PROCURA`).
 - **De fora, por serem ambíguos:** presunto (serrano ou cozido?), requeijão, lima, esfregão, frutos secos.
 - Palavra nova = uma linha em `REGRAS` + `nomesBr.test.mjs` (a ida e volta tem de dar o mesmo produto).
 

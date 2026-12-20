@@ -197,6 +197,7 @@ export function singularizar(t) {
 const REGIONAIS = {
   abobrinha: 'curgete', courgette: 'curgete', courgete: 'curgete', zucchini: 'curgete',
   brocolis: 'brocolo', brocoli: 'brocolo', broculo: 'brocolo',
+  ripada: 'ralada', ripado: 'ralado', // Continente e Pingo Doce dizem "ripada", Aldi e Mercadona "ralada"
   suco: 'sumo', berinjela: 'beringela', acougue: 'talho',
   abacaxi: 'ananas', abacaxis: 'ananas', anana: 'ananas', // 'ananás' perde o s no singularizar
 };
