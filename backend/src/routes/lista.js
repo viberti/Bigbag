@@ -13,11 +13,13 @@ import { listaDe } from '../listaId.js';
 import { getPool } from '../db.js';
 import { grupoDeTexto, grupoDeNome, grupoPorTipo, tokenCasa, tokenCanon, singularizar, chaveItemLista, norm, tipoConsumidor, TIPOS_NOME, nomeSemMarca, marcaEhTipo } from '../normaliza/categoria.js';
 import { paraTalao } from '../normaliza/nomesBr.js';
+// de barrar = potinho, mesmo quando os talões não trazem o peso e parecem de balança (dono, 2026-12-20)
+export const sempreEmbalado = (nome) => /\bbarrar\b/i.test(paraTalao(nome));
 import { mesmoPedido } from '../normaliza/detalheCompra.js';
 import { classificarPorCatalogo } from '../normaliza/classificarCatalogo.js';
 import { marcaDeterministica } from '../normaliza/marca.js';
 import { pecasDaLinha } from '../normaliza/formato.js';
-import { aplicarPrecoCatalogo, aplicarSeccaoCatalogo, catalogoDoMercado } from '../normaliza/referenciaCatalogo.js';
+import { aplicarPrecoCatalogo, aplicarSeccaoCatalogo, catalogoDoMercado, precoKgDaLoja } from '../normaliza/referenciaCatalogo.js';
 import { ondeIr, REGRAS as REGRAS_IR } from '../normaliza/ondeIr.js';
 import { compraNoMercado, mesmoProduto, MESES as MESES_MERCADO } from '../normaliza/comprasNoMercado.js';
 import { aplicarPromocoes, promocoesCompradas, promocoesPorLoja, versaoPromocoes } from '../normaliza/promocoesLista.js';
@@ -155,15 +157,18 @@ export async function resolverItensLista(pool, itens, mercado, opts = {}) {
   await resolverComHistorico(pool, itens, so ? null : mercado, { ...opts, so });
   // por ÚLTIMO: só quem ficou mesmo sem preço (nem talão, nem EAN) recebe a aproximação do catálogo
   if (!opts.leve) await aplicarPrecoCatalogo(pool, itens, opts.pais, so ? catalogoDoMercado(so) : undefined);
-  if (so && !opts.leve) await precoDeOutroMercado(pool, itens, opts.pais);
+  if (so && !opts.leve) await precoDeOutroMercado(pool, itens, opts.pais, so);
   if (!opts.leve && (opts.pais || 'PT') === 'PT') await aplicarPromocoes(pool, itens, so); // Aldi, Lidl, Pingo Doce, Continente (só Portugal)
 }
 // Lista para um mercado: o que lá não tem preço leva o de outro mercado (dono, 2026-12-20), para o total não ficar
 // curto. `it.preco_outro` = de onde vem (loja que a casa pagou, ou 'catalogo'); o cliente mostra-o com "~".
 const semPreco = (it) => it.melhor_preco == null && it.preco_mercado == null && it.preco_ref == null;
-async function precoDeOutroMercado(pool, itens, pais) {
+async function precoDeOutroMercado(pool, itens, pais, loja) {
   for (const it of itens) {
     const casa = it._precoCasa; delete it._precoCasa;
+    // fresco a peso sem preço nos talões de lá: antes do que se paga noutro mercado, o €/kg do site do próprio
+    const site = it.unidade === 'kg' && casa?.unidade_base === 'kg' && semPreco(it) ? await precoKgDaLoja(pool, it, pais, catalogoDoMercado(loja), casa.melhor_preco) : null;
+    if (site) { Object.assign(it, { melhor_preco: site.preco, melhor_loja: loja, unidade_base: 'kg', preco_outro: loja }); continue; }
     if (casa && semPreco(it)) Object.assign(it, casa, { preco_outro: casa.melhor_loja });
   }
   const faltam = itens.filter(semPreco);
@@ -368,7 +373,7 @@ async function resolverComHistorico(pool, itens, mercado, opts) {
     // (Antes um .some() sobre TODOS os candidatos marcava embalado por uma variante secundária rara — uma
     // banana-embalada tornava a banana, que é pesada, "embalada". Agora ganha o representativo.)
     const eanFab = (e) => { const d = String(e || '').replace(/\D/g, ''); return d.length >= 8 && d[0] !== '2'; };
-    let embalado = eanFab(it.ean), pesoSku = null, pesoSid = null;
+    let embalado = eanFab(it.ean) || sempreEmbalado(it.nome), pesoSku = null, pesoSid = null;
     if (!embalado) {
       for (const x of compr.filter((y) => doPreco.includes(y.sid))) { // compr já ordenado por idas DESC → o mais comprado manda
         const pr = pesoPorSku.get(x.sid); if (!pr) continue;
@@ -971,7 +976,7 @@ async function montarLista(pool, mercado, lista, pais, soMercado = false) {
 // compra nova (maxItemId: invalida os preços). É a base do 304.
 // Versão do RESOLVER: incrementar quando o cálculo derivado (preço/marca/tamanho)
 // muda de lógica — senão clientes com ETag antigo ficam em 304 sem ver o novo output.
-const RESOLVER_V = 25; // 25: legume ralado à parte do inteiro; 24: granola musli = muesli; 23: lista para um mercado estima com outro o que lá não tem preço; 22: nomes PT-BR casam com os do talão + lista para um mercado; 20: café, cápsulas, descafeinado e solúvel separados; 18: variantes do mesmo pedido partilham as 3 compras; 17: promoções dos folhetos; 16: marca no nome → só compras dessa marca; 15: higiene pelo nome + secção e preço aproximado do catálogo; 14: peso fantasma reparado; 13: €/kg de linhas sem peso (peso_em_falta) não conta; 12: peso↔preço coerente (€/kg em modo peso) + preço ≤0 ignorado + marca plausível; 11: guard marcaEhTipo (Fiambre não é marca); 10: EAN fabricante→embalado + peso à grelha 500g; 9: modo PESO derivado
+const RESOLVER_V = 26; // 26: preço do site do mercado escolhido (marca da loja, €/kg dos frescos); 25: legume ralado à parte do inteiro; 24: granola musli = muesli; 23: lista para um mercado estima com outro o que lá não tem preço; 22: nomes PT-BR casam com os do talão + lista para um mercado; 20: café, cápsulas, descafeinado e solúvel separados; 18: variantes do mesmo pedido partilham as 3 compras; 17: promoções dos folhetos; 16: marca no nome → só compras dessa marca; 15: higiene pelo nome + secção e preço aproximado do catálogo; 14: peso fantasma reparado; 13: €/kg de linhas sem peso (peso_em_falta) não conta; 12: peso↔preço coerente (€/kg em modo peso) + preço ≤0 ignorado + marca plausível; 11: guard marcaEhTipo (Fiambre não é marca); 10: EAN fabricante→embalado + peso à grelha 500g; 9: modo PESO derivado
 function listaSig(itens, mercado, maxItemId, lista = '', promos = '') {
   const s = `${lista}|${mercado || ''}|${maxItemId || 0}|p${versaoPesoImg()}|r${RESOLVER_V}|f${promos}|` +
     itens.map((i) => `${i.id}:${i.quantidade}:${i.unidade || ''}:${i.qtd_medida || ''}:${i.estado}:${i.marcado_por || ''}:${i.ean || ''}:${i.nome}`).join(';');

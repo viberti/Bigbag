@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { grupoDeNome, seccaoLista } from '../src/normaliza/categoria.js';
-import { estimarPorCatalogo, grupoDoCorredor, grupoPorCatalogo } from '../src/normaliza/referenciaCatalogo.js';
+import { estimarNaLoja, estimarPorCatalogo, kgNaLoja, grupoDoCorredor, grupoPorCatalogo } from '../src/normaliza/referenciaCatalogo.js';
 
 test('higiene, beleza e limpeza reconhecidas pelo nome escrito à mão', () => {
   for (const n of ['Creme de barbear', 'Lâminas de barbear', 'Creme hidratante', 'Creme de mãos', 'Pasta de dente', 'Escova de dentes',
@@ -47,4 +47,20 @@ test('sem consenso não se inventa preço', () => {
   assert.equal(estimarPorCatalogo('Creme de barbear', 'higiene', [L('Creme de Barbear A', 2), L('Creme de Barbear B', 3)]), null);
   assert.equal(estimarPorCatalogo('Esponja', 'higiene', [1, 1, 9, 10, 12].map((p, i) => L(`Esponja ${'abcde'[i]}`, p))), null);
   assert.equal(estimarPorCatalogo('Banana', 'frutas', [1, 1, 1, 1].map((p) => L('Banana', p))), null);
+});
+
+test('lista para um mercado: preço da marca da loja, sem misturar a % de cacau', () => {
+  const C = (nome, preco, marca = 'Continente') => ({ nome, preco, marca, fonte: 'continente' });
+  const linhas = [C('Tablete de Chocolate Culinária 85% Continente', 3.69), C('Tablete de Chocolate de Culinária 85% Cacau Pantagruel', 6.59, 'Pantagruel'),
+    C('Tablete de Chocolate Culinária 70% Continente', 2.79)];
+  assert.equal(estimarNaLoja('Chocolate 85% culinário', 'doces', linhas)?.preco, 3.69);
+  assert.equal(estimarNaLoja('Chocolate 99% culinário', 'doces', linhas), null);
+});
+
+test('fresco a peso: €/kg do site da loja, se for perto do que a casa paga', () => {
+  const K = (nome, ppb, marca = 'Continente') => ({ nome, ppb, marca, unidade_base: 'kg', fonte: 'continente', path: 'frescos/talho' });
+  const linhas = [K('Preparado de Carne Picada Mista Continente', 9.44), K('Preparado de Carne Picada de Porco Continente', 6.43), K('Carne Picada Angus Prime', 30, 'Prime')];
+  assert.equal(kgNaLoja('Carne moída de porco', 'carne', linhas, 4.99)?.preco, 6.43);
+  assert.equal(kgNaLoja('Carne moída de porco', 'carne', linhas, 1), null);
+  assert.equal(kgNaLoja('Frango', 'carne', linhas, 4.99), null);
 });

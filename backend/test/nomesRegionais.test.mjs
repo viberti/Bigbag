@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { tokenCasa, chaveItemLista, grupoDeNome, grafiasDe } from '../src/normaliza/categoria.js';
-import { skusDoNome } from '../src/routes/lista.js';
+import { sempreEmbalado, skusDoNome } from '../src/routes/lista.js';
 import { casaNomeLista } from '../src/ingest/reconciliarLista.js';
 import { nomeBr } from '../src/normaliza/nomesBr.js';
 import { doMesmoTipo } from '../src/normaliza/referenciaCatalogo.js';
@@ -71,4 +71,10 @@ test('cenoura ralada = ripada; "Cenoura" é a inteira', () => {
   assert.ok(casaNomeLista('Cenoura ralada', ['Cenoura Ripada']) && casaNomeLista('Cenoura ralada', ['Cenoura Ralada']));
   assert.ok(!casaNomeLista('Cenoura', ['Cenoura Ripada']));
   assert.equal(skusDoNome('Queijo ralado', [{ id: 9, nome_canonico: 'Queijo Mozzarella Ralado', grupo: 'lacticinios' }]).length, 1);
+});
+
+test('"Queijo creme" é o queijo fresco para barrar, sempre de potinho', () => {
+  const skus = [{ id: 1, nome_canonico: 'Queijo Fresco para Barrar', grupo: 'lacticinios' }, { id: 2, nome_canonico: 'Queijo Gouda', grupo: 'lacticinios' }];
+  assert.deepEqual(skusDoNome('Queijo creme', skus).map((s) => s.id), [1]);
+  assert.ok(sempreEmbalado('Queijo creme') && !sempreEmbalado('Queijo'));
 });

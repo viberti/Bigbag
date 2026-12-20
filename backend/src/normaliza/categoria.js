@@ -235,6 +235,7 @@ const SINONIMOS = {
   tampone: 'tampao', // chave PÓS-singularização ('tampones'→singularizar→'tampone')
   yogur: 'iogurte', yogurt: 'iogurte',
   queso: 'queijo',
+  culinaria: 'culinario',
 };
 // token normalizado → forma única de comparação (singular + regional + sinónimo)
 export function tokenCanon(t) {

@@ -11,7 +11,7 @@
 // Limiares e mapa de corredores são juízo humano. Revisão: 2026-12-16, dono.
 import { norm, normAlfa, tokenCanon, grafiasDe, tokenCasa, grupoDeNome, grupoDeTexto, CONECTORES, GRUPO_OUTROS } from './categoria.js';
 import { paraTalao } from './nomesBr.js';
-import { mesmoPedido } from './detalheCompra.js';
+import { mesmoPedido, detalheDe } from './detalheCompra.js';
 import { paisCfg } from '../config.js';
 
 export const MIN_PRODUTOS = 4;
@@ -19,7 +19,9 @@ export const MAX_DISPERSAO = 3;   // 3.º quartil / 1.º quartil do preço
 export const MIN_CONSENSO = 0.6;  // fração dos votos na secção vencedora
 const SEM_ESTIMATIVA = new Set(['frutas', 'carne', 'peixe']);
 
-const palavras = (s) => normAlfa(paraTalao(s)).split(' ').filter((t) => t.length >= 3 && !/\d/.test(t) && !CONECTORES.has(t));
+// As lojas escrevem a embalagem ou o preparo à frente do produto: "Tablete de Chocolate Culinária", "Preparado de Carne Picada".
+const semEmbalagem = (s) => s.replace(/^(?:tabletes?|barras?) (?:de )?(?=chocolate.*culinari)|^preparado de (?=carne picada)/, '');
+const palavras = (s) => semEmbalagem(normAlfa(paraTalao(s))).split(' ').filter((t) => t.length >= 3 && !/\d/.test(t) && !CONECTORES.has(t));
 
 // Departamento da loja → grupo. Lido do nível mais ALTO para o mais fundo: o departamento é inequívoco,
 // uma palavra solta lá no fundo não ("animais/gatos/saude-e-higiene", "mercearia/batatas-fritas").
@@ -60,9 +62,11 @@ export function doMesmoTipo(nome, linhas) {
   const q = palavras(nome);
   if (!q.length) return [];
   const cabeca = tokenCanon(q[0]);
+  const cacau = detalheDe(nome)?.startsWith('cacau:') ? detalheDe(nome) : null; // "Chocolate 85%" não é o de 70%
   return linhas.filter((l) => {
     const t = palavras(l.nome);
-    return t.length && tokenCanon(t[0]) === cabeca && q.every((x) => t.some((w) => tokenCasa(w, x))) && mesmoPedido(nome, l.nome);
+    return t.length && tokenCanon(t[0]) === cabeca && q.every((x) => t.some((w) => tokenCasa(w, x))) && mesmoPedido(nome, l.nome)
+      && (!cacau || detalheDe(l.nome) === cacau);
   });
 }
 
@@ -81,7 +85,7 @@ export function grupoPorCatalogo(nome, linhas) {
 }
 
 // Puro: `linhas` = [{ nome, preco, path }] → { preco, n } | null
-export function estimarPorCatalogo(nome, grupo, linhas) {
+export function estimarPorCatalogo(nome, grupo, linhas, minimo = MIN_PRODUTOS) {
   if (!grupo || SEM_ESTIMATIVA.has(grupo)) return null;
   const bons = [];
   for (const l of doMesmoTipo(nome, linhas)) {
@@ -91,13 +95,34 @@ export function estimarPorCatalogo(nome, grupo, linhas) {
     if ((porNome !== GRUPO_OUTROS ? porNome : grupoDoCorredor(l.path) || GRUPO_OUTROS) !== grupo) continue;
     bons.push(preco);
   }
-  if (bons.length < MIN_PRODUTOS) return null;
+  return mediana(bons, minimo);
+}
+function mediana(bons, minimo) {
+  if (!bons.length || bons.length < minimo) return null;
   bons.sort((a, b) => a - b);
   const quantil = (p) => bons[Math.min(bons.length - 1, Math.floor(p * bons.length))];
   if (quantil(0.75) / quantil(0.25) > MAX_DISPERSAO) return null;
   const meio = bons.length / 2;
-  const mediana = bons.length % 2 ? bons[Math.floor(meio)] : (bons[meio - 1] + bons[meio]) / 2;
-  return { preco: Math.round(mediana * 100) / 100, n: bons.length };
+  const m = bons.length % 2 ? bons[Math.floor(meio)] : (bons[meio - 1] + bons[meio]) / 2;
+  return { preco: Math.round(m * 100) / 100, n: bons.length };
+}
+
+// Lista feita para UM mercado (dono, 2026-12-20): a marca da própria loja é o preço que melhor serve de referência e
+// basta um produto dela; sem marca própria, a mediana da loja.
+const MARCA_PROPRIA = { continente: 'continente', pingodoce: 'pingo doce', auchan: 'auchan' };
+const daPropria = (l) => MARCA_PROPRIA[l.fonte] && normAlfa(l.marca).startsWith(MARCA_PROPRIA[l.fonte]);
+export const estimarNaLoja = (nome, grupo, linhas) => estimarPorCatalogo(nome, grupo, linhas.filter(daPropria), 1) || estimarPorCatalogo(nome, grupo, linhas);
+
+// Frescos a peso: só com €/kg da própria loja, e perto do que a casa paga (mais longe, é outro produto).
+export const MAX_DESVIO_KG = 1.9;
+export function kgNaLoja(nome, grupo, linhas, pagoKg) {
+  if (!SEM_ESTIMATIVA.has(grupo)) return null;
+  const v = mediana(doMesmoTipo(nome, linhas).filter((l) => l.unidade_base === 'kg' && Number(l.ppb) > 0 && (!l.marca || daPropria(l))
+    && grupoDoCorredor(l.path) === grupo).map((l) => Number(l.ppb)), 1);
+  return v && Math.max(v.preco / pagoKg, pagoKg / v.preco) <= MAX_DESVIO_KG ? v : null;
+}
+export async function precoKgDaLoja(pool, it, pais, fontes, pagoKg) {
+  return fontes?.length ? kgNaLoja(it.nome, it.grupo, await produtosParecidos(pool, it.nome, pais, fontes), pagoKg) : null;
 }
 
 // Busca dos produtos parecidos, com cache: o catálogo muda 1x/semana e a lista é consultada a cada 3 s.
@@ -114,7 +139,7 @@ async function produtosParecidos(pool, nome, pais, fontes = paisCfg(pais).fontes
     const raiz = (s) => `${s.slice(0, Math.max(3, s.length - 1))}*`;
     const termo = (t) => { const g = grafiasDe(t).map(raiz); return g.length > 1 ? `+(${g.join(' ')})` : `+${g[0]}`; };
     const [rows] = await pool.query(
-      `SELECT nome, preco, COALESCE(NULLIF(categoria_path,''), categoria) AS path FROM catalogo_produto
+      `SELECT nome, marca, fonte, preco, preco_por_base AS ppb, unidade_base, COALESCE(NULLIF(categoria_path,''), categoria) AS path FROM catalogo_produto
         WHERE MATCH(nome, marca) AGAINST(? IN BOOLEAN MODE) AND fonte IN (?) LIMIT 3000`,
       [q.map(termo).join(' '), fontes]);
     const linhas = doMesmoTipo(nome, rows);
@@ -147,7 +172,7 @@ export async function aplicarPrecoCatalogo(pool, itens, pais, fontes) {
   for (const it of itens) {
     if (it.ean || it.unidade || it.melhor_preco != null || it.preco_mercado != null || it.preco_ref != null) continue;
     if (SEM_ESTIMATIVA.has(it.grupo)) continue;
-    const v = estimarPorCatalogo(it.nome, it.grupo, await produtosParecidos(pool, it.nome, pais, fontes));
+    const v = (fontes ? estimarNaLoja : estimarPorCatalogo)(it.nome, it.grupo, await produtosParecidos(pool, it.nome, pais, fontes));
     if (!v) continue;
     it.preco_ref = v.preco;
     it.preco_ref_tipo = 'estimado';
