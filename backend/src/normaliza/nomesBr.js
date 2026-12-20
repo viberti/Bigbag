@@ -60,7 +60,8 @@ const REGRAS = [
   ['loica', 'louça'], ['maquina loica|maquina da loica|maquina de loica|maquina de lavar loica', 'máquina de lavar louça'],
 ];
 // Só para PROCURAR (o que se escreve em PT-BR de outra maneira).
-const SO_PROCURA = [['shampoo', 'champo'], ['picadinho de carne', 'carne picada'], ['file mignon', 'lombo de novilho'], ['detergente de louca', 'detergente da loica']];
+const SO_PROCURA = [['shampoo', 'champo'], ['picadinho de carne', 'carne picada'], ['file mignon', 'lombo de novilho'], ['detergente de louca', 'detergente da loica'],
+  ['musli', 'muesli'], ['granola musli', 'muesli'], ['granola muesli', 'muesli']]; // a casa escreve "granola musli" e quer o muesli (dono, 2026-12-20)
 
 const semAcento = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const MIUDAS = new Set(['de', 'da', 'do', 'para', 'em', 'com']);

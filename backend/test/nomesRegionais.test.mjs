@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { tokenCasa, chaveItemLista, grupoDeNome, grafiasDe } from '../src/normaliza/categoria.js';
 import { skusDoNome } from '../src/routes/lista.js';
 import { casaNomeLista } from '../src/ingest/reconciliarLista.js';
+import { nomeBr } from '../src/normaliza/nomesBr.js';
 import { doMesmoTipo } from '../src/normaliza/referenciaCatalogo.js';
 
 test('matching nos dois sentidos, com plurais', () => {
@@ -51,4 +52,12 @@ test('um fresco não herda o preço de um produto com esse sabor', () => {
   const skus = [{ id: 1, nome_canonico: 'Iogurte Skyr Ananás e Coco', grupo: 'lacticinios' }, { id: 2, nome_canonico: 'Salada com Rúcula', grupo: 'frutas' }];
   assert.deepEqual(skusDoNome('Abacaxi', skus), []);
   assert.deepEqual(skusDoNome('Rúcula', skus).map((s) => s.id), [2]);
+});
+
+test('"Granola musli" procura o muesli, e a granola continua outro produto', () => {
+  const skus = [{ id: 1, nome_canonico: 'Muesli', grupo: 'mercearia' }, { id: 2, nome_canonico: 'Granola', grupo: 'mercearia' }];
+  for (const n of ['Granola musli', 'Musli', 'Muesli']) assert.deepEqual(skusDoNome(n, skus).map((s) => s.id), [1], n);
+  assert.deepEqual(skusDoNome('Granola', skus).map((s) => s.id), [2]);
+  assert.ok(casaNomeLista('Granola musli', ['Muesli']));
+  assert.equal(nomeBr('Granola musli'), 'Granola musli');
 });
