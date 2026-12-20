@@ -27,6 +27,12 @@ test('detalhe diferente ou em falta não é o mesmo produto', () => {
   const i = indiceDaCasa([{ sku_id: 1, nome_canonico: 'Ovos Classe M' }, { sku_id: 2, nome_canonico: 'Ovos Classe L' }, { sku_id: 3, nome_canonico: 'Ovos' }]);
   assert.deepEqual(candidatosDaCasa(i, 'OVOS L CAMPO 6UN', 'Ovos Classe L').map((c) => c.id), [2]);
 });
+test('frango do campo não é o frango normal', () => {
+  for (const [d, r] of [['PEITO CAMPO INT', 'ave:campo'], ['COXAS CAMPO', 'ave:campo'], ['COXAS DE FRANGO CAMPO XXL', 'ave:campo'], ['Peito de Frango do Campo', 'ave:campo'],
+    ['PEITO FRANGO INTEIRO', null], ['LOMBINHOS PORCO CAMPO', null], ['PEITO PERU CAMPOFRIO', null], ['OVOS CAMPO', null]]) assert.equal(detalheDe(d), r, d);
+  assert.equal(comDetalhe('Coxas de Frango', 'COXAS CAMPO'), 'Coxas de Frango do Campo');
+  assert.ok(!mesmoDetalhe('COXAS CAMPO', 'Coxas de Frango') && !mesmoDetalhe('PEITO FRANGO INTEIRO', 'Peito de Frango do Campo'));
+});
 test('na lista o pedido é um só; outro produto fica', () => {
   for (const [a, b] of [['Ovos Classe M/L', 'Ovos'], ['Papel Higiênico 4 Folhas', 'Papel Higiênico'], ['Papel Higiênico Decorado 3 Folhas', 'Papel Higiênico'], ['Guardanapo 2 Folhas', 'Guardanapos'],
     ['Chocolate Preto 85%', 'Chocolate'], ['Tablete de Chocolate Negro com Flor de Sal', 'Chocolate'], ['Chocolate Equador 70%', 'Chocolate'], ['Café Moído Intenso', 'Café'], ['Café do Brasil', 'Café'], ['Café Descafeinado Moído', 'Café Descafeinado'], ['Café Colômbia em Cápsulas', 'Café em Cápsulas'],

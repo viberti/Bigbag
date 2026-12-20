@@ -11,8 +11,11 @@ const PAPEL = /\b(pap(?:el)? hig|ph |rolos? (?:de )?coz|rl coz|guard(?:an|\b))/;
 const ROLO_COZINHA = /\b(rolos?|rl) (?:de )?coz/; // a casa compra sempre de 2 folhas (dono): dizê-lo ou não é o mesmo produto
 const FOLHAS = /(?:^|[^0-9])([2-6]) ?f(?:o|l|ls|ol|olha|olhas)?(?![a-z0-9])/;
 const CHOCOLATE = /^(?:e )?(?:choc|tab)/;
+// Ave do campo é outro produto, um pouco mais cara que a normal (dono, 2026-12-20). O talão pode nem dizer "frango" ("COXAS CAMPO").
+const CORTE_AVE = /^(?:e )?(?:frangos?|perus?|peitos?|coxas?|pernas?|asas?|bifes?|bifinhos?|lombinhos?)\b/;
+const NAO_AVE = /\b(?:porco|suin|bovin|vitel|novilh|vaca|borreg|cordeir|cabrit)/;
 
-// → 'ovo:l/m' · 'folhas:4' · 'cacau:72' · null (o texto não diz)
+// → 'ovo:l/m' · 'folhas:4' · 'cacau:72' · 'ave:campo' · null (o texto não diz)
 export function detalheDe(texto) {
   const s = base(texto);
   if (OVO.test(s) && !OVO_OUTRO.test(s)) {
@@ -21,6 +24,7 @@ export function detalheDe(texto) {
   }
   if (PAPEL.test(s)) { const m = FOLHAS.exec(s); return m && !(m[1] === '2' && ROLO_COZINHA.test(s)) ? `folhas:${m[1]}` : null; }
   if (CHOCOLATE.test(s)) { const m = /\b([5-9]\d|100) ?%/.exec(s); return m ? `cacau:${m[1]}` : null; }
+  if (CORTE_AVE.test(s) && !NAO_AVE.test(s) && /\bcampo\b/.test(s)) return 'ave:campo';
   return null;
 }
 
@@ -29,7 +33,7 @@ export function comDetalhe(nome, descricao) {
   const d = detalheDe(descricao);
   if (!nome || !d || detalheDe(nome)) return nome;
   const [tipo, v] = d.split(':');
-  const novo = `${nome} ${tipo === 'ovo' ? `Classe ${v.toUpperCase()}` : tipo === 'folhas' ? `${v} Folhas` : `${v}%`}`;
+  const novo = `${nome} ${tipo === 'ovo' ? `Classe ${v.toUpperCase()}` : tipo === 'folhas' ? `${v} Folhas` : tipo === 'ave' ? 'do Campo' : `${v}%`}`;
   return detalheDe(novo) === d ? novo : nome; // nome lido que não é ovo/papel/chocolate: não se mexe
 }
 
