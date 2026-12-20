@@ -13,7 +13,7 @@
 | Job | Quando | Script | Fontes |
 |---|---|---|---|
 | Monitor de remédios | **4/4h** | `monitorar_precos.mjs` | preço+estoque dos remédios monitorados |
-| Continente | noturno (drip, 2000/noite) | `RELER_DIAS=30 … scrape_catalogo.mjs continente` (novos primeiro; o resto do limite relê os de >30 dias → volta completa em ~5 semanas) | PT |
+| Continente | noturno (drip, 2000/noite) | `RELER_DIAS=30 … scrape_catalogo.mjs continente` (novos primeiro; o resto do limite relê os de >30 dias → volta completa em ~5 semanas; desde 2026-12-20 os produtos que a casa compra vão à frente e relêem-se todas as semanas, e as fichas sem tamanho ganham-no — `CASA=1` lê só esses) | PT |
 | Backup BD | diário 04:10 | `backup_db.sh` | local 14d + R2 off-site 90d |
 | Farmácias BR | Dom 00:00 (`refresh_farmacias`) | manifesto `fontes_farmacia.json` | ~16 redes (VTEX/RD/Panvel/Nissei/Araújo) |
 | **VTEX BR (supermercados)** | **Sáb 01:00** | `refresh_fontes.mjs` → `fontes_vtex.json` | 25 supermercados |

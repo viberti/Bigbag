@@ -71,3 +71,9 @@ test('leite sem "6x" no nome: as 6 garrafas vêm do €/L já deduzido', () => {
   assert.equal(pecasDaLinha({ ...l, pago: 0.86 }), 1);
   assert.equal(pecasDaLinha({ ...l, unidade: 'kg', formato: 0.2, pago: 6.49, ppb: 8.1125 }), 1);
 });
+
+test('pacote com o nome cortado ("LARANJA 6*"): o tamanho de uma peça não dá o €/L', () => {
+  const o = { unidade_base: 'L', preco_liquido: 2.49, conteudo_valor: 0.5, conteudo_unidade: 'L' };
+  assert.equal(linha({ ...o, descricao_original: 'SUMO 100% CNT EQ LARANJA 6*' }), null);
+  assert.equal(linha({ ...o, descricao_original: 'SUMO 100% LARANJA' }), 4.98);
+});

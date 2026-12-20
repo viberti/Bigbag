@@ -6,6 +6,7 @@
 // Uso:
 //   node scripts/scrape_catalogo.mjs <fonte> [limite]
 //   PROMOCOES=1 node scripts/scrape_catalogo.mjs continente   (só as promoções: categorias → páginas dos produtos com preço riscado)
+//   CASA=1 node scripts/scrape_catalogo.mjs continente       (só os produtos que a casa compra; na leitura normal vão à frente)
 //   AUCHAN_POOL=4 AUCHAN_DELAY=250 SO_NOVOS=1 node scripts/scrape_catalogo.mjs continente 30
 import { gunzipSync } from 'node:zlib';
 import { getPool } from '../src/db.js';
@@ -13,6 +14,8 @@ import { tamanhoCatalogo, zonaAuchan, zonaContinente } from '../src/normaliza/ta
 import { tituloProduto } from '../src/normaliza/titulo.js';
 import { lerPrecoPD } from '../src/normaliza/precoPingoDoce.js';
 import { promoPingoDoce, promoContinente, promosDaCategoria, categoriasContinente } from '../src/normaliza/promocaoPagina.js';
+import { atualizarConteudoFicha } from '../src/normaliza/conteudo.js';
+import { refrescarPpb } from '../src/normaliza/ppb.js';
 import { urlTabNutricional, extrairNutricaoContinente } from '../src/ingest/nutricaoContinente.js';
 
 // NB: sem acentos — o Continente devolve HTTP 400 se o User-Agent tiver chars não-ASCII.
@@ -26,6 +29,7 @@ const SO_NOVOS = process.env.SO_NOVOS !== '0';
 // Sem isto, num site lido gota a gota (Continente) cada preço ficava para sempre o do 1.º dia.
 const RELER_DIAS = Number(process.env.RELER_DIAS || 0);
 const PROMOCOES = process.env.PROMOCOES === '1';
+const CASA = process.env.CASA === '1';
 const HOJE = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Lisbon' }).format(new Date());
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -349,6 +353,30 @@ async function promocoesPorVer(pool, cfg) {
   return [...novas];
 }
 
+// Produtos que a casa comprou (código no talão) ou que esperam decisão em /admin › EANs: relidos todas as semanas.
+// No catálogo inteiro a vez deles demorava mais de um mês, e o tamanho e o preço deles são os que se usam.
+async function urlsDaCasa(pool, { semTamanho = false } = {}) {
+  const [a] = await pool.query('SELECT DISTINCT ean FROM item WHERE ean IS NOT NULL');
+  const [b] = await pool.query("SELECT ean, alternativas FROM match_ean_sugestao WHERE estado='pendente'");
+  const eans = new Set([...a.map((x) => x.ean), ...b.flatMap((x) => [x.ean, ...String(x.alternativas || '').split('||').map((t) => t.split('|')[0])])].filter(Boolean));
+  if (!eans.size) return [];
+  const [c] = await pool.query(
+    `SELECT url FROM catalogo_produto WHERE fonte=? AND ean IN (?) AND url IS NOT NULL
+        AND (scraped_at < NOW() - INTERVAL 7 DAY ${semTamanho ? "OR formato IS NULL OR formato = '1un'" : ''}) ORDER BY scraped_at`, [FONTE, [...eans]]);
+  return c.map((x) => x.url);
+}
+
+// O site passou a dizer o tamanho de um produto já comprado → a ficha sem tamanho ganha-o, e as compras o €/kg.
+// Só onde falta: o que já está preenchido pode ter sido corrigido à mão.
+async function completarTamanhos(pool) {
+  const [f] = await pool.query(
+    `SELECT ean FROM produto_ean WHERE conteudo_valor IS NULL AND ean IN (SELECT ean FROM item WHERE ean IS NOT NULL)
+        AND ean IN (SELECT ean FROM catalogo_produto WHERE fonte=? AND formato IS NOT NULL)`, [FONTE]);
+  for (const { ean } of f) await atualizarConteudoFicha(pool, ean);
+  const n = f.length ? await refrescarPpb(pool) : 0;
+  console.log(`[${FONTE}] fichas da casa sem tamanho revistas: ${f.length}; compras com novo preço por kg/L/un: ${n}.`);
+}
+
 async function main() {
   const cfg = FONTES[FONTE];
   if (!cfg) { console.error(`fonte inválida. usa: ${Object.keys(FONTES).join(' | ')}`); process.exit(1); }
@@ -357,6 +385,8 @@ async function main() {
   if (PROMOCOES) {
     if (FONTE !== 'continente') { console.error('PROMOCOES=1 só existe para o continente (nas outras, a leitura normal já as traz)'); process.exit(1); }
     urls = await promocoesPorVer(pool, cfg);
+  } else if (CASA) {
+    urls = await urlsDaCasa(pool, { semTamanho: true });
   } else {
   console.log(`[${FONTE}] a ler sitemaps…`);
   const idx = await fetchSitemap(cfg.sitemapIndex);
@@ -381,6 +411,12 @@ async function main() {
       console.log(`[${FONTE}] a reler ${reler.length} de ${fila.length} com mais de ${RELER_DIAS} dias.`);
       urls = [...urls, ...reler];
     }
+  }
+  if (RELER_DIAS > 0) {
+    const casa = await urlsDaCasa(pool);
+    if (casa.length) console.log(`[${FONTE}] ${casa.length} produtos da casa à frente.`);
+    const skus = new Set(casa.map((u) => cfg.skuDoUrl(u)));
+    urls = [...casa, ...urls.filter((u) => !skus.has(cfg.skuDoUrl(u)))];
   }
   if (LIMITE > 0) urls = urls.slice(0, LIMITE);
   }
@@ -413,6 +449,7 @@ async function main() {
   await Promise.all(baldes.map(worker));
 
   console.log(`\n✅ [${FONTE}] ${ok} guardados (${semEan} sem EAN), ${semFicha} sem ficha, ${erro} erros, ${promos} em promoção.`);
+  await completarTamanhos(pool).catch((e) => console.error(`[${FONTE}] completar tamanhos:`, e.message));
   const [[c]] = await pool.query('SELECT COUNT(*) n, COUNT(ean) com_ean FROM catalogo_produto WHERE fonte=?', [FONTE]);
   console.log(`[${FONTE}] no catálogo: ${c.n} (${c.com_ean} com EAN).`);
   process.exit(0);

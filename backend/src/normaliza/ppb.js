@@ -60,7 +60,9 @@ export function calcularPpb(r) {
     ppb = precoPecaImpresso(r) ?? ppb;
     if (ppb != null) ppb = comIva(ppb);
     const embalagens = Number(r.quantidade) >= 1 ? Number(r.quantidade) : 1;
-    const conteudo = Number(r.conteudo_valor) > 0 ? Number(r.conteudo_valor) : null;
+    // "SUMO … LARANJA 6*": o talão cortou o nome a meio do "6*200ML". São várias peças e a ficha pode ser de uma só → não se usa.
+    const packCortado = /\b\d{1,2}\s*[*xX]\s*$/.test(String(r.descricao_original || ''));
+    const conteudo = Number(r.conteudo_valor) > 0 && !packCortado ? Number(r.conteudo_valor) : null;
     // "LEITE C/CHOC 4*200", "FIAMBRE 2X200": a ficha é de UMA peça (200 ml) e a linha diz quantas.
     const mp = String(r.descricao_original || '').match(/\b(\d{1,2})\s*[*xX]\s*(\d{2,4})\b/);
     const pecas = mp && conteudo && Math.abs(Number(mp[2]) / 1000 - conteudo) < 0.001 ? Number(mp[1]) : 1;
