@@ -1191,7 +1191,7 @@ listaRouter.post('/concluir', async (req, res) => {
 
 // Desfazer o esvaziar: repõe o estado anterior dos itens recém-removidos. Só
 // toca em quem ainda está 'removido' (se já voltou à lista por outra via, não
-// duplica). Janela de uso: o snackbar de Desfazer (poucos segundos).
+// duplica), ou 'comprado' por "tirar os riscados" — nunca no que um talão confirmou (fatura_id). Janela de uso: o snackbar de Desfazer (poucos segundos).
 listaRouter.post('/restaurar', async (req, res) => {
   try {
     const itens = Array.isArray(req.body?.itens) ? req.body.itens.slice(0, 200) : [];
@@ -1202,7 +1202,7 @@ listaRouter.post('/restaurar', async (req, res) => {
       const id = Number(it?.id);
       if (!id) continue;
       const estado = it?.estado === 'carrinho' ? 'carrinho' : 'ativo';
-      const [r] = await pool.query("UPDATE lista_item SET estado = ? WHERE id = ? AND lista = ? AND estado = 'removido'", [estado, id, lista]);
+      const [r] = await pool.query("UPDATE lista_item SET estado = ? WHERE id = ? AND lista = ? AND (estado = 'removido' OR (estado = 'comprado' AND fatura_id IS NULL))", [estado, id, lista]);
       restaurados += r.affectedRows;
     }
     res.json({ ok: true, restaurados });

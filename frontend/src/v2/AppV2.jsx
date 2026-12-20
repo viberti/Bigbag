@@ -27,8 +27,9 @@ import { posicionarTaloes, semCabecalho } from './talaoPosicao.js';
 import { fichaLocal, sincronizarFichasBulk, registarHitLocal } from '../baseLocal.js';
 import { sincronizarCompras, buscarCompras, sugestoesCompras, normBusca } from '../compras.js';
 import { limparMarca, nomeTalao, formatoProduto, agregarItensTalao } from '../produtoDisplay.js';
-import { setMoeda as setMoedaLista, agruparSec, fmtMedida, fmtTamanho, ehOvoDuzia, precoLista, promoTxt, promoPartes } from '../listaFormato.js';
-import { lerLista, mudar, juntar as juntarFila, despachar } from './listaFila.js';
+import { setMoeda as setMoedaLista, agruparSec, fmtMedida, fmtTamanho, qtdTxt, precoLista, promoPartes } from '../listaFormato.js';
+import { lerLista, mudar, juntar as juntarFila, despachar, repor } from './listaFila.js';
+import { partes, lerProduto, lerTexto } from './listaTexto.js';
 import { enviarTalao, repetirTalao, descartarTalao, taloesPorEnviar } from './talaoEnvio.js';
 import { comprasRecentes } from './comprasRecentes.js';
 import { notasGuardadas, atualizarNotas, talaoGuardado, esquecerNotas } from './taloesLocais.js';
@@ -651,34 +652,56 @@ function useSwipeDelete(onRemover) {
   return { dx, g, touch: { onTouchStart, onTouchMove, onTouchEnd } };
 }
 
-// Linha ACTIVA da lista (swipe-apagar + apanhar + qty + chips).
-function ItemLista({ it, cor, onApanhar, onRemover, onDelta, onDeltaMedida, qtd, riscaCor, onLevar, onFormas, destaque, innerRef }) {
-  const levar = it.qtd_habitual > 1 && (it.quantidade || 1) === 1 && !it.unidade; // qtd habitual (contagem; escondido a peso)
-  const formas = it.variantes_n > 1; // variante habitual (sugestão falível) → atrás de seletor "N formas"
+// O que a linha mostra (dono, 2026-12-20: "mais simples"): a quantidade só quando diz algo (mais de 1,
+// ou um peso que alguém escolheu; o peso habitual calculado fica nos detalhes) e UM valor à direita, a
+// promoção em vigor ou o preço. O resto (−/+, tipos, promoção completa, apagar) abre no "⋯".
+const qtdLinha = (it) => (it.unidade ? (it.medida_derivada ? '' : qtdTxt(it)) : (it.quantidade || 1) > 1 ? qtdTxt(it).replace(/ un$/, '×') : '');
+const precoOuNada = (it) => { const p = precoLista(it); return p === 'sem preço' ? null : p; };
+function ItemLista({ it, cor, onApanhar, onRemover, onAbrir, riscaCor, destaque, innerRef }) {
   const { dx, g, touch } = useSwipeDelete(() => onRemover(it));
+  const nome = nomeTalao(it.nome), q = qtdLinha(it), preco = precoOuNada(it);
+  const promo = it.promo && !it.promo.comeca_depois ? it.promo : null;
+  const apanhar = () => { if (!g.current.horiz && !riscaCor && !it._otimista) onApanhar(it, true); };
   return (
     <div className="swrow" ref={innerRef}>
       <div className="swrow-bg" style={{ visibility: dx ? 'visible' : 'hidden' }}><Ico name="close" size={18} /></div>
-      <div className={`item ${riscaCor ? 'risca' : ''} ${destaque ? 'novo' : ''}`} style={{ transform: `translateX(${dx}px)`, transition: dx ? 'none' : 'transform .18s', '--risca-cor': riscaCor || 'transparent' }}
-        {...touch}
-        title={it.adicionado_por ? `adicionado por ${it.adicionado_por}` : undefined}>
-        <span className="lquad" style={{ borderColor: cor }} onClick={() => { if (!g.current.horiz && !riscaCor) onApanhar(it, true); }} />
-        <div className="ib" onClick={() => { if (g.current.horiz || riscaCor) return; onApanhar(it, true); }}>
-          <div className="iname">{nomeTalao(it.nome)}</div>
-          <div className="isub">{[it.marca && limparMarca(it.marca), fmtTamanho(it.tamanho), precoLista(it)].filter(Boolean).join(' · ')}</div>
-          {it.promo && <div className="ipromo">{promoTxt(it)}</div>}
-          {(levar || formas) && (
-            <div className="ichips">
-              {levar && <button className="ichip lv" onClick={(e) => { e.stopPropagation(); onLevar(it); }}><Ico name="plus" size={11} stroke={2.8} color="var(--leaf-d)" />levar {it.qtd_habitual}</button>}
-              {formas && <button className="ichip fm" onClick={(e) => { e.stopPropagation(); onFormas(it); }}><Ico name="usual" size={11} stroke={2.2} color="var(--ink-2)" />{it.variantes_n} formas</button>}
-            </div>
-          )}
-        </div>
+      <div className={`item lin ${riscaCor ? 'risca' : ''} ${destaque ? 'novo' : ''}`} style={{ transform: `translateX(${dx}px)`, transition: dx ? 'none' : 'transform .18s', '--risca-cor': riscaCor || 'transparent' }} {...touch}>
+        <button className="lin-a" onClick={apanhar}>
+          <span className="lquad" style={{ borderColor: cor }} />
+          <span className="lin-n"><span className="iname">{nome}</span>{q && <b>{q}</b>}</span>
+        </button>
         {riscaCor
-          ? <span className="risca-tick"><Ico name="check" size={19} stroke={3} color="#fff" /></span>
-          : it.unidade // item A PESO → stepper de peso (passo em kg/g); senão contagem inteira
-            ? <div className="qty peso"><button onClick={() => onDeltaMedida(it, -1)}>−</button><span className="qn">{qtd(it)}</span><button onClick={() => onDeltaMedida(it, 1)}>+</button></div>
-            : <div className="qty"><button onClick={() => onDelta(it, -1)}>−</button><span className="qn">{qtd(it)}</span><button onClick={() => onDelta(it, 1)}>+</button></div>}
+          ? <span className="risca-tick"><Ico name="check" size={17} stroke={3} color="#fff" /></span>
+          : <button className="lin-d" disabled={it._otimista} aria-label={t('lista.detalhes', { nome })} onClick={() => { if (!g.current.horiz) onAbrir(it); }}>
+            {promo ? <span className="lin-promo"><LojaLogo nome={promo.loja} size={20} />{promoPartes(promo).preco}</span> : preco && <span>{preco}</span>}
+            <Ico name="more" size={19} stroke={2.4} color="#6b7a5c" />
+          </button>}
+      </div>
+    </div>
+  );
+}
+
+// DETALHES de um produto da lista: tudo o que antes ocupava a linha.
+function ItemSheet({ it, onFechar, onDelta, onDeltaMedida, onLevar, onFormas, onRemover }) {
+  const p = it.promo && promoPartes(it.promo);
+  const levar = it.qtd_habitual > 1 && (it.quantidade || 1) !== it.qtd_habitual && !it.unidade;
+  const passo = (d) => (it.unidade ? onDeltaMedida : onDelta)(it, d);
+  const desc = [it.marca && limparMarca(it.marca), fmtTamanho(it.tamanho), it.adicionado_por && t('lista.pedidoPor', { nome: it.adicionado_por })].filter(Boolean).join(' · ');
+  return (
+    <div className="sheet-bg" onClick={onFechar}>
+      <div className="sheet itsheet" role="dialog" aria-label={nomeTalao(it.nome)} onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-h"><b>{nomeTalao(it.nome)}</b><button className="sheet-x" aria-label={t('lista.fechar')} onClick={onFechar}><Ico name="close" size={18} /></button></div>
+        {desc && <div className="sheet-sub">{desc}</div>}
+        <div className="sheet-body">
+          <div className="it-qtd">
+            <button aria-label={t('lista.menos')} onClick={() => passo(-1)}>−</button><b aria-live="polite">{qtdTxt(it)}</b><button aria-label={t('lista.mais')} onClick={() => passo(1)}>+</button>
+          </div>
+          {levar && <button className="it-l" onClick={() => onLevar(it)}><Ico name="usual" size={19} /><span>{t('lista.costumaLevar', { n: it.qtd_habitual })}</span><Ico name="plus" size={17} stroke={2.6} /></button>}
+          {it.variantes_n > 1 && <button className="it-l" onClick={() => onFormas(it)}><Ico name="list" size={19} /><span>{t('lista.tipos', { n: it.variantes_n })}</span><i><Ico name="chevron" size={17} stroke={2.6} /></i></button>}
+          {precoOuNada(it) && <div className="it-l"><Ico name="receipt" size={19} /><span>{t('lista.preco')}</span><b>{precoLista(it)}</b></div>}
+          {p && <div className="it-l promo"><LojaLogo nome={it.promo.loja} size={30} /><span>{p.produto}<small>{p.loja} · {p.quando}</small></span><b>{p.preco}</b></div>}
+          <button className="it-apagar" onClick={() => onRemover(it)}>{t('lista.apagar')}</button>
+        </div>
       </div>
     </div>
   );
@@ -686,19 +709,17 @@ function ItemLista({ it, cor, onApanhar, onRemover, onDelta, onDeltaMedida, qtd,
 
 // Linha do CARRINHO (já apanhado): riscada, tocar des-marca (volta a ativo), ARRASTAR p/ a direita
 // apaga (mesmo swipe da linha activa) — para tirar da lista algo que afinal não se vai levar.
-function ItemCarrinho({ it, cor, riscoCor, onApanhar, onRemover, qtd }) {
+function ItemCarrinho({ it, cor, riscoCor, onApanhar, onRemover }) {
   const { dx, g, touch } = useSwipeDelete(() => onRemover(it));
   return (
     <div className="swrow">
       <div className="swrow-bg" style={{ visibility: dx ? 'visible' : 'hidden' }}><Ico name="close" size={18} /></div>
-      <div className="item done" style={{ transform: `translateX(${dx}px)`, transition: dx ? 'none' : 'transform .18s' }}
+      <button className="item lin done" style={{ transform: `translateX(${dx}px)`, transition: dx ? 'none' : 'transform .18s' }}
         {...touch} onClick={() => { if (g.current.horiz) return; onApanhar(it, false); }}>
         <span className="lquad ok" style={{ borderColor: cor, background: riscoCor }}><Ico name="check" size={14} stroke={3.4} color="#fff" /></span>
-        <div className="ib">
-          <div className="iname" style={{ textDecorationColor: riscoCor }}>{nomeTalao(it.nome)}</div>
-          <span className="pickcart">{qtd(it)} · no carrinho de {it.marcado_por || '—'}</span>
-        </div>
-      </div>
+        <span className="lin-n"><span className="iname" style={{ textDecorationColor: riscoCor }}>{nomeTalao(it.nome)}</span>{qtdLinha(it) && <b>{qtdLinha(it)}</b>}</span>
+        {it.marcado_por && <span className="lin-q">{it.marcado_por}</span>}
+      </button>
     </div>
   );
 }
@@ -708,7 +729,6 @@ function Lista({ go, back, destaque }) {
   const [gravando, setGravando] = useState(false);
   const [proc, setProc] = useState(false);          // a processar a voz
   const [aviso, setAviso] = useState('');           // feedback "Adicionei: …"
-  const [escrever, setEscrever] = useState(false);
   const [txt, setTxt] = useState('');
   const [sug, setSug] = useState([]);               // sugestões de autocomplete (genéricos primeiro)
   const sugTimer = useRef(null);
@@ -719,7 +739,9 @@ function Lista({ go, back, destaque }) {
   const [refeicoes, setRefeicoes] = useState([]);   // [{nome, usa[], falta[]}]
   const [habituais, setHabituais] = useState([]);   // top compras da casa (idas DESC) — fundem-se na recomendação
   const [habAberto, setHabAberto] = useState(false);
-  const [acabarFechado, setAcabarFechado] = useState(false); // X fecha o card "talvez a acabar"
+  const [aberto, setAberto] = useState(null);       // id do produto com os detalhes abertos
+  const [desfazer, setDesfazer] = useState(null);   // { txt, itens } — 6 s para voltar atrás
+  useEffect(() => { if (!desfazer) return undefined; const id = setTimeout(() => setDesfazer(null), 6000); return () => clearTimeout(id); }, [desfazer]);
   const [picando, setPicando] = useState({}); // {id: nomeDeQuemApanha} — risca-no-lugar em curso
   const [variantesItem, setVariantesItem] = useState(null); // item cujo seletor de variantes está aberto
   // DESTAQUE do item recém-incluído: o scan passa o EAN pela navegação (destaque prop); os adds na
@@ -770,7 +792,7 @@ function Lista({ go, back, destaque }) {
   async function juntarNaLista(produtos) {
     if (await despachar()) {
       try { const r = await adicionarListaLote(produtos); if (r?.itens) { setItens(r.itens); return; } }
-      catch (e) { if (/\s4\d\d$/.test(e?.message || '')) { setAviso('Falha ao adicionar.'); carregar(); return; } await juntarFila(produtos); }
+      catch (e) { if (/\s4\d\d$/.test(e?.message || '')) { setAviso(t('lista.falhaAdicionar')); carregar(); return; } await juntarFila(produtos); }
     } else await juntarFila(produtos);
     carregar();
   }
@@ -799,9 +821,22 @@ function Lista({ go, back, destaque }) {
     setItens((xs) => xs.map((x) => (x.id === it.id ? { ...x, nome: v.nome_lista || v.nome } : x)));
     await mudar({ op: 'nome', id: it.id, nome: v.nome_lista || v.nome }); carregar();
   }
-  async function remover(it) { // swipe-para-apagar (otimista; reverte se falhar)
+  function remover(it) { // deslizar ou "Apagar da lista" — sempre com Desfazer
+    setAberto(null);
     setItens((xs) => xs.filter((x) => x.id !== it.id));
     mudar({ op: 'remover', id: it.id });
+    setDesfazer({ txt: t('lista.removido', { nome: nomeTalao(it.nome) }), itens: [it] });
+  }
+  function tirarRiscados() { // acabou a compra: o que está no carrinho sai da lista como COMPRADO
+    const fora = (itens || []).filter((x) => x.estado === 'carrinho');
+    setItens((xs) => xs.filter((x) => x.estado !== 'carrinho'));
+    mudar({ op: 'concluir' });
+    setDesfazer({ txt: t('lista.riscadosFora', { n: fora.length }), itens: fora });
+  }
+  async function voltarAtras() {
+    const { itens: fora } = desfazer; setDesfazer(null);
+    setItens((xs) => [...xs, ...fora.filter((f) => !xs.some((x) => x.id === f.id))]);
+    await repor(fora); carregar();
   }
   // VOZ → LISTA: grava, transcreve para itens (vozParaLista) e adiciona — SEM "Adicionei…" e
   // SEM espera: assim que a transcrição volta, os itens aparecem JÁ (otimista, secção pelo nome
@@ -820,7 +855,7 @@ function Lista({ go, back, destaque }) {
         try {
           const { produtos } = await vozParaLista(new Blob(pedacos, { type: mr.mimeType || 'audio/webm' }));
           setProc(false);
-          if (!produtos?.length) { setAviso('Não percebi. Toque no micro e tente de novo.'); return; }
+          if (!produtos?.length) { setAviso(t('lista.vozNada')); return; }
           // OTIMISTA: mostra os itens ditados já (sem preço/marca ainda; secção pelo nome).
           const base = -Date.now();
           setItens((xs) => [
@@ -828,32 +863,32 @@ function Lista({ go, back, destaque }) {
             ...(xs || []),
           ]);
           await juntarNaLista(produtos);
-        } catch { setProc(false); setAviso('Falha ao ouvir. Tente de novo.'); }
+        } catch { setProc(false); setAviso(t('lista.vozFalhou')); }
       };
       mrRef.current = mr; mr.start(); setGravando(true);
-    } catch { setAviso('Sem acesso ao microfone — verifique a permissão.'); }
+    } catch { setAviso(t('lista.vozErro')); }
   }
-  // TEXTO → LISTA: adiciona o nome tal e qual (qualquer produto, food ou não).
+  // TEXTO → LISTA: um campo, um ou vários produtos ("leite, pão, 6 iogurtes"; listaTexto.js). As
+  // sugestões são para o que se está escrevendo agora (a última parte).
+  const emEscrita = lerProduto(partes(txt).at(-1));
   function onTxt(v) { // digitar → autocomplete (debounce 150ms)
     setTxt(v); setAviso('');
     clearTimeout(sugTimer.current);
-    const q = v.trim();
+    const q = lerProduto(partes(v).at(-1)).nome;
     if (q.length < 2) { setSug([]); return; }
     sugTimer.current = setTimeout(() => {
-      autocompleteProduto(q, 'lista').then((d) => setSug(d.sugestoes || [])).catch(() => setSug([]));
+      autocompleteProduto(q, 'lista').then((d) => setSug((d.sugestoes || []).slice(0, 5))).catch(() => setSug([]));
     }, 150);
   }
-  async function escolherSug(s) { // tocar numa sugestão (genérico ou específico)
-    setTxt(''); setSug([]); setAviso('');
-    setDestaqueAlvo(s.ean ? { ean: String(s.ean) } : { nome: nomeTalao(s.nome).toLowerCase() });
-    await juntarNaLista([{ nome: s.nome, ean: s.ean }]);
+  async function juntarTexto(produtos) {
+    if (!produtos.length) return;
+    clearTimeout(sugTimer.current); setTxt(''); setSug([]); setAviso('');
+    const p = produtos.at(-1);
+    setDestaqueAlvo(p.ean ? { ean: String(p.ean) } : { nome: nomeTalao(p.nome).toLowerCase() });
+    await juntarNaLista(produtos);
   }
-  async function enviarTexto(e) {
-    e?.preventDefault(); const nome = txt.trim(); if (!nome) return;
-    setTxt(''); setSug([]); setAviso('');
-    setDestaqueAlvo({ nome: nomeTalao(nome).toLowerCase() });
-    await juntarNaLista([{ nome }]);
-  }
+  const escolherSug = (s) => juntarTexto([...lerTexto(partes(txt).slice(0, -1).join(',')), { nome: s.nome, ean: s.ean, quantidade: emEscrita.quantidade }]);
+  const enviarTexto = (e) => { e?.preventDefault(); juntarTexto(lerTexto(txt)); };
   // DESCOBERTA → adicionar: uma sugestão de cadência, todas de uma vez, ou um nome solto
   // (item em falta de uma receita / produto habitual).
   async function addRecomendado(r) { // chip do card de recomendação → aparece JÁ (OTIMISTA; o chip some sozinho)
@@ -900,12 +935,7 @@ function Lista({ go, back, destaque }) {
     }
   }
   const carrinho = (itens || []).filter((i) => i.estado === 'carrinho');
-  const qtdTxt = (it) => {
-    if (it.unidade) return fmtMedida(it.qtd_medida, it.unidade);
-    const q = it.quantidade || 1;
-    if (ehOvoDuzia(it.nome)) return `${q} dúzia${q > 1 ? 's' : ''}`; // ovos contam-se por dúzia
-    return `${q} un`;
-  };
+  const itemAberto = aberto != null && ativos.find((x) => x.id === aberto);
   const grupos = agruparSec(ativos);
   // "Será que você precisa de…": a CADÊNCIA (running low) primeiro + as TOP 6 habituais da casa,
   // sem repetir o que já está na lista nem entre si. Recalcula ao mudar a lista → o chip do item
@@ -916,55 +946,35 @@ function Lista({ go, back, destaque }) {
     const out = []; const vistos = new Set();
     for (const s of sugCad) { const k = chave(s.nome); if (!naLista.has(k) && !vistos.has(k)) { vistos.add(k); out.push({ nome: s.nome, quantidade: s.quantidade }); } }
     let nHab = 0;
-    for (const h of habituais) { if (nHab >= 6) break; const k = chave(h.produto); if (!naLista.has(k) && !vistos.has(k)) { vistos.add(k); out.push({ nome: h.produto }); nHab += 1; } }
+    for (const h of habituais) { if (nHab >= 12) break; const k = chave(h.produto); if (!naLista.has(k) && !vistos.has(k)) { vistos.add(k); out.push({ nome: h.produto }); nHab += 1; } }
     return out;
   }, [sugCad, habituais, itens]);
   return (
     <>
-      <Ctop title="A minha lista" sub="compartilhada<br>com a família" back onBack={back} />
-      {total > 0 && <div className="pricetag"><span className="pt-hole" /><div className="pt-v"><b>{eur(total)}</b><small>estimado</small></div></div>}
+      <Ctop title={t('lista.minha')} back onBack={back} action={ativos.length > 0 && <span className="lista-n">{t('lista.nProdutos', { n: ativos.length })}</span>} />
       <div className="scrollarea">
-        {/* "Talvez esteja a acabar" (cadência) só quando a lista TEM itens — na lista vazia o herói
-            é o arranque pelos Habituais (abaixo), para não competirem pelo mesmo espaço. */}
-        {(ativos.length > 0 || carrinho.length > 0) && (
-        <div className="descob">
-          {recomendados.length > 0 && !acabarFechado && (
-            <div className="disc-card">
-              <div className="disc-h"><span><Ico name="spark" size={14} color="var(--amber-d)" /> Será que você precisa de…</span>
-                <button className="disc-x" title="Fechar" onClick={() => setAcabarFechado(true)}><Ico name="close" size={15} /></button></div>
-              <div className="disc-chips">
-                {recomendados.map((r) => (
-                  <button className="disc-chip" key={r.nome} onClick={() => addRecomendado(r)}>
-                    <Ico name="plus" size={12} stroke={2.8} color="var(--leaf-d)" />{nomeTalao(r.nome)}{r.quantidade > 1 ? ` ×${r.quantidade}` : ''}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-        )}
         {ativos.length > 0 && <OndeIr itens={ativos} />}
         {itens == null ? <p className="empty">…</p> : ativos.length === 0 && carrinho.length === 0 ? <EstadoVazioHabituais onAdd={addNome} onTodos={addTodosHabituais} />
           : (<div className="folha">
             {grupos.map((g) => (
               <React.Fragment key={g.s}>
                 <div className="sec">{g.s}</div>
-                {/* quadradinho = cor de QUEM ADICIONOU. Tocar no nome APANHA;
-                    ARRASTAR para a direita apaga (swipe-to-delete). */}
+                {/* quadradinho = cor de QUEM ADICIONOU. Tocar no nome APANHA; "⋯" abre os detalhes;
+                    ARRASTAR para a direita apaga (também há "Apagar da lista" nos detalhes). */}
                 {g.itens.map((it) => (
-                  <ItemLista key={it.id} it={it} cor={corDe(it.adicionado_por)} qtd={qtdTxt}
+                  <ItemLista key={it.id} it={it} cor={corDe(it.adicionado_por)}
                     riscaCor={picando[it.id] ? corDe(picando[it.id]) : null}
                     destaque={it.id === destaqueId} innerRef={it.id === destaqueId ? destRef : null}
-                    onApanhar={apanhar} onRemover={remover} onDelta={delta} onDeltaMedida={deltaMedida}
-                    onLevar={levar} onFormas={setVariantesItem} />
+                    onApanhar={apanhar} onRemover={remover} onAbrir={(x) => setAberto(x.id)} />
                 ))}
               </React.Fragment>
             ))}
+            {total > 0 && <div className="folha-tot"><span>{t('lista.total')}</span><b>{eur(total)}</b></div>}
             {carrinho.length > 0 && (<>
-              <div className="sec boughtsec"><Ico name="check" size={13} stroke={2.6} /> No carrinho · {carrinho.length}</div>
+              <div className="sec boughtsec"><span>{t('lista.noCarrinho', { n: carrinho.length })}</span><button onClick={tirarRiscados}>{t('lista.tirarRiscados')}</button></div>
               {carrinho.map((it) => (
                 <ItemCarrinho key={it.id} it={it} cor={corDe(it.adicionado_por)} riscoCor={corDe(it.marcado_por)}
-                  qtd={qtdTxt} onApanhar={apanhar} onRemover={remover} />
+                  onApanhar={apanhar} onRemover={remover} />
               ))}
             </>)}
           </div>)}
@@ -986,36 +996,40 @@ function Lista({ go, back, destaque }) {
           </div>
         )}
       </div>
-      <div className="actfoot">
-        {escrever && (
-          <div className="addwrap">
-            {sug.length > 0 && (
-              <div className="acdrop">
-                {sug.map((s, i) => (
-                  <button type="button" className={`acitem ${s.generico ? 'gen' : ''}`} key={`${s.nome}-${s.ean || i}`} onClick={() => escolherSug(s)}>
-                    <span className="acnome">{nomeTalao(s.nome)}</span>
-                    {(s.marca || s.tamanho) && <span className="acsub">{[s.marca && limparMarca(s.marca), fmtTamanho(s.tamanho)].filter(Boolean).join(' · ')}</span>}
-                    {s.tem_nutricao && <span className="acnut" title="Tem informação nutricional" />}
-                  </button>
+      {/* ADICIONAR: uma faixa só. Sugestões à mão, sem teclado; campo com o código de barras dentro; o
+          microfone vira "adicionar" quando há texto. `mouseDown` evita que tocar numa sugestão feche o teclado. */}
+      <div className="actfoot listape">
+        {(aviso || semRede) && <div className="lp-aviso" role="status">{aviso || t('lista.semRede')}</div>}
+        {desfazer ? <div className="lp-desfaz" role="status"><span>{desfazer.txt}</span><button onClick={voltarAtras}>{t('lista.desfazer')}</button></div>
+          : emEscrita.nome.length >= 2 ? sug.length > 0 && (
+            <div className="acdrop" onMouseDown={(e) => e.preventDefault()}>
+              {sug.map((s, i) => (
+                <button type="button" className={`acitem ${s.generico ? 'gen' : ''}`} key={`${s.nome}-${s.ean || i}`} onClick={() => escolherSug(s)}>
+                  <span className="acnome">{nomeTalao(s.nome)}</span>
+                  {(s.marca || s.tamanho) && <span className="acsub">{[s.marca && limparMarca(s.marca), fmtTamanho(s.tamanho)].filter(Boolean).join(' · ')}</span>}
+                </button>
+              ))}
+            </div>)
+            : recomendados.length > 0 && (ativos.length > 0 || carrinho.length > 0) && !gravando && !proc && (
+              <div className="lp-sug" onMouseDown={(e) => e.preventDefault()}>
+                {recomendados.map((r) => (
+                  <button key={r.nome} onClick={() => addRecomendado(r)}><Ico name="plus" size={13} stroke={2.8} />{nomeTalao(r.nome)}{r.quantidade > 1 ? ` ×${r.quantidade}` : ''}</button>
                 ))}
-              </div>
-            )}
-            <form className="addmore open" onSubmit={enviarTexto}>
-              <input className="addfield" autoFocus placeholder="Escrever produto…" value={txt} onChange={(e) => onTxt(e.target.value)} style={{ color: 'var(--ink)' }} />
-              <button className="addopt" type="submit" disabled={!txt.trim()}><Ico name="plus" size={17} stroke={2} /> Adicionar</button>
-            </form>
-          </div>
-        )}
-        {(aviso || semRede) && <div className="addlegend" style={{ justifyContent: 'center', color: 'var(--ink-2)' }}>{aviso || 'Sem internet — o que você mudar fica guardado e segue depois.'}</div>}
-        <div className="addbar">
-          <button className="addfab hab" title="Habituais — produtos que costuma comprar" onClick={() => setHabAberto(true)}><Ico name="list" size={23} stroke={2} color="#3f7a3f" /></button>
-          <button className={`addfab mic ${gravando ? 'rec' : ''}`} title="Ditar para a lista" onClick={alternarVoz} disabled={proc}>
-            <Ico name="mic" size={24} stroke={2} color="#f4fff0" />
-          </button>
-          <button className={`addfab plus ${escrever ? 'on' : ''}`} title="Escrever" onClick={() => setEscrever((v) => !v)}><Ico name="plus" size={24} stroke={2.4} color="#3f7a3f" /></button>
-          <button className="addfab scan" title={t('lista.lerCodigo')} aria-label={t('lista.lerCodigo')} onClick={() => go('scanner', { paraLista: true })}><Ico name="scan" size={23} stroke={2} color="#3f7a3f" /></button>
-        </div>
+                <button className="todos" onClick={() => setHabAberto(true)}>{t('lista.verHabituais')}</button>
+              </div>)}
+        <form className="lp-barra" onSubmit={enviarTexto}>
+          {gravando || proc
+            ? <button type="button" className="lp-campo lp-ouve" disabled={proc} onClick={alternarVoz}>{t(proc ? 'lista.entendendo' : 'lista.ouvindo')}</button>
+            : <div className="lp-campo">
+              <input placeholder={t('lista.campo')} aria-label={t('lista.adicionar')} value={txt} onChange={(e) => onTxt(e.target.value)} enterKeyHint="done" autoComplete="off" />
+              {!txt && <button type="button" aria-label={t('lista.lerCodigo')} onClick={() => go('scanner', { paraLista: true })}><Ico name="scan" size={24} stroke={2} /></button>}
+            </div>}
+          {txt.trim() ? <button className="lp-mic" aria-label={t('lista.adicionar')} onMouseDown={(e) => e.preventDefault()}><Ico name="plus" size={27} stroke={2.8} color="#f4fff0" /></button>
+            : <button type="button" className={`lp-mic ${gravando ? 'rec' : ''}`} aria-label={t('lista.ditar')} disabled={proc} onClick={alternarVoz}>{proc ? <span className="jc-spin" /> : <Ico name={gravando ? 'check' : 'mic'} size={27} stroke={2.2} color="#f4fff0" />}</button>}
+        </form>
       </div>
+      {itemAberto && <ItemSheet it={itemAberto} onFechar={() => setAberto(null)} onDelta={delta} onDeltaMedida={deltaMedida} onLevar={levar}
+        onFormas={(x) => { setAberto(null); setVariantesItem(x); }} onRemover={remover} />}
       {habAberto && <HabituaisSheet onFechar={() => setHabAberto(false)} onAdd={addNome} />}
       {variantesItem && <VariantesSheet it={variantesItem} onFechar={() => setVariantesItem(null)} onEscolher={(v) => escolherVariante(variantesItem, v)} />}
     </>
@@ -1038,10 +1052,10 @@ function OndeIr({ itens }) {
   return (
     <>
       <button className="irfaixa" disabled={!m} onClick={() => setAberto(true)}>
-        {m ? <span className="ir-logos"><LojaLogo nome={m.loja} size={42} />{r.empate && <LojaLogo nome={r.empate} size={42} />}</span> : <span className="jc-spin" />}
+        {m ? <span className="ir-logos"><LojaLogo nome={m.loja} size={30} />{r.empate && <LojaLogo nome={r.empate} size={30} />}</span> : <span className="jc-spin" />}
         <span className="ir-t"><small>{t('ir.titulo')}</small>
-          <b>{m ? t(r.empate ? 'ir.empate' : 'ir.chamada', { loja: m.loja, outra: r.empate }) : t('ir.calculando')}</b>
-          {m && <span>{t('ir.resumo', { total: eur(m.total), tem: m.tem, n: r.com_dados })}</span>}</span>
+          <b>{m ? t(r.empate ? 'ir.empate' : 'ir.chamada', { loja: m.loja, outra: r.empate }) : t('ir.calculando')}</b></span>
+        {m && <strong>{eur(m.total)}</strong>}
         {m && <i><Ico name="chevron" size={18} stroke={2.6} /></i>}
       </button>
       {aberto && m && createPortal(<OndeIrSheet r={r} onFechar={() => setAberto(false)} />, document.querySelector('.v2'))}

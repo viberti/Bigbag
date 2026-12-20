@@ -519,6 +519,11 @@ export async function limparListaCompras() {
   if (!r.ok) throw new Error(`lista limpar ${r.status}`);
   return r.json(); // { ok, limpos: [{id, estado}] } — p/ o Desfazer
 }
+export async function concluirLista() { // os riscados saem como COMPRADOS
+  const r = await call('/api/lista/concluir', { method: 'POST' });
+  if (!r.ok) throw new Error(`lista concluir ${r.status}`);
+  return r.json();
+}
 export async function restaurarLista(itens) {
   const r = await call('/api/lista/restaurar', {
     method: 'POST',

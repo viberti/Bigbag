@@ -107,6 +107,13 @@ test('concluir: riscados passam a COMPRADO (não removido) só na própria lista
   const r = await api('/api/lista/concluir', { metodo: 'POST' });
   assert.ok(r.dados.comprados.includes(a.dados.id));
   assert.equal((await estadoDe(a.dados.id)).estado, 'comprado');
+  // Desfazer: volta riscado; o que um talão confirmou (fatura_id) não volta
+  const volta = () => api('/api/lista/restaurar', { metodo: 'POST', corpo: { itens: [{ id: a.dados.id, estado: 'carrinho' }] } });
+  assert.equal((await volta()).dados.restaurados, 1);
+  assert.equal((await estadoDe(a.dados.id)).estado, 'carrinho');
+  const [[f]] = await pool.query('SELECT MAX(id) id FROM fatura');
+  await pool.query("UPDATE lista_item SET estado = 'comprado', fatura_id = ? WHERE id = ?", [f.id, a.dados.id]);
+  assert.equal((await volta()).dados.restaurados, 0);
 });
 
 test('autocomplete sugere primeiro o que a casa já escreveu na lista', async () => {

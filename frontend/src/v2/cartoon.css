@@ -311,14 +311,70 @@
 .v2 .descob .disc-chip:nth-child(3n+2){background:#cfe3b4}.v2 .descob .disc-chip:nth-child(3n){background:#f6cdbb}
 .v2 .disc-card.recfim{margin-top:18px;background:#f6cdbb;border:0;border-radius:18px;box-shadow:none;padding:14px 16px}
 .v2 .recfim .disc-rec{border-top-color:#e6ab94}
+/* LISTA (2026-12-20): uma linha por produto; o resto abre no "⋯" (ItemSheet) */
+.v2 .lista-n{font:700 14px var(--font);color:var(--ink-2);flex:none}
+.v2 .folha .item.lin{min-height:46px;padding:0;gap:0;width:100%}
+.v2 .lin button{border:0;background:none;color:inherit;cursor:pointer}
+.v2 .lin-a{flex:1;min-width:0;min-height:46px;display:flex;align-items:center;gap:11px;padding:5px 0;text-align:left}
+.v2 .lin-n{flex:1;min-width:0;line-height:1.25}
+.v2 .lin-n .iname{font-size:16px;line-height:1.25;overflow-wrap:anywhere}
+.v2 .lin-n b{margin-left:8px;font:800 15px/1 var(--disp);color:#a8401f;white-space:nowrap}
+.v2 .lin-d{flex:none;display:flex;align-items:center;gap:7px;min-height:46px;padding:0 2px 0 10px;font:600 13px var(--font)}
+.v2 .lin-d>span{color:#5f6d50}
+.v2 .lin-d .lin-promo{display:flex;align-items:center;gap:5px;padding:3px 8px 3px 4px;border-radius:4px 10px 10px 4px;background:#f7e7ae;color:#8a3517;font-weight:800}
+.v2 .folha .item.lin.done{gap:11px;border:0;text-align:left}
+.v2 .lin-q{flex:none;font:600 12.5px var(--font);color:var(--ink-2)}
+.v2 .folha{padding-top:12px}
+.v2 .folha .sec{padding:10px 0 1px}
+.v2 .folha .sec.boughtsec{justify-content:space-between}
+.v2 .boughtsec button{border:0;background:none;min-height:44px;padding:0 2px;font:700 13.5px var(--font);color:var(--leaf-d);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.v2 .folha-tot{display:flex;justify-content:space-between;padding:12px 0 2px;font:700 14px var(--font);color:var(--ink-2)}
+.v2 .folha-tot b{font:800 17px var(--disp);color:var(--ink)}
+/* adicionar: sugestões + campo + microfone numa faixa só */
+.v2 .listape{padding:6px 12px 24px;border-top:1px solid #d5e0c3;background:var(--cream-2)}
+.v2 .lp-sug{display:flex;gap:7px;overflow-x:auto;margin:0 -12px;padding:2px 12px 7px;scrollbar-width:none}
+.v2 .lp-sug::-webkit-scrollbar{display:none}
+.v2 .lp-sug button{flex:none;display:inline-flex;align-items:center;gap:5px;min-height:38px;padding:0 13px 0 10px;border:0;border-radius:19px;background:#d3e6bf;color:var(--leaf-ink);font:700 14px var(--font);cursor:pointer}
+.v2 .lp-sug .todos{padding:0 10px;background:none;text-decoration:underline;text-underline-offset:3px}
+.v2 .lp-barra{display:flex;align-items:center;gap:9px}
+.v2 .lp-campo{flex:1;min-width:0;height:52px;display:flex;align-items:center;background:#fffef8;border:2px solid #a9c493;border-radius:26px;color:var(--leaf-d)}
+.v2 .lp-campo:focus-within{border-color:var(--leaf-d)}
+.v2 .lp-campo input{flex:1;min-width:0;height:100%;border:0;background:none;outline:0;padding:0 4px 0 18px;font:600 16px var(--font);color:var(--ink)}
+.v2 .lp-campo input::placeholder{color:#6f7d60;opacity:1}
+.v2 .lp-campo>button{width:50px;height:100%;display:grid;place-items:center;border:0;background:none;color:inherit;cursor:pointer}
+.v2 .lp-ouve{justify-content:center;border-color:#e0734f;color:#a8401f;font:700 15px var(--font);cursor:pointer}
+.v2 .lp-ouve:disabled{border-color:#a9c493;color:var(--ink-2)}
+.v2 .lp-mic{flex:none;width:54px;height:54px;display:grid;place-items:center;border:0;border-radius:50%;background:#3f7a3f;cursor:pointer}
+.v2 .lp-mic:active{transform:scale(.94)}
+.v2 .lp-mic.rec{background:#c2553a;box-shadow:0 0 0 5px rgba(224,115,79,.3)}
+.v2 .lp-desfaz{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;padding:0 6px 0 15px;border-radius:12px;background:var(--ink);color:#f4fff0;font:600 14px/1.3 var(--font)}
+.v2 .lp-desfaz button{flex:none;min-height:44px;padding:0 10px;border:0;background:none;color:#f3d77e;font:800 14px var(--font);cursor:pointer}
+.v2 .lp-aviso{padding:2px 6px 8px;text-align:center;font:600 13px/1.35 var(--font);color:#5f6d50}
+.v2 .listape .acitem{min-height:46px}
+/* teclado aberto em aparelhos onde ele encolhe a tela: sem isto o campo ficava sem espaço */
+@media (max-height:520px){.v2:has(.lp-campo input:focus) .cnav{display:none}}
+/* detalhes de um produto */
+.v2 .itsheet .sheet-sub{font-size:13.5px;color:var(--ink-2)}
+.v2 .it-qtd{display:flex;align-items:center;justify-content:center;gap:14px;padding:6px 0 16px}
+.v2 .it-qtd b{min-width:112px;text-align:center;font:800 26px var(--disp)}
+.v2 .it-qtd button{width:56px;height:56px;border:0;border-radius:50%;background:#d3e6bf;color:var(--leaf-ink);font:800 28px/1 var(--disp);cursor:pointer}
+.v2 .it-l{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 4px;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:600 15px/1.3 var(--font);text-align:left}
+.v2 button.it-l{cursor:pointer;color:var(--leaf-d)}
+.v2 .it-l>span:not([style]){flex:1;min-width:0}
+.v2 .it-l small{display:block;font:600 13px var(--font);color:var(--ink-2)}
+.v2 .it-l b{font:800 16px var(--disp)}
+.v2 .it-l.promo b{color:#a8401f}
+.v2 .it-l i{display:grid;transform:rotate(-90deg)}
+.v2 .it-apagar{display:block;width:100%;min-height:50px;margin-top:14px;border:2px solid #e3b09d;border-radius:14px;background:none;color:#a8401f;font:800 15px var(--font);cursor:pointer}
+
 /* ONDE IR HOJE? — fachada de loja com toldo */
-.v2 .irfaixa{display:flex;align-items:center;gap:13px;width:100%;min-height:74px;margin:8px 0 2px;padding:17px 14px 11px;border:0;border-radius:8px 8px 18px 18px;background:repeating-linear-gradient(90deg,#4f9a5b 0 18px,#f7fff2 18px 36px) 0 0/100% 9px no-repeat,#d9ebc6;color:var(--ink);text-align:left;cursor:pointer}
+.v2 .irfaixa{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;margin:4px 0 2px;padding:13px 12px 6px;border:0;border-radius:8px 8px 16px 16px;background:repeating-linear-gradient(90deg,#4f9a5b 0 18px,#f7fff2 18px 36px) 0 0/100% 9px no-repeat,#d9ebc6;color:var(--ink);text-align:left;cursor:pointer}
 .v2 .irfaixa:disabled{cursor:default}
 .v2 .ir-logos{display:flex;flex:none}.v2 .ir-logos>*+*{margin-left:-12px}
 .v2 .ir-t{flex:1;min-width:0}
 .v2 .ir-t small{display:block;font:700 12.5px var(--font);color:#3b6335}
-.v2 .ir-t b{display:block;font:800 19px/1.2 var(--disp)}
-.v2 .ir-t>span{font:600 12.5px var(--font);color:#4a5d40}
+.v2 .ir-t b{display:block;font:800 16px/1.2 var(--disp)}
+.v2 .irfaixa strong{font:800 15px var(--disp);color:#3b6335}
 .v2 .irfaixa i{display:grid;transform:rotate(-90deg);color:#3b6335}
 .v2 .irsheet{max-height:90vh;background:var(--cream)}
 .v2 .ir-loja{overflow:hidden;border-radius:10px 10px 18px 18px;background:#d9ebc6}

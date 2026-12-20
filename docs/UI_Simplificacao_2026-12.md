@@ -21,7 +21,7 @@ no meio do Início; a barra tinha Histórico e Perfil, quase sem uso; o botão c
 |---|---|
 | Barra: Início · Lista · [código de barras] · Histórico · Perfil | Início · Lista · **[Ler talão]** · Compras · Mais |
 | Botão central no Início, Histórico, Perfil, ficha: consultar produto | Mais › Consultar produto |
-| Botão central na Lista: ler código para a lista | 4.º botão redondo da própria Lista |
+| Botão central na Lista: ler código para a lista | Ícone de código dentro do campo de adicionar da Lista (desde 2026-12-20) |
 | Botão central em Comparar: ler código para comparar | Botão "Ler código de barras" na própria tela |
 | Botão central em Minhas compras: ler talão | Igual, agora em todas as telas com barra |
 | Início: cartão verde grande "A minha lista" | Prancheta verde com os primeiros produtos |
@@ -73,10 +73,26 @@ A 1.ª volta (tudo em cartões) está na tag `v0.0.190.66`.
 
 A versão anterior está na tag `v0.0.190.67`.
 
-## Proposto e ainda NÃO feito: a Lista
+## Lista mais simples (2026-12-20, dono)
 
-Um só campo para adicionar, com voz e código dentro dele; − e + só ao tocar na quantidade; forma visível
-de apagar (hoje só arrastando).
+Pedido: "precisamos deixá-la mais simples e útil, primeiro simplificar a entrada de dados e a
+apresentação". Cabiam 3 produtos na tela; agora cabem 7 (mesmo telefone simulado, 375×812).
+**Versão anterior:** tag `v0.0.190.80`, foto `v2_2026-12_simplificada/04_lista.png` · **depois:** `docs/ui/v2_2026-12-20_lista/`.
+
+| Antes | Agora |
+|---|---|
+| 4 botões redondos: habituais, microfone, escrever, código | Uma faixa: campo sempre à vista (código dentro) + microfone, que vira "+" ao escrever |
+| Um produto de cada vez | Vários: "leite, pão, 6 iogurtes" (`v2/listaTexto.js`) |
+| "Será que você precisa de…" no topo | Sugestões de um toque por cima do campo |
+| Botão Habituais | "Ver todos", no fim das sugestões |
+| −/+ em cada linha | "⋯" → detalhes; na linha só quando é mais de 1 ou um peso escolhido |
+| Marca, tamanho, promoção completa, "levar N", "N formas" na linha | "⋯" → detalhes; na linha só preço ou promoção |
+| Apagar só arrastando, sem volta | Também "Apagar da lista" nos detalhes; sempre com Desfazer (6 s) |
+| Produtos riscados ficavam presos no carrinho | "Tirar os riscados" (saem como comprados), com Desfazer |
+| Etiqueta com o total no topo | "Total estimado" no fim da folha; no topo, o número de produtos |
+| "Onde ir hoje?" com resumo de cobertura | Uma linha; a cobertura está ao abrir |
+
+Código em `AppV2.jsx`: `Lista`, `ItemLista`, `ItemSheet`. Desfazer: `repor` em `v2/listaFila.js`.
 
 ## Início sem saudação (2026-12-19, dono)
 

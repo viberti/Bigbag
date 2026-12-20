@@ -1,6 +1,6 @@
 // Fila offline da lista na v2: cada mudança entra na fila (localStorage) e segue por ordem; sem rede
 // fica guardada e é enviada na próxima vez. Mesmas regras da app "Lista" (lista/estado.js).
-import { adicionarListaItem, atualizarListaItem, removerListaItem, obterLista } from '../api.js';
+import { adicionarListaItem, atualizarListaItem, removerListaItem, obterLista, concluirLista, restaurarLista } from '../api.js';
 import { enfileirar, aplicar } from '../lista/estado.js';
 import { resolverId } from '../listaOutbox.js';
 
@@ -18,6 +18,11 @@ export const novoTmp = () => `tmp${Date.now()}${Math.random().toString(36).slice
 
 function enviarOp(op) {
   if (op.op === 'add') return adicionarListaItem({ nome: op.nome, quantidade: op.quantidade, ean: op.ean || undefined });
+  if (op.op === 'concluir') return concluirLista();
+  if (op.op === 'restaurar') {
+    const itens = op.itens.map((x) => ({ id: resolverId(x.id, remap), estado: x.estado })).filter((x) => !ehTmp(x.id));
+    return itens.length ? restaurarLista(itens) : null;
+  }
   const id = resolverId(op.id, remap);
   if (ehTmp(id)) return null; // o 'add' foi recusado → não há alvo
   if (op.op === 'remover') return removerListaItem(id);
@@ -68,6 +73,15 @@ export const juntar = (produtos) => {
   gravar(K_FILA, fila);
   return despachar();
 };
+
+// DESFAZER (apagar ou tirar os riscados): segue pela fila, a seguir ao que desfaz. Item que nunca
+// chegou ao servidor não existe lá → volta a ser adicionado.
+export function repor(itens) {
+  const ids = itens.map((x) => ({ ...x, id: resolverId(x.id, remap) }));
+  const la = ids.filter((x) => !ehTmp(x.id));
+  if (la.length) mudar({ op: 'restaurar', itens: la });
+  return juntar(ids.filter((x) => ehTmp(x.id)));
+}
 
 const comPendentes = (itens) => fila.reduce((xs, op) => aplicar(xs, op), itens);
 
