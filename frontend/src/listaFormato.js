@@ -3,6 +3,7 @@
 // 2026-10-16 sem mudar comportamento (fonte única; mudar aqui muda nas duas apps).
 
 import { t } from './i18n.js';
+import { nomeTalao } from './produtoDisplay.js';
 
 // Moeda corrente (camada locale): cada app define-a no load da sessão (/api/me → moeda).
 let MOEDA = 'EUR';
@@ -15,11 +16,11 @@ export const fmtPreco = (v, moeda = MOEDA) => {
 const eur = (v) => fmtPreco(v);
 
 // grupo (lente de loja) → rótulo de secção cartoon
-export const SEC_LABEL = { frutas: 'Frutas e vegetais', carne: 'Talho e charcutaria', peixe: 'Peixe e marisco',
+export const SEC_LABEL = { frutas: 'Frutas e vegetais', carne: 'Açougue e frios', peixe: 'Peixe e marisco',
   lacticinios: 'Laticínios e ovos', padaria: 'Padaria', congelados: 'Congelados', bebidas: 'Bebidas',
   doces: 'Doces e snacks', mercearia: 'Mercearia', higiene: 'Higiene e limpeza', outros: 'Outros' };
 export const secDe = (it) => SEC_LABEL[it.grupo] || 'Outros';
-export const SEC_ORDER = ['Frutas e vegetais', 'Talho e charcutaria', 'Peixe e marisco', 'Padaria', 'Laticínios e ovos', 'Congelados', 'Mercearia', 'Bebidas', 'Doces e snacks', 'Higiene e limpeza', 'Outros'];
+export const SEC_ORDER = ['Frutas e vegetais', 'Açougue e frios', 'Peixe e marisco', 'Padaria', 'Laticínios e ovos', 'Congelados', 'Mercearia', 'Bebidas', 'Doces e snacks', 'Higiene e limpeza', 'Outros'];
 export const ordSec = (s) => { const i = SEC_ORDER.indexOf(s); return i < 0 ? 99 : i; };
 
 // agrupa itens por secção, ordenando por SEC_ORDER (cada cabeçalho aparece 1×)
@@ -109,7 +110,7 @@ export function promoPartes(p) {
   const por = p.por_kg ? '/kg' : '';
   return {
     loja: !p.condicao ? p.loja : p.condicao.startsWith(p.loja) ? p.condicao : t('lista.promoCond', { loja: p.loja, condicao: p.condicao }),
-    produto: [p.nome, marca, fmtTamanho(p.tamanho)].filter(Boolean).join(' '),
+    produto: [nomeTalao(p.nome), marca, fmtTamanho(p.tamanho)].filter(Boolean).join(' '),
     preco: eur(p.preco) + por,
     antes: eur(p.antes) + por,
     quando: p.comeca_depois ? t('lista.promoDe', { de: diaMes(p.de), ate: diaMes(p.ate) }) : t('lista.promoAte', { ate: diaMes(p.ate) }),

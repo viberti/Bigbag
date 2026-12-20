@@ -12,6 +12,7 @@ import { requireAuth } from '../auth.js';
 import { listaDe } from '../listaId.js';
 import { getPool } from '../db.js';
 import { grupoDeTexto, grupoDeNome, grupoPorTipo, tokenCasa, tokenCanon, singularizar, chaveItemLista, norm, tipoConsumidor, TIPOS_NOME, nomeSemMarca, marcaEhTipo } from '../normaliza/categoria.js';
+import { paraTalao } from '../normaliza/nomesBr.js';
 import { mesmoPedido } from '../normaliza/detalheCompra.js';
 import { classificarPorCatalogo } from '../normaliza/classificarCatalogo.js';
 import { marcaDeterministica } from '../normaliza/marca.js';
@@ -53,16 +54,18 @@ export function recentesPorPedido(linhas, nomeDoSku, n = 3) {
   return [...porPedido.values()].flatMap((rs) => rs.sort((a, b) => String(b.data).localeCompare(String(a.data))).slice(0, n));
 }
 const casaNaLista = (w, qt) => tokenCasa(w, qt) && !(qt.startsWith(w) && qt.length - w.length > 2 && singularizar(w) !== singularizar(qt));
-export function skusDoNome(nome, skus) {
+const nomesDoSku = (s) => `${paraTalao(s.nome_canonico)} ${paraTalao(s.nome_simplificado)}`;
+export function skusDoNome(pedido, skus) {
+  const nome = paraTalao(pedido); // "Creme de leite" procura as natas dos talões
   const q = norm(nome).split(' ').filter((t) => t.length >= 2);
   if (!q.length) return [];
   const q0s = tokenCanon(q[0]);
   const fortes = [], fracos = [];
   for (const s of skus) {
-    const nt = s._toks || norm(`${s.nome_canonico} ${s.nome_simplificado || ''}`).split(' ').filter(Boolean);
+    const nt = s._toks || norm(nomesDoSku(s)).split(' ').filter(Boolean);
     const casa = q.every((qt) => nt.some((w) => casaNaLista(w, qt)));
-    if (!casa || !mesmoPedido(nome, s.nome_canonico)) continue;
-    const head = s._head || tokenCanon(norm(s.nome_canonico).split(' ')[0] || '');
+    if (!casa || !mesmoPedido(nome, paraTalao(s.nome_canonico))) continue;
+    const head = s._head || tokenCanon(norm(paraTalao(s.nome_canonico)).split(' ')[0] || '');
     (head.startsWith(q0s) ? fortes : fracos).push(s);
   }
   const g = grupoDeNome(nome);
@@ -85,8 +88,8 @@ async function carregarSkus(pool) {
   // TODOS os SKUs a CADA item (85 itens × 329 SKUs = ~28k norm/load). Guardamos
   // os tokens e a cabeça singularizada uma vez — o match passa a ser só comparação.
   for (const s of skus) {
-    s._toks = norm(`${s.nome_canonico} ${s.nome_simplificado || ''}`).split(' ').filter(Boolean);
-    s._head = tokenCanon(norm(s.nome_canonico).split(' ')[0] || '');
+    s._toks = norm(nomesDoSku(s)).split(' ').filter(Boolean);
+    s._head = tokenCanon(norm(paraTalao(s.nome_canonico)).split(' ')[0] || '');
   }
   _skuCache = skus; _skuCacheAt = agora;
   return skus;

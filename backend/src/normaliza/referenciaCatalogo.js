@@ -10,6 +10,7 @@
 //   que um palpite. Frescos ficam de fora (o catálogo mistura €/kg com preço da peça).
 // Limiares e mapa de corredores são juízo humano. Revisão: 2026-12-16, dono.
 import { norm, normAlfa, tokenCanon, grafiasDe, tokenCasa, grupoDeNome, grupoDeTexto, CONECTORES, GRUPO_OUTROS } from './categoria.js';
+import { paraTalao } from './nomesBr.js';
 import { mesmoPedido } from './detalheCompra.js';
 import { paisCfg } from '../config.js';
 
@@ -18,7 +19,7 @@ export const MAX_DISPERSAO = 3;   // 3.º quartil / 1.º quartil do preço
 export const MIN_CONSENSO = 0.6;  // fração dos votos na secção vencedora
 const SEM_ESTIMATIVA = new Set(['frutas', 'carne', 'peixe']);
 
-const palavras = (s) => normAlfa(s).split(' ').filter((t) => t.length >= 3 && !/\d/.test(t) && !CONECTORES.has(t));
+const palavras = (s) => normAlfa(paraTalao(s)).split(' ').filter((t) => t.length >= 3 && !/\d/.test(t) && !CONECTORES.has(t));
 
 // Departamento da loja → grupo. Lido do nível mais ALTO para o mais fundo: o departamento é inequívoco,
 // uma palavra solta lá no fundo não ("animais/gatos/saude-e-higiene", "mercearia/batatas-fritas").

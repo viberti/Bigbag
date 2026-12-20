@@ -6,6 +6,7 @@
 // normalizado, sem acentos) é pré-computado no armazenamento p/ o filtro ser barato.
 import { txStore } from './dbLocal.js';
 import { itensComprados } from './api.js';
+import { nomeBr } from '../../backend/src/normaliza/nomesBr.js';
 
 const KEY_CURSOR = 'bb_compras_cursor';
 const KEY_TS = 'bb_compras_sync_ts';
@@ -71,6 +72,9 @@ export async function sincronizarCompras({ forcar = false } = {}) {
   }
 }
 
+// procura-se pelo nome do talão E pelo que se mostra ("curgete" e "abobrinha")
+const procuravel = (nome, b) => `${b || ''} ${normBusca(nomeBr(nome))}`;
+
 function todasCompras() {
   return txStore('compras', 'readonly', (s) => s.getAll()).catch(() => []);
 }
@@ -90,7 +94,7 @@ export async function buscarCompras(q) {
   const termos = termo.split(/\s+/).filter(Boolean);
   const todas = await todasCompras();
   return todas
-    .filter((it) => termos.every((t) => (it._b || '').includes(t)))
+    .filter((it) => { const b = procuravel(it.produto, it._b); return termos.every((t) => b.includes(t)); })
     .sort(porRecencia);
 }
 
@@ -109,7 +113,7 @@ export async function sugestoesCompras(prefixo = '', limite = 6) {
     cont.set(chave, cur);
   }
   let arr = [...cont.values()];
-  if (p) arr = arr.filter((x) => (x._b || '').includes(p));
+  if (p) arr = arr.filter((x) => procuravel(x.nome, x._b).includes(p));
   arr.sort((a, b) => b.n - a.n);
   return arr.slice(0, limite).map((x) => x.nome);
 }

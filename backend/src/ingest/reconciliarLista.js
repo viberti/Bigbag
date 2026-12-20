@@ -6,10 +6,11 @@
 // tolerância a acentos (PT-BR "higiênico" ↔ PT "higiénico") e singular/plural
 // ("Bananas" casa "Banana"). Conservador: token a mais na lista → NÃO casa.
 const STOP = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'com', 'sem', 'para', 'em', 'a', 'o', 'os', 'as', 'un', 'kg', 'g', 'ml', 'l', 'cl']);
+import { paraTalao } from '../normaliza/nomesBr.js';
 import { mesmoPedido } from '../normaliza/detalheCompra.js';
 import { normAlfa as norm, tokenRegional, singularizar } from '../normaliza/categoria.js'; // unificação 2026-06-13 (collapse/trim extra é inócuo: usos tokenizam)
 const stem = (t) => { const r = tokenRegional(t); return r !== singularizar(t) ? r : t.replace(/s$/, ''); }; // "Abobrinha" sai com o talão que diz "Curgete"
-const toks = (s) => [...new Set(norm(s).split(/\s+/).filter((t) => t.length >= 3 && !STOP.has(t)).map(stem))];
+const toks = (s) => [...new Set(norm(paraTalao(s)).split(/\s+/).filter((t) => t.length >= 3 && !STOP.has(t)).map(stem))];
 
 // "Chocolate de Leite" não é leite, "Polpa de Tomate" não é tomate: o que vem depois do conector é
 // ingrediente/sabor. Por isso pelo menos uma palavra pedida tem de estar na CABEÇA do nome (antes
@@ -17,7 +18,7 @@ const toks = (s) => [...new Set(norm(s).split(/\s+/).filter((t) => t.length >= 3
 const PORCAO = new Set(['filete', 'file', 'peito', 'perna', 'coxa', 'asa', 'bife', 'lombo', 'lombinho', 'posta', 'medalhao', 'costeleta', 'entrecosto',
   'espetada', 'carne', 'miolo', 'lata', 'pack', 'pacote', 'embalagem', 'garrafa', 'saco', 'caixa', 'duzia', 'cacho', 'rolo', 'capsula', 'saqueta']);
 function cabeca(nome) {
-  const partes = norm(nome).split(/\s(?:de|do|da|dos|das|com|em|para|sabor)\s/);
+  const partes = norm(paraTalao(nome)).split(/\s(?:de|do|da|dos|das|com|em|para|sabor)\s/);
   const h = toks(partes[0]);
   return h.length && h.every((t) => PORCAO.has(t)) ? new Set([...h, ...toks(partes[1] || '')]) : new Set(h);
 }

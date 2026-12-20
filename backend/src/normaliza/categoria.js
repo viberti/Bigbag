@@ -11,6 +11,7 @@
 // Variantes que FICAM próprias (de propósito): facetas.js (preserva %/),
 // verificarNomes.js (compacta tudo, sem espaços).
 import { TIPOS_PRODUTO } from './tiposProduto.js';
+import { paraTalao } from './nomesBr.js';
 export const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
 export const normAlfa = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -190,7 +191,7 @@ export function singularizar(t) {
 // NOMES REGIONAIS do MESMO produto (dono, 2026-12-16): a casa escreve em PT-BR ("Abobrinha",
 // "Brócolis") e os talões e catálogos vêm em PT-PT ("Curgete", "Brócolos"). Palavra (pós-singularizar)
 // → a forma dos talões. Vale em TODO o lado onde se comparam nomes: matching, secção, chave da lista e
-// risco pelo talão; o nome mostrado fica como foi escrito. SÓ pares inequívocos — NUNCA palavras que
+// risco pelo talão. Nomes de várias palavras ("creme de leite" = natas) e o nome MOSTRADO: nomesBr.js. SÓ pares inequívocos — NUNCA palavras que
 // mudam de produto entre países ("presunto" BR = fiambre PT; "pimentão" PT = colorau).
 // Lista de juízo humano. Revisão: 2026-12-16, dono.
 const REGIONAIS = {
@@ -209,7 +210,7 @@ export function tokenRegional(t) {
 // "Bananas"/"banana" são o MESMO item — minúsculas, sem acentos, cada token no
 // singular canónico. Itens com a mesma chave somam quantidades em vez de duplicar.
 export function chaveItemLista(nome) {
-  return String(nome || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+  return paraTalao(nome).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
     .replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean).map(tokenRegional).join(' ');
 }
 
@@ -344,7 +345,12 @@ export function grupoPorTipo(nome) {
   return null;
 }
 
+// o nosso vocabulário é o dos talões: um nome em PT-BR que ele não conhece ("Xampu") tenta-se na forma PT ("Champô")
 export function grupoDeNome(nome) {
+  const g = grupoDoNomePt(nome), pt = paraTalao(nome);
+  return g !== GRUPO_OUTROS || pt === String(nome || '') ? g : grupoDoNomePt(pt);
+}
+function grupoDoNomePt(nome) {
   const n = norm(nome);
   if (!n) return GRUPO_OUTROS;
   const tipo = grupoPorTipo(nome);

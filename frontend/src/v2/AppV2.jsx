@@ -92,7 +92,7 @@ function LojaLogo({ nome, size = 40 }) {
 // a despensa é o inventário de casa → detalha. seccaoLista divide a mercearia em CONDIMENTOS (azeites/
 // molhos/sal/temperos) e CAFÉ-CHÁ, e separa a CHARCUTARIA — secções próprias com rótulo e ordem.
 const SEC_LABEL_DET = {
-  frutas: 'Frutas e vegetais', carne: 'Talho', charcutaria: 'Charcutaria', peixe: 'Peixe e marisco',
+  frutas: 'Frutas e vegetais', carne: 'Açougue', charcutaria: 'Frios', peixe: 'Peixe e marisco',
   laticinios: 'Laticínios e ovos', padaria: 'Padaria', congelados: 'Congelados',
   massas: 'Massas', arroz: 'Arroz', farinhas: 'Farinhas e amidos', cereais: 'Cereais e aveia',
   leguminosas: 'Leguminosas', conservas: 'Conservas e enlatados', frutos_secos: 'Frutos secos e desidratados',
@@ -1866,10 +1866,10 @@ function Notas({ go, back, partilhado, enviarNasCompras }) {
 
 /* ── ANÁLISE DE GASTOS (+ "Em que gastou" por tipo de item) ──────────────── */
 const mesCurto = (m) => { const s = MES[(Number(m) || 1) - 1] || ''; return s.charAt(0).toUpperCase() + s.slice(1); };
-// grupo (lente de loja) → categoria de exibição + cor (carne+peixe fundem em "Talho e peixe")
+// grupo (lente de loja) → categoria de exibição + cor (carne+peixe fundem em "Açougue e peixe")
 const CAT_INFO = {
   frutas: ['Frutas e vegetais', '#5a9f57'], lacticinios: ['Laticínios e ovos', '#67b2c9'], mercearia: ['Mercearia', '#e6a23c'],
-  carne: ['Talho e peixe', '#e0734f'], peixe: ['Talho e peixe', '#e0734f'], padaria: ['Padaria', '#d8a657'],
+  carne: ['Açougue e peixe', '#e0734f'], peixe: ['Açougue e peixe', '#e0734f'], padaria: ['Padaria', '#d8a657'],
   congelados: ['Congelados', '#7fb0c9'], bebidas: ['Bebidas', '#8ab0e0'], doces: ['Doces e snacks', '#cf8db0'],
   higiene: ['Higiene e limpeza', '#9b8cc4'], outros: ['Outros', '#9b8cc4'],
 };
@@ -2007,9 +2007,9 @@ function Recibo({ go, back, id }) {
               // identificado = tem EAN (mesmo sem nutrição) OU é fresco OU já tem ficha;
               // só pede câmara quem NÃO tem EAN e não é fresco (ex.: "PEITO FAMILIAR").
               const temFicha = !!p.ean || !!p.tem_dados || p.tipo_alimento === 'fresco';
-              const identificar = () => go('scanner', { somente: ['codigo', 'produto'], itemId: p.id, nomeItem: nomeTalao(p.produto) }); // identifica a linha do talão (liga o EAN)
+              const identificar = () => go('scanner', { somente: ['codigo', 'produto'], itemId: p.id, nomeItem: p.produto }); // identifica a linha do talão (liga o EAN)
               return (
-                <div className="rec-item" key={i} onClick={() => (temFicha ? go('ficha', { ean: p.ean, sku_id: p.sku_id, nome: nomeTalao(p.produto) }) : identificar())}>
+                <div className="rec-item" key={i} onClick={() => (temFicha ? go('ficha', { ean: p.ean, sku_id: p.sku_id, nome: p.produto }) : identificar())}>
                   <span className="ri-nm">
                     {nomeTalao(p.produto)}{marca && <em className="ri-marca">{marca}</em>}
                     {sub && <small className="ri-sub">{sub}</small>}
@@ -3192,7 +3192,7 @@ function Scanner({ go, back, somente, itemId, nomeItem, paraLista, paraComparar,
     <>
       <Ctop
         title={registo ? (paraLista || paraComparar ? 'Identificar por foto' : 'Cadastrar produto') : paraComparar ? 'Escanear para comparar' : paraLista ? 'Adicionar à lista' : itemId ? 'Identificar produto' : 'Consultar produto'}
-        sub={registo ? `EAN ${registo.ean}` : itemId ? nomeItem : (code ? 'aponte para o código' : 'fotografe o produto')}
+        sub={registo ? `EAN ${registo.ean}` : itemId ? nomeTalao(nomeItem) : (code ? 'aponte para o código' : 'fotografe o produto')}
         back onBack={registo ? () => { setRegisto(null); setChk(false); } : back}
       />
       <div className="scrollarea" style={{ display: 'flex', flexDirection: 'column' }}>

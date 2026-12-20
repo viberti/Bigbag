@@ -41,25 +41,25 @@ export const FAMILIAS = {
   queijo:             { label: 'Queijos',                    dep: 'food', grupo: 'lacticinios', seccao: 'laticinios', unidade: 'kg' },
   leite:              { label: 'Leite',                      dep: 'food', grupo: 'lacticinios', seccao: 'laticinios', unidade: 'l'  },
   manteiga:           { label: 'Manteiga e Margarina',       dep: 'food', grupo: 'lacticinios', seccao: 'laticinios', unidade: 'kg' },
-  natas:              { label: 'Natas e Cremes',             dep: 'food', grupo: 'lacticinios', seccao: 'laticinios', unidade: 'l'  },
+  natas:              { label: 'Creme de Leite',             dep: 'food', grupo: 'lacticinios', seccao: 'laticinios', unidade: 'l'  },
   requeijao:          { label: 'Requeijão',                  dep: 'food', grupo: 'lacticinios', seccao: 'laticinios', unidade: 'kg' },
   ovos:               { label: 'Ovos',                       dep: 'food', grupo: 'lacticinios', seccao: 'laticinios', unidade: 'un' },
   // — DOCES —
   chocolate:          { label: 'Chocolates',                 dep: 'food', grupo: 'doces',       seccao: 'doces',     unidade: 'kg' },
   bolacha:            { label: 'Bolachas e Biscoitos',       dep: 'food', grupo: 'doces',       seccao: 'doces',     unidade: 'kg' },
   cacau:              { label: 'Cacau e Achocolatados',      dep: 'food', grupo: 'doces',       seccao: 'doces',     unidade: 'kg' },
-  gelado:             { label: 'Gelados',                    dep: 'food', grupo: 'doces',       seccao: 'doces',     unidade: 'l'  },
+  gelado:             { label: 'Sorvetes',                   dep: 'food', grupo: 'doces',       seccao: 'doces',     unidade: 'l'  },
   doce_compota:       { label: 'Doces e Compotas',           dep: 'food', grupo: 'doces',       seccao: 'doces',     unidade: 'un' },
   bolo:               { label: 'Bolos e Sobremesas',         dep: 'food', grupo: 'doces',       seccao: 'doces',     unidade: 'un' },
   // — BEBIDAS —
-  sumo:               { label: 'Sumos e Néctares',           dep: 'food', grupo: 'bebidas',     seccao: 'bebidas',   unidade: 'l'  },
+  sumo:               { label: 'Sucos e Néctares',           dep: 'food', grupo: 'bebidas',     seccao: 'bebidas',   unidade: 'l'  },
   refrigerante:       { label: 'Refrigerantes',              dep: 'food', grupo: 'bebidas',     seccao: 'bebidas',   unidade: 'l'  },
   agua:               { label: 'Água',                       dep: 'food', grupo: 'bebidas',     seccao: 'bebidas',   unidade: 'l'  },
   cerveja:            { label: 'Cervejas',                   dep: 'food', grupo: 'bebidas',     seccao: 'bebidas',   unidade: 'l'  },
   vinho:              { label: 'Vinhos',                     dep: 'food', grupo: 'bebidas',     seccao: 'bebidas',   unidade: 'l'  },
   // — CHARCUTARIA (enchidos/fiambres/curados; distinta da CARNE FRESCA do talho) — as fontes já
   //   separam: Continente classifica fiambre como "Charcutaria", a ficha tem "Frescos/Charcutaria".
-  charcutaria:        { label: 'Charcutaria',                dep: 'food', grupo: 'carne',       seccao: 'carne',     unidade: 'kg' },
+  charcutaria:        { label: 'Frios e Embutidos',          dep: 'food', grupo: 'carne',       seccao: 'carne',     unidade: 'kg' },
   // — CARNE por ESPÉCIE (dono, 2026-06-27): o grupo 'carne' é o corredor; a família é a espécie exibida.
   //   Cortes sem espécie no nome (ex.: "Peito Familiar", "Carne Picada") caem no rótulo do grupo ("Carne").
   frango:             { label: 'Frango',                    dep: 'food', grupo: 'carne',       seccao: 'carne',     unidade: 'kg' },

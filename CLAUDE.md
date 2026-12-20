@@ -63,7 +63,7 @@ Mantém atualizados **após cada alteração que mude o que neles está** (não 
 - **Camada LOCALE concretizada (2026-06-16):** migração 062 `usuario` (email PK, `pais`, `locale`); `config.paises` PT/BR (moeda/símbolo/`fontesPreco`); `resolveLocale` no `auth.js` (cacheado) → `req.user` ganha país/locale/moeda; o `/info` devolve o preço de catálogo na moeda do país (R$/€); seletor de país no menu do avatar. **Entrada no BR:** ~11 mercados VTEX + Pão de Açúcar (GPA/Linx) + Condor. Carrefour BR bloqueado (Cloudflare). Detalhe em `Visao_Multi_Pais.md`.
 - **Base PT-BR**, tratar o usuário por "você". **Nunca hardcodar texto visível** — incl. o gerado por LLM (os prompts pedem PT-BR + "você").
 - **Frontend:** todo o texto da UI por `frontend/src/i18n.js` via `t('chave', vars)`. Traduzir = adicionar um dicionário. O `/admin` está fora do âmbito i18n.
-- **Resolução do nome de um EAN é PT-first** (catálogo PT > OFF traduzido; marcas/nomes próprios nunca se traduzem; nomes PT-PT não se abrasileiram). Detalhe no Conceito.
+- **Resolução do nome de um EAN é PT-first** (catálogo PT > OFF traduzido; marcas/nomes próprios nunca se traduzem; o nome GUARDADO fica como no talão/catálogo PT). Detalhe no Conceito. **Na tela o nome sai em PT-BR** (dono, 2026-12-20: curgete → abobrinha, natas → creme de leite): tabela em `normaliza/nomesBr.js`, aplicada por `nomeTalao`; quem COMPARA nomes passa os dois lados por `paraTalao`.
 - **Exceções (dados, não UI):** prompts internos de extração e nomes de produtos canónicos.
 
 ## Notas técnicas

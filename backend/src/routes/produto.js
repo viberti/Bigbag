@@ -15,6 +15,7 @@ import { POR_IDENTIFICAR_SQL } from '../criterios.js';
 import { extrairProdutoFotos, arbitrarMarcaNome, consultarOFF, consultarCatalogo, analisarProduto, caracterizarProdutoNome, eanValido, lerEanDeFoto, analisarFotoProduto, buscarOffPorNome, garantirGenericoSku } from '../ingest/produto.js';
 import { atualizarConteudoFicha } from '../normaliza/conteudo.js';
 import { grupoDe, grupoDeNome, grupoDeTexto, marcaEhTipo, tokenCasa, tokenCanon, singularizar, norm as normN, normAlfa, tipoConsumidor, cabecaNome } from '../normaliza/categoria.js';
+import { paraTalao, comecoNoTalao } from '../normaliza/nomesBr.js';
 import { facetasDe } from '../normaliza/facetas.js';
 import { fundirFichaEan, formatarMedida } from '../normaliza/fichaEan.js';
 import { acharPorNomeMarca, acharGemeo, nomeCondizGemeo } from '../normaliza/resolverPorNome.js';
@@ -1117,9 +1118,23 @@ produtoRouter.get('/autocomplete', requireAuth, async (req, res) => {
   try {
     const q = String(req.query.q || '').toLowerCase().trim();
     const modo = req.query.modo === 'nutricao' ? 'nutricao' : 'lista';
+    if (q.length < 2) return res.json({ sugestoes: [] });
+    // o que se escreve em PT-BR ("abobri", "creme de l") procura-se também como vem nos talões ("curgete", "natas")
+    const pt = paraTalao(q);
+    const formas = [...new Set([q, ...(pt !== q ? [pt] : comecoNoTalao(q).slice(0, 2))])];
+    const partes = await Promise.all(formas.map((f) => sugestoesDe(f, modo)));
+    const catalogo = partes.flatMap((p) => p.catalogo).sort((a, b) => b.score - a.score).slice(0, 8).map(({ score, ...r }) => r);
+    if (modo !== 'lista') return res.json({ sugestoes: catalogo });
+    res.json({ sugestoes: juntarSugestoes(partes.flatMap((p) => p.casa), catalogo.map((s) => (s.generico ? { ...s, nome: semDetalheNaLista(s.nome) } : s))) });
+  } catch (e) {
+    console.error('[produto/autocomplete] erro:', e.message);
+    res.json({ sugestoes: [] });
+  }
+});
+async function sugestoesDe(q, modo) {
     const limpa = (t) => t.replace(/[^a-z0-9áàâãéêíóôõúüç]/gi, '');
     const toks = q.split(/\s+/).map(limpa).filter((t) => t.length >= 1).slice(0, 6);
-    if (!toks.length || q.length < 2) return res.json({ sugestoes: [] });
+    if (!toks.length) return { casa: [], catalogo: [] };
     // última palavra: PREFIXO como escrita OU a forma SINGULAR como palavra inteira ('cereais' → +(cereais* cereal)
   // apanha o genérico 'Cereal'; inteira e não prefixo p/ 'maçãs'→'maca' não trazer 'macarrão')
   const singular = (t) => singularizar(normAlfa(t));
@@ -1144,9 +1159,9 @@ produtoRouter.get('/autocomplete', requireAuth, async (req, res) => {
       [wb, last, q, normAlfa(q).split(' ').map(singularizar).join(' '), bool, bool]); // plural escrito casa o genérico singular ('cereais' → 'Cereal')
     const catalogo = rows.map((r) => ({
       generico: !!r.generico, nome: r.nome, marca: r.marca || null,
-      tamanho: r.tamanho || null, ean: r.ean || null, tem_nutricao: !!r.tem_nutricao,
+      tamanho: r.tamanho || null, ean: r.ean || null, tem_nutricao: !!r.tem_nutricao, score: Number(r.score),
     }));
-    if (modo !== 'lista') return res.json({ sugestoes: catalogo });
+    if (modo !== 'lista') return { casa: [], catalogo };
     // NOMES QUE A CASA JÁ ESCREVEU (ao vivo, das duas listas): cada palavra escrita tem de começar
     // uma palavra do nome; ordena por em quantos DIAS foi listado e quão recente. A grafia mostrada
     // é a mais recente. (O produto_busca só os tinha com ≤2 palavras e só após rebuild manual.)
@@ -1165,12 +1180,8 @@ produtoRouter.get('/autocomplete', requireAuth, async (req, res) => {
     // O que a casa ESCREVEU fica exatamente como escreveu ("Pao shape" não pode virar "Pão").
     const casaGeral = [];
     for (const c of casa) casaGeral.push(Number(c.so_scan) ? { ...c, nome: await formaLista(getPool(), c.nome) } : c);
-    res.json({ sugestoes: juntarSugestoes(casaGeral, catalogo.map((s) => (s.generico ? { ...s, nome: semDetalheNaLista(s.nome) } : s))) });
-  } catch (e) {
-    console.error('[produto/autocomplete] erro:', e.message);
-    res.json({ sugestoes: [] });
-  }
-});
+    return { casa: casaGeral, catalogo };
+}
 
 // normN = norm de normaliza/categoria.js (unificação 2026-06-13)
 // Procura um produto JÁ CONHECIDO (SKU com ficha/nutrição) pelo nome, por TOKENS

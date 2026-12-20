@@ -564,3 +564,16 @@ produto certo 258 → 257, errado 16 → 15, repetido 14 → 16 (empate). O nome
 nos produtos conhecidos, onde a escolha final já acertava; nos produtos novos não melhora (22 → 22 em 43) e às vezes
 copia o exemplo ("PERCBNTO SÓD" → Bicarbonato; "FEIJAO PRETO" → Feijão Preto Cozido). Um ensaio menor e sem a pista do
 catálogo tinha parecido bom: medir sempre com a pista. Siglas com sentido diferente entre mercados são raras (4 em 221).
+
+## Nomes em português do Brasil na tela (2026-12-20)
+
+Pedido do dono: "usar PT-BR, por exemplo curgete e abobrinha". `normaliza/nomesBr.js`, tabela de frases
+curada (com data e responsável):
+
+- **Nada do que está guardado muda:** SKU, item do talão e item da lista ficam com o nome original; o
+  histórico e o reconhecimento de produtos dependem dele.
+- **Mostrar:** `nomeTalao` (frontend) aplica `nomeBr`. Vale para lista, talões, ficha e histórico.
+- **Comparar:** lista ↔ histórico, talão que risca a lista, catálogo e autocomplete passam **os dois lados**
+  por `paraTalao` (forma do talão). Escrever "abobrinha" ou "curgete" dá o mesmo produto e o mesmo preço.
+- **De fora, por serem ambíguos:** presunto (serrano ou cozido?), requeijão, lima, esfregão, frutos secos.
+- Palavra nova = uma linha em `REGRAS` + `nomesBr.test.mjs` (a ida e volta tem de dar o mesmo produto).
