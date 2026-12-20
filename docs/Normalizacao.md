@@ -584,3 +584,20 @@ curada (com data e responsável):
 - Palavra nova = uma linha em `REGRAS` + `nomesBr.test.mjs` (a ida e volta tem de dar o mesmo produto).
 
 **Requeijão e skyr (dono, 2026-12-20):** na lista escreve-se só "requeijão" (ovelha, cabra, mistura, serrano) e "skyr" (natural). É só simplificação do nome: preço e modo vêm do produto que a casa mais compra (`pedeHabitual`, em `nomeGeral.js`), não da variante mais barata; na lista para um mercado, do que mais se compra lá.
+
+## Ligar o nome do talão ao produto exato da loja online (2026-12-20)
+
+`normaliza/ligarCatalogo.js` (regras em `REGRAS`) + `scripts/ligar_catalogo.mjs`. Só Continente: é o catálogo com código de
+barras e preço em todos os produtos. Corre a cada talão novo (`ligarCatalogoFatura`, processo à parte, ~30 s).
+
+- **Regra:** nome + preço + tamanho. Só propõe com preço igual a um que o site já teve (`catalogo_preco_hist`) e folga sobre o 2.º.
+- **Conferência:** a IA (família diferente da que lê o talão) escolhe às cegas entre os candidatos. Desacordo, ou dois códigos
+  com o mesmo nome, fica como sugestão pendente em `/admin` › EANs (`fonte = 'auto-continente'`). O que o dono aprovou ou recusou não é alterado.
+- **Medido em 95 nomes já conhecidos:** 48 confirmados, 1 errado (fiambre "fatiado" × "fatias finíssimas"); sem o preço, o nome sozinho acertava menos.
+  Medir de novo com `--avaliar` antes de mexer nos limiares ou abrir outra cadeia.
+- **Preço:** serve só para escolher o produto; o histórico continua a vir só dos talões.
+- **Cuidados:** ficha que já existe não é reescrita (tem correções à mão, ex. peso escorrido); o €/kg só se calcula onde faltava;
+  quando o site não diz o tamanho, o "preço por unidade" dele repete o preço e não serve.
+- **Desfazer:** `logs/ligacoes_catalogo.ndjson` guarda linha, código e €/kg anterior → `--desfazer=ficheiro`.
+- **Lista:** produto com código de fabricante conta-se por embalagem. O preço tem de vir do mesmo produto que decidiu isso
+  (o "Pão" de forma não leva o preço do pãozinho).

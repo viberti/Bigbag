@@ -375,11 +375,11 @@ async function resolverComHistorico(pool, itens, mercado, opts) {
     // (Antes um .some() sobre TODOS os candidatos marcava embalado por uma variante secundária rara — uma
     // banana-embalada tornava a banana, que é pesada, "embalada". Agora ganha o representativo.)
     const eanFab = (e) => { const d = String(e || '').replace(/\D/g, ''); return d.length >= 8 && d[0] !== '2'; };
-    let embalado = eanFab(it.ean) || sempreEmbalado(it.nome), pesoSku = null, pesoSid = null;
+    let embalado = eanFab(it.ean) || sempreEmbalado(it.nome), pesoSku = null, pesoSid = null, embSid = null;
     if (!embalado) {
       for (const x of compr.filter((y) => doPreco.includes(y.sid))) { // compr já ordenado por idas DESC → o mais comprado manda
         const pr = pesoPorSku.get(x.sid); if (!pr) continue;
-        if (pr.n > 0 && pr.n_ean_real / pr.n >= 0.5) { embalado = true; break; }                    // embalado (EAN real domina)
+        if (pr.n > 0 && pr.n_ean_real / pr.n >= 0.5) { embalado = true; embSid = x.sid; break; }   // embalado (EAN real domina)
         if (pr.unidade === 'kg' && pr.n_peso >= 2 && pr.n_peso / pr.n >= 0.6) { pesoSku = pr; pesoSid = x.sid; break; } // peso (balcão/sem EAN)
       }
     }
@@ -398,6 +398,13 @@ async function resolverComHistorico(pool, itens, mercado, opts) {
         const m = cand.reduce((a, b) => (num(b.ppb) < num(a.ppb) ? b : a));
         it.melhor_preco = num(m.ppb); it.melhor_loja = m.loja; it.unidade_base = 'kg'; it.preco_pago = null;
       } else { pesoSku = null; pesoSid = null; }
+    }
+    // O mesmo para o embalado: "Pão" decidido pelo pão de forma (€/kg) não leva o preço do pãozinho (0,15 €/un).
+    if (embSid && recentes(embSid).length && it.unidade_base && it.unidade_base !== pesoPorSku.get(embSid)?.unidade) {
+      base = emb = null;
+      for (const r of recentes(embSid)) considera(r, r.loja);
+      const e = base || emb;
+      if (e) { it.melhor_preco = e.v; it.melhor_loja = e.loja; it.unidade_base = e.unidade; it.preco_pago = e.pago ?? null; }
     }
     if (embalado) {
       it.embalado = true; it.unidade = null; it.qtd_medida = null; // por unidade; descarta modo-peso herdado da BD

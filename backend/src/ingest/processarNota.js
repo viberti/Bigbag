@@ -17,6 +17,9 @@ import { normalizarItensFatura, mergeNomesIdenticos } from '../normaliza/matcher
 import { recomputarPpbFatura, refrescarPpb } from '../normaliza/ppb.js';
 import { autoCorrigirOutliers } from '../normaliza/autoCorrige.js';
 import { guardarMensagem } from '../historico.js';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
 import { enriquecerEansFatura } from './enriquecer.js';
 import { reconciliarListaComFatura } from './reconciliarLista.js';
 import { verificarNomesFatura } from './verificarNomes.js';
@@ -233,6 +236,12 @@ export async function processarNotaDeFicheiro(
   };
 }
 
+// Código de barras dos produtos do Continente, pelo catálogo da própria loja. Em processo à parte: o catálogo
+// ocupa ~230 MB e o cálculo prendia o servidor. Sai logo se o talão não tiver nomes por ligar.
+export const ligarCatalogoFatura = (faturaId) => promisify(execFile)(process.execPath,
+  [fileURLToPath(new URL('../../scripts/ligar_catalogo.mjs', import.meta.url)), `--fatura=${Number(faturaId)}`, '--aplicar'],
+  { timeout: 120000 }).then(({ stdout }) => { const l = stdout.trim().split('\n').at(-1); if (!/nada por ligar/.test(l)) console.log(l); });
+
 // Passos DEPOIS de a fatura estar gravada (canonicalização, verificação de nomes, €/base,
 // EANs, reconciliação com a lista). Exportado para o worker RETOMAR uma fatura cujo
 // processamento foi interrompido depois de gravar (reinício do serviço a meio): sem isto a
@@ -258,6 +267,7 @@ export async function posPersistencia(pool, fatura_id, { cadeia } = {}) {
   } catch (e) { console.error('[nota] merge idênticos:', e.message); }
   // DEPOIS da fusão: o €/base tem de seguir a unidade do SKU que ficou (senão €/un entra na série €/kg)
   await recomputarPpbFatura(pool, fatura_id).catch((e) => console.error('[nota] recomputar ppb:', e.message));
+  await ligarCatalogoFatura(fatura_id).catch((e) => console.error('[nota] ligar ao catálogo:', e.message));
   await enriquecerEansFatura(pool, fatura_id).catch((e) => console.error('[nota] enriquecer eans:', e.message));
   await refrescarPpb(pool).catch((e) => console.error('[nota] refrescar ppb:', e.message));
   await autoCorrigirOutliers(pool, { aplicar: true }).catch((e) => console.error('[nota] auto-correção ppb:', e.message));

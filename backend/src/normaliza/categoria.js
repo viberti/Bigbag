@@ -271,7 +271,7 @@ const RE_UNIDADE_FIM = new RegExp(`\\s+(${UNIDADES_CONTAGEM})\\s*$`, 'i');
 export function cortarQuantidadeNome(nome) {
   if (!nome) return nome;
   let r = String(nome).replace(RE_NUM_UNIDADE, ' ').replace(/\s{2,}/g, ' ').trim();
-  const semFim = r.replace(RE_UNIDADE_FIM, '').trim();
+  const semFim = /\s(em|de)\s+\S+$/i.test(r) ? r : r.replace(RE_UNIDADE_FIM, '').trim(); // "Espinafres em Folha" é nome
   if (semFim) r = semFim; // unidade órfã no fim ("… Saquetas") sai se sobrar nome
   return r || String(nome).trim();
 }
