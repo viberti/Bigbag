@@ -588,7 +588,7 @@ curada (com data e responsável):
 ## Ligar o nome do talão ao produto exato da loja online (2026-12-20)
 
 `normaliza/ligarCatalogo.js` (regras em `REGRAS`) + `scripts/ligar_catalogo.mjs`. Só Continente: é o catálogo com código de
-barras e preço em todos os produtos. Corre a cada talão novo (`ligarCatalogoFatura`, processo à parte, ~30 s).
+barras e preço em todos os produtos. Corre a cada talão novo (`ligarCatalogoFatura`, processo à parte, 2–4 s).
 
 - **Regra:** nome + preço + tamanho. Só propõe com preço igual a um que o site já teve (`catalogo_preco_hist`) e folga sobre o 2.º.
 - **Conferência:** a IA (família diferente da que lê o talão) escolhe às cegas entre os candidatos. Desacordo, ou dois códigos
