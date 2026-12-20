@@ -23,6 +23,7 @@ import { marcaDeterministica } from './marca.js';
 import { compararFacetas } from './facetas.js';
 import { grupoDe } from './categoria.js';
 import { marcaFalsa } from '../marcaCompra.js';
+import { comDetalhe, mesmoDetalhe } from './detalheCompra.js';
 import { carregarIndice, reconhecerSemTamanho, reconhecerNaCasa, candidatosDaCasa } from './produtosDaCasa.js';
 
 const formatoProximo = (a, b) => {
@@ -69,6 +70,7 @@ export async function prepararCanonico(db, descRaw, { canonicalizar = canonicali
   if (marcaDet && marcaFalsa(marcaDet.marca)) marcaDet = null;
   if (c && marcaDet) c.marca = marcaDet.marca;
   if (c?.marca && marcaFalsa(c.marca)) c.marca = null;
+  if (c) c.nome_canonico = comDetalhe(c.nome_canonico, desc); // classe do ovo, folhas do papel, % de cacau
   return { c, marcaDet };
 }
 
@@ -139,7 +141,7 @@ export async function resolverSku(
   // Magro" com "Grego Natural" a 0,857. Conflito → candidato fora, por regra.
   const fonteFacetas = `${desc} ${c.nome_canonico}`;
   const compat = cands.filter(
-    (s) => formatoProximo(s.formato_valor, formato_valor) && compararFacetas(fonteFacetas, s.nome_canonico) !== 'conflito',
+    (s) => formatoProximo(s.formato_valor, formato_valor) && compararFacetas(fonteFacetas, s.nome_canonico) !== 'conflito' && mesmoDetalhe(desc, s.nome_canonico),
   );
   let { candidato, score } = nenhumServe ? { candidato: null, score: 0 } : melhorCandidato(c.nome_canonico, compat);
   // Dedup de nome EXATO: o nome_canonico é livre de formato, logo dois SKUs com
@@ -282,6 +284,7 @@ export async function fundirSku(conn, de, para) {
   // variantes de nome (por EAN/SKU) e fichas por EAN também acompanham o SKU.
   await conn.query('UPDATE produto_nome SET sku_id = ? WHERE sku_id = ?', [para, de]);
   await conn.query('UPDATE produto_ean SET sku_id = ? WHERE sku_id = ?', [para, de]);
+  await conn.query('UPDATE historico_produto SET sku_id = ? WHERE sku_id = ?', [para, de]);
   await conn.query('DELETE FROM nome_sugestao WHERE sku_id = ?', [de]); // regenerável
   // produto_generico tem chave por sku_id: move se o destino não tiver, senão descarta o do 'de'.
   const [[temGen]] = await conn.query('SELECT 1 AS x FROM produto_generico WHERE sku_id = ? LIMIT 1', [para]);

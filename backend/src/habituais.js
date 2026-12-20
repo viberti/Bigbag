@@ -1,7 +1,7 @@
 // Produtos HABITUAIS da casa na FORMA GERAL (folha "Habituais" e arranque da lista): "Tomate Cacho" e
 // "Tomate Chuça" são o mesmo hábito, "Tomate". Conta idas distintas e traz o preço da última compra:
 // por kg no que se pesa ao balcão, por unidade no resto (pack de 6 leites → preço de 1).
-import { formaGeral } from './nomeGeral.js';
+import { formaLista } from './nomeGeral.js';
 import { chaveItemLista } from './normaliza/categoria.js';
 import { pecasDaLinha } from './normaliza/formato.js';
 
@@ -16,7 +16,7 @@ export async function habituaisGerais(pool, { dias = 60, minIdas = 2, limite = 4
   const gerais = new Map(); // nome do produto → forma geral
   const por = new Map();
   for (const r of rows) {
-    if (!gerais.has(r.nome)) gerais.set(r.nome, await formaGeral(pool, r.nome));
+    if (!gerais.has(r.nome)) gerais.set(r.nome, await formaLista(pool, r.nome));
     const produto = gerais.get(r.nome);
     const k = chaveItemLista(produto);
     if (!k) continue;

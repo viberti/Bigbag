@@ -9,6 +9,7 @@ import { chatCompletion } from '../openrouter.js';
 import { config } from '../config.js';
 import { compararFacetas } from './facetas.js';
 import { normalizarNome } from './similaridade.js';
+import { mesmoDetalhe } from './detalheCompra.js';
 
 export const REGRAS = { candidatos: 12, minimo: 0.2, exemplos: 4, razaoTamanho: 1.5 };
 
@@ -77,7 +78,7 @@ export function candidatosDaCasa(indice, desc, nomeCanonico = '') {
   return [...melhor].map(([id, m]) => ({
     id, nome: indice.skus.get(id).nome, score: m.score,
     exemplos: [...m.ex].sort((a, b) => b[1] - a[1]).slice(0, REGRAS.exemplos).map(([t]) => t),
-  })).filter((c) => compararFacetas(`${desc} ${nomeCanonico}`, c.nome) !== 'conflito')
+  })).filter((c) => compararFacetas(`${desc} ${nomeCanonico}`, c.nome) !== 'conflito' && mesmoDetalhe(desc, c.nome))
     .sort((a, b) => b.score - a.score).slice(0, REGRAS.candidatos);
 }
 
@@ -95,7 +96,7 @@ ${lista}
 
 Qual deles é o MESMO tipo de produto?
 - Marca, loja, tamanho da embalagem e abreviaturas NÃO separam produtos.
-- Separam: outro alimento ou corte, outro sabor, outro teor de gordura, com/sem lactose, açúcar ou sal, light, proteína, biológico, outro preparo (fresco, congelado, cozido, em conserva, fumado, fatiado, moído, cápsulas), outra variedade indicada no nome.
+- Separam: outro alimento ou corte, outro sabor, outro teor de gordura, com/sem lactose, açúcar ou sal, light, proteína, biológico, outro preparo (fresco, congelado, cozido, em conserva, fumado, fatiado, moído, cápsulas), outra classe de ovo, outro número de folhas do papel, outra % de cacau, outra variedade indicada no nome.
 - Um produto genérico da lista só serve se a linha não disser uma variedade que a lista não cobre.
 - Na dúvida, 0: juntar dois produtos diferentes é pior do que criar um a mais.
 Responda SÓ o JSON, sem explicação: {"n": número da lista, ou 0 se nenhum}` }],

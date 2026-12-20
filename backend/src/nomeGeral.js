@@ -50,3 +50,27 @@ export async function formaGeral(pool, nome) {
   const semMarca = md && !marcaEhTipo(md) ? nomeSemMarca(nome, md) : nome;
   return frescoGeral(limparFormaGeral(semMarca) || limparFormaGeral(nome) || String(nome || ''));
 }
+
+// NA LISTA o detalhe da compra não se escreve (dono, 2026-12-20): ovos, papel higiênico, chocolate e café
+// são um pedido só; a classe, as folhas, a % de cacau e o tipo de café ficam na compra, porque mudam o preço
+// (normaliza/detalheCompra.js). Corta só quando TODAS as outras palavras são detalhe conhecido: "Café em
+// Cápsulas", "Café Descafeinado Moído" e "Chocolate Culinário" são outro pedido e ficam.
+// Tabela de juízo humano. Revisão: dono, 2026-12-20.
+const NUM = /^\d+%?$/;
+const palavras = (s) => new Set(s.split(/\s+/));
+const DETALHE = [
+  [/^ovos?$/, 1, palavras('classe m l xl m/l l/m solo do de frescos fresco'), () => 'Ovos'],
+  [/^papel higienico$/, 2, palavras('folhas folha decorado acolchoado compacto'), (t) => t.slice(0, 2).join(' ')],
+  [/^guardanapos?$/, 1, palavras('folhas folha de papel brancos branco'), () => 'Guardanapos'],
+  [/^(tablete de )?chocolates?$/, 0, palavras('preto negro extra arriba equador cacau com de e sal marinho flor caramelo avelas mousse ao leite tablete'), () => 'Chocolate'],
+  [/^cafe$/, 1, palavras('moido intenso fortissimo fortissim platinum forte normal gold brasil colombia do torrado'), () => 'Café'],
+];
+export function semDetalheNaLista(nome) {
+  const toks = String(nome || '').trim().split(/\s+/); const t = toks.map(semAcento);
+  for (const [cabeca, n, detalhe, geral] of DETALHE) {
+    const k = n || (t[0] === 'tablete' ? 3 : 1);
+    if (cabeca.test(t.slice(0, k).join(' ')) && t.slice(k).every((w) => NUM.test(w) || detalhe.has(w))) return geral(toks);
+  }
+  return nome;
+}
+export const formaLista = async (pool, nome) => semDetalheNaLista(await formaGeral(pool, nome));

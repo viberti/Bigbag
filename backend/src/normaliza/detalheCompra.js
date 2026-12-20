@@ -1,0 +1,36 @@
+// DETALHE DA COMPRA: o que muda o preço mas não se escreve na lista (dono, 2026-12-20).
+// Na lista diz-se "ovos", "papel higiênico", "chocolate"; na compra guarda-se a classe do ovo, o nº de
+// folhas do papel e a % de cacau, porque cada um tem o seu preço. Por isso são produtos SEPARADOS
+// (sku_normalizado), e a lista junta-os de volta (formaLista, em nomeGeral.js).
+// Tabelas de juízo humano. Revisão: dono, 2026-12-20.
+const base = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9%]+/g, ' ').trim();
+
+const OVO = /^(?:e )?ovos?m?\b/;
+const OVO_OUTRO = /\b(liquid|pasteuriz|clara|gema liq|choc|kinder|codorniz|cozid|mole)/;
+const PAPEL = /\b(pap(?:el)? hig|ph |rolos? (?:de )?coz|rl coz|guard(?:an|\b))/;
+const FOLHAS = /(?:^|[^0-9])([2-6]) ?f(?:o|l|ls|ol|olha|olhas)?(?![a-z0-9])/;
+const CHOCOLATE = /^(?:e )?(?:choc|tab)/;
+
+// → 'ovo:l/m' · 'folhas:4' · 'cacau:72' · null (o texto não diz)
+export function detalheDe(texto) {
+  const s = base(texto);
+  if (OVO.test(s) && !OVO_OUTRO.test(s)) {
+    const c = new Set(s.split(' ').map((t) => (t === 'ovosm' ? 'm' : t)).filter((t) => t === 'm' || t === 'l' || t === 'xl'));
+    return c.size ? `ovo:${[...c].sort().reverse().join('/')}` : null;
+  }
+  if (PAPEL.test(s)) { const m = FOLHAS.exec(s); return m ? `folhas:${m[1]}` : null; }
+  if (CHOCOLATE.test(s)) { const m = /\b([5-9]\d|100) ?%/.exec(s); return m ? `cacau:${m[1]}` : null; }
+  return null;
+}
+
+// O nome do produto tem de dizer o detalhe que o talão traz: "OVOS M SOLO 12UN" lido "Ovos" → "Ovos Classe M".
+export function comDetalhe(nome, descricao) {
+  const d = detalheDe(descricao);
+  if (!nome || !d || detalheDe(nome)) return nome;
+  const [tipo, v] = d.split(':');
+  const novo = `${nome} ${tipo === 'ovo' ? `Classe ${v.toUpperCase()}` : tipo === 'folhas' ? `${v} Folhas` : `${v}%`}`;
+  return detalheDe(novo) === d ? novo : nome; // nome lido que não é ovo/papel/chocolate: não se mexe
+}
+
+// Um lado diz a classe/folhas/% e o outro não, ou dizem coisas diferentes → não é o mesmo produto.
+export const mesmoDetalhe = (descricao, nomeProduto) => detalheDe(descricao) === detalheDe(nomeProduto);

@@ -550,3 +550,9 @@ importa (`MARCA_INDIFERENTE`): uma forma só.
 
 O segundo grupo favorece o método antigo (o "certo" foi ele que o deu, nunca confirmado) e parte dos 7 são repetidos já existentes (Gorgonzola Picante / Queijo Gorgonzola Picante). **Limite conhecido:** variedades ("Café Brasil" → Café Moído) ainda podem juntar-se ao genérico.
 **Saldo baixo no OpenRouter:** sem `max_tokens` cada chamada reserva o custo da resposta máxima e várias ao mesmo tempo dão 402; `chatCompletion` aceita `maxTokens`.
+
+### Geral na lista, detalhe na compra (dono, 2026-12-20)
+Na lista escreve-se "ovos", "papel higiênico", "chocolate", "café"; na compra guarda-se o que muda o preço.
+- **Compra** (`src/normaliza/detalheCompra.js`): classe do ovo, nº de folhas do papel (higiênico, cozinha, guardanapo) e % de cacau separam produtos. O detalhe lê-se do talão por regra e entra no nome ("OVOS M …" → "Ovos Classe M"); detalhe diferente, ou dito só de um lado, nunca é o mesmo produto. Talão que não diz a classe fica "Ovos".
+- **Lista** (`formaLista` em `src/nomeGeral.js`): sugestões, habituais e cadência juntam tudo no pedido geral. Só corta quando todas as palavras a mais são detalhe conhecido: café em cápsulas, descafeinado e chocolate culinário continuam a ser outro pedido. O que a casa escreveu não se altera. As promoções continuam a comparar com a variante comprada.
+- **Curadoria dos nomes guardados:** repetidos juntam-se com `fundirSku`, só com a aprovação do dono e com backup antes; comprar uma vez só não justifica rever.

@@ -5,7 +5,7 @@
 // (e onde), + último preço no mercado selecionado (?mercado=) quando existe.
 import { agruparFormas, chaveMarca, marcaIndiferente, marcarCompras } from '../marcaCompra.js';
 import { precosComparaveis } from '../precoVariantes.js';
-import { formaGeral, frescoGeral } from '../nomeGeral.js';
+import { formaGeral, formaLista, frescoGeral, semDetalheNaLista } from '../nomeGeral.js';
 import { Router } from 'express';
 import { createHash } from 'crypto';
 import { requireAuth } from '../auth.js';
@@ -726,12 +726,20 @@ async function sugestoesCadencia(pool, lista) {
       JOIN fatura f ON f.id = i.fatura_id
       JOIN sku_normalizado s ON s.id = i.sku_id
      WHERE i.is_non_product = 0
-     GROUP BY s.id
-    HAVING COUNT(DISTINCT DATE(f.data_compra)) >= 4`);
+     GROUP BY s.id`);
+  // O hábito é do PEDIDO, não da variante: ovos M numa semana e L na outra são "ovos" (dono, 2026-12-20).
+  const pedidos = new Map();
+  for (const r of rows) {
+    const nome = semDetalheNaLista(frescoGeral(r.nome)), k = chaveItemLista(nome);
+    if (!k) continue;
+    const p = pedidos.get(k) || pedidos.set(k, { ids: [], nome, datas: new Set() }).get(k);
+    p.ids.push(r.id);
+    for (const d of String(r.datas || '').split(',')) if (d) p.datas.add(d);
+  }
   const hoje = Date.now();
   const cands = [];
-  for (const r of rows) {
-    const ds = String(r.datas || '').split(',').map((d) => new Date(d).getTime()).filter(Boolean).sort((a, b) => a - b);
+  for (const r of pedidos.values()) {
+    const ds = [...r.datas].map((d) => new Date(d).getTime()).filter(Boolean).sort((a, b) => a - b);
     if (ds.length < 4) continue; // ≥4 compras → cadência fiável (3 era ruidoso: deixava entrar miminhos/one-offs)
     // HÁBITO SUSTENTADO: o padrão tem de existir há ≥1 mês — corta o BURST SAZONAL (ex.: alperce comprado
     // 4× num "ritmo" de 5d mas tudo em 2 semanas de época → não é "compro alperce a cada 5 dias").
@@ -745,23 +753,24 @@ async function sugestoesCadencia(pool, lista) {
     const urgencia = diasDesde / mediana;
     // janela 0.85–3×: abaixo ainda não falta; ACIMA de 3× o sinal inverte-se —
     // não é "esqueceu 4 vezes", é HÁBITO ABANDONADO (pão 205d/ritmo 36d ≠ falta).
-    if (urgencia >= 0.85 && urgencia <= 3) cands.push({ sku_id: r.id, nome: r.nome, dias: Math.round(diasDesde), intervalo: Math.round(mediana), urgencia });
+    if (urgencia >= 0.85 && urgencia <= 3) cands.push({ ids: r.ids, nome: r.nome, dias: Math.round(diasDesde), intervalo: Math.round(mediana), urgencia });
   }
   cands.sort((a, b) => b.urgencia - a.urgencia);
   const top = cands.slice(0, 12);
   if (top.length) {
     // quantidade habitual (unidades por ida) dos candidatos
-    const habito = await habitosDosSkus(pool, top.map((c) => c.sku_id));
+    const habito = await habitosDosSkus(pool, top.flatMap((c) => c.ids));
     for (const c of top) {
-      const h = habito.get(c.sku_id);
-      c.quantidade = h ? Math.max(1, Math.round(h.soma / h.idas)) : 1;
+      const hs = c.ids.map((id) => habito.get(id)).filter(Boolean);
+      const idas = hs.reduce((a, h) => a + h.idas, 0);
+      c.quantidade = idas ? Math.max(1, Math.round(hs.reduce((a, h) => a + h.soma, 0) / idas)) : 1;
     }
     // não sugerir o que JÁ está na lista (consolidação pela mesma chave)
     const [ativos] = await pool.query("SELECT nome FROM lista_item WHERE lista = ? AND estado IN ('ativo','carrinho')", [lista]);
     const chavesAtivas = new Set(ativos.map((a) => chaveItemLista(a.nome)));
     const gerais = await generalizar(pool, top, 'nome'); // forma geral, sem a marca (dono 2026-10-16)
     return gerais.filter((c) => !chavesAtivas.has(chaveItemLista(c.nome)))
-      .map(({ urgencia, sku_id, ...resto }) => resto);
+      .map(({ urgencia, ids, ...resto }) => resto);
   }
   return [];
 }
@@ -776,7 +785,7 @@ const nomeGeral = formaGeral; // fonte única: src/nomeGeral.js (marca + tamanho
 export async function generalizar(pool, itens, campo, escrito = () => false) {
   const vistos = new Set(); const out = [];
   for (const x of itens) {
-    const g = escrito(x) ? x[campo] : await nomeGeral(pool, x[campo]);
+    const g = escrito(x) ? x[campo] : await formaLista(pool, x[campo]);
     const k = chaveItemLista(g);
     if (!k || vistos.has(k)) continue;
     vistos.add(k); out.push({ ...x, [campo]: g });
@@ -807,8 +816,8 @@ listaRouter.get('/habituais', async (req, res) => {
       const e = porChave.get(k) || porChave.set(k, { produto, vezes: 0 }).get(k);
       e.vezes += vezes;
     };
-    for (const x of daLista) somar(Number(x.so_scan) ? await nomeGeral(pool, x.produto) : frescoGeral(x.produto), Number(x.dias) || 1); // escrito pela casa fica como está (salvo a variedade dos frescos)
-    for (const h of hab) somar(await nomeGeral(pool, h.produto), Number(h.idas) || 1);
+    for (const x of daLista) somar(Number(x.so_scan) ? await formaLista(pool, x.produto) : frescoGeral(x.produto), Number(x.dias) || 1); // escrito pela casa fica como está (salvo a variedade dos frescos)
+    for (const h of hab) somar(await formaLista(pool, h.produto), Number(h.idas) || 1);
     const produtos = [...porChave.values()].sort((a, b) => b.vezes - a.vezes).slice(0, 40);
     res.json({ produtos });
   } catch (e) {
