@@ -8,7 +8,7 @@ import { indiceDaCasa, candidatosDaCasa } from '../src/normaliza/produtosDaCasa.
 test('lê a classe do ovo, as folhas do papel e a % de cacau', () => {
   for (const [d, r] of [['OVOSM GALINHAS CRIADAS SOLO', 'ovo:m'], ['OVO M SOLO PD 12UN', 'ovo:m'], ['OVOS SOLO CLASSE M/L CNT 18UN', 'ovo:m/l'],
     ['OVOS 18 M L GALINHAS SOLO', 'ovo:m/l'], ['OVO L EMB DZ', 'ovo:l'], ['OVOS FRESCOS', null], ['OVO LIQUIDO 1 L', null], ['MASSA C/OVO M', null],
-    ['PAPEL HIGIENICO 4 FO', 'folhas:4'], ['PAP.HIG.MARCA 3FOL. PACK 18-36', 'folhas:3'], ['PAP HIG 4F REN 9R', 'folhas:4'], ['ROLO COZ CNT COMPACTO 2=4 2F', 'folhas:2'],
+    ['PAPEL HIGIENICO 4 FO', 'folhas:4'], ['PAP.HIG.MARCA 3FOL. PACK 18-36', 'folhas:3'], ['PAP HIG 4F REN 9R', 'folhas:4'], ['ROLO COZ CNT COMPACTO 2=4 2F', null], ['ROLO COZINHA 4R 3F', 'folhas:3'], ['GUARDANAPO 2F', 'folhas:2'],
     ['PAPEL VEGETAL 30F', null], ['ROLO COZINHA 4R', null], ['CHOC. PRET 70%, 125G', 'cacau:70'], ['E TABL.CULIN.70%PD200G', 'cacau:70'], ['LEITE C/CHOC 1%', null], ['CHOC LEITE 30%', null]])
     assert.equal(detalheDe(d), r, d);
 });

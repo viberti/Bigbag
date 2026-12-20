@@ -8,6 +8,7 @@ const base = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0
 const OVO = /^(?:e )?ovos?m?\b/;
 const OVO_OUTRO = /\b(liquid|pasteuriz|clara|gema liq|choc|kinder|codorniz|cozid|mole)/;
 const PAPEL = /\b(pap(?:el)? hig|ph |rolos? (?:de )?coz|rl coz|guard(?:an|\b))/;
+const ROLO_COZINHA = /\b(rolos?|rl) (?:de )?coz/; // a casa compra sempre de 2 folhas (dono): dizê-lo ou não é o mesmo produto
 const FOLHAS = /(?:^|[^0-9])([2-6]) ?f(?:o|l|ls|ol|olha|olhas)?(?![a-z0-9])/;
 const CHOCOLATE = /^(?:e )?(?:choc|tab)/;
 
@@ -18,7 +19,7 @@ export function detalheDe(texto) {
     const c = new Set(s.split(' ').map((t) => (t === 'ovosm' ? 'm' : t)).filter((t) => t === 'm' || t === 'l' || t === 'xl'));
     return c.size ? `ovo:${[...c].sort().reverse().join('/')}` : null;
   }
-  if (PAPEL.test(s)) { const m = FOLHAS.exec(s); return m ? `folhas:${m[1]}` : null; }
+  if (PAPEL.test(s)) { const m = FOLHAS.exec(s); return m && !(m[1] === '2' && ROLO_COZINHA.test(s)) ? `folhas:${m[1]}` : null; }
   if (CHOCOLATE.test(s)) { const m = /\b([5-9]\d|100) ?%/.exec(s); return m ? `cacau:${m[1]}` : null; }
   return null;
 }
