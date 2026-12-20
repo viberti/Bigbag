@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { detalheDe, comDetalhe, mesmoDetalhe, tipoCafe } from '../src/normaliza/detalheCompra.js';
+import { detalheDe, comDetalhe, mesmoDetalhe, tipoCafe, mesmoPedido } from '../src/normaliza/detalheCompra.js';
 import { semDetalheNaLista } from '../src/nomeGeral.js';
 import { recentesPorPedido, skusDoNome } from '../src/routes/lista.js';
 import { casaNomeLista } from '../src/ingest/reconciliarLista.js';
@@ -53,4 +53,10 @@ test('café, café em cápsulas, café descafeinado e café solúvel são pedido
   assert.deepEqual(skusDoNome('Descafeinado', skus).map((s) => s.id), [2]);
   assert.ok(!casaNomeLista('Café', ['Café em Cápsulas', null, 'CAFE NICOLA BOCAGE 10 CAP NESP']));
   assert.equal(doMesmoTipo('Café', [{ nome: 'Café Descafeinado Moído' }, { nome: 'Café em Cápsulas' }]).length, 0);
+});
+
+test('padaria: o pacote pequeno só conta para quem o pede', () => {
+  for (const [p, d, r] of [['croissant', 'Croissant Pequeno Industrializado', false], ['croissant', 'Mini Croissant de Manteiga', false],
+    ['croissant', 'Croissant de Manteiga', true], ['croissant pequeno', 'Croissant Pequeno Industrializado', true], ['mini croissant', 'Mini Croissant de Manteiga', true],
+    ['salsichas', 'Mini-Salsichas', true], ['café', 'Café em Cápsulas', false], ['café', 'Café Moído', true]]) assert.equal(mesmoPedido(p, d), r, `${p} / ${d}`);
 });

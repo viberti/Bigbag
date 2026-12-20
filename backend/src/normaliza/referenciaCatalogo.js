@@ -10,7 +10,7 @@
 //   que um palpite. Frescos ficam de fora (o catálogo mistura €/kg com preço da peça).
 // Limiares e mapa de corredores são juízo humano. Revisão: 2026-12-16, dono.
 import { norm, normAlfa, tokenCanon, grafiasDe, tokenCasa, grupoDeNome, grupoDeTexto, CONECTORES, GRUPO_OUTROS } from './categoria.js';
-import { mesmoCafe } from './detalheCompra.js';
+import { mesmoPedido } from './detalheCompra.js';
 import { paisCfg } from '../config.js';
 
 export const MIN_PRODUTOS = 4;
@@ -61,7 +61,7 @@ export function doMesmoTipo(nome, linhas) {
   const cabeca = tokenCanon(q[0]);
   return linhas.filter((l) => {
     const t = palavras(l.nome);
-    return t.length && tokenCanon(t[0]) === cabeca && q.every((x) => t.some((w) => tokenCasa(w, x))) && mesmoCafe(nome, l.nome);
+    return t.length && tokenCanon(t[0]) === cabeca && q.every((x) => t.some((w) => tokenCasa(w, x))) && mesmoPedido(nome, l.nome);
   });
 }
 

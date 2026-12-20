@@ -49,3 +49,13 @@ export const mesmoCafe = (pedido, produto) => {
   const a = tipoCafe(pedido), b = tipoCafe(produto);
   return !a || !b || a === b;
 };
+
+// Padaria: o pacote de peças pequenas/industriais não é o da vitrine, vendido à unidade (dono, 2026-12-20:
+// "não dá para comparar"). Só conta para quem pede o pequeno.
+const PADARIA = /^(?:mini )?(?:croissants?|napolitanas?|brioches?|pao|paes)\b/;
+const PEQUENO = /\b(?:minis?|pequenos?|pequenas?|industrializad[oa]s?)\b/;
+const mesmoPorte = (pedido, produto) => {
+  const a = base(pedido), b = base(produto);
+  return !PADARIA.test(a) || !PADARIA.test(b) || !PEQUENO.test(b) || PEQUENO.test(a);
+};
+export const mesmoPedido = (pedido, produto) => mesmoCafe(pedido, produto) && mesmoPorte(pedido, produto);
