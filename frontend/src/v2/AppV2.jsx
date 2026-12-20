@@ -1002,7 +1002,7 @@ function Lista({ go, back, destaque }) {
             <div className="disc-h"><span><Ico name="recipe" size={14} color="var(--coral)" /> Dá para cozinhar</span></div>
             {refeicoes.map((r) => (
               <div className="disc-rec" key={r.nome}>
-                <div className="dr-nome">{r.nome}</div>
+                <div className="dr-nome">{nomeTalao(r.nome)}</div>
                 {r.usa?.length > 0 && <div className="dr-usa">usa {r.usa.map(nomeTalao).join(', ')}</div>}
                 {r.falta?.length > 0 && (
                   <div className="dr-falta">falta {r.falta.map((f) => (
