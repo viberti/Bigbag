@@ -316,7 +316,7 @@ async function resolverComHistorico(pool, itens, mercado, opts) {
     };
     // Variantes do mesmo pedido (classe do ovo, folhas do papel) partilham as 3 compras: com 3 por variante, uma
     // compra barata de há meses da variante rara passava por preço atual.
-    for (const r of recentesPorPedido((skuIdsPorItem.get(it.id) || []).flatMap(recentes), (sid) => skuById.get(sid)?.nome_canonico)) considera(r, r.loja);
+    for (const r of recentesPorPedido([...(skuIdsPorItem.get(it.id) || [])].flatMap(recentes), (sid) => skuById.get(sid)?.nome_canonico)) considera(r, r.loja);
     const esc = base || emb;
     if (esc) { it.melhor_preco = esc.v; it.melhor_loja = esc.loja; it.unidade_base = esc.unidade; it.preco_pago = esc.pago ?? null; }
     // produto sugerido = a variante MAIS comprada entre os SKUs casados (idas);
