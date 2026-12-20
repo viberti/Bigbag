@@ -3,6 +3,7 @@
 // "24 OVOS Frescos". Fonte ÚNICA para o autocomplete (nomes que a casa já escreveu — muitos
 // entraram por código de barras com o nome completo do produto), os chips "talvez precise de"
 // e os genéricos do índice de pesquisa (construir_produto_busca).
+import { tipoCafe } from './normaliza/detalheCompra.js';
 import { marcaDeterministica } from './normaliza/marca.js';
 import { marcaEhTipo, nomeSemMarca } from './normaliza/categoria.js';
 
@@ -53,8 +54,8 @@ export async function formaGeral(pool, nome) {
 
 // NA LISTA o detalhe da compra não se escreve (dono, 2026-12-20): ovos, papel higiênico, chocolate e café
 // são um pedido só; a classe, as folhas, a % de cacau e o tipo de café ficam na compra, porque mudam o preço
-// (normaliza/detalheCompra.js). Corta só quando TODAS as outras palavras são detalhe conhecido: "Café em
-// Cápsulas", "Café Descafeinado Moído" e "Chocolate Culinário" são outro pedido e ficam.
+// (normaliza/detalheCompra.js). Corta só quando TODAS as outras palavras são detalhe conhecido: "Chocolate
+// Culinário" é outro pedido e fica. Café, café em cápsulas e café descafeinado são pedidos diferentes (tipoCafe).
 // Tabela de juízo humano. Revisão: dono, 2026-12-20.
 const NUM = /^\d+%?$/;
 const palavras = (s) => new Set(s.split(/\s+/));
@@ -63,7 +64,8 @@ const DETALHE = [
   [/^papel higienico$/, 2, palavras('folhas folha decorado acolchoado compacto'), (t) => t.slice(0, 2).join(' ')],
   [/^guardanapos?$/, 1, palavras('folhas folha de papel brancos branco'), () => 'Guardanapos'],
   [/^(tablete de )?chocolates?$/, 0, palavras('preto negro extra arriba equador cacau com de e sal marinho flor caramelo avelas mousse ao leite tablete'), () => 'Chocolate'],
-  [/^cafe$/, 1, palavras('moido intenso fortissimo fortissim platinum forte normal gold brasil colombia do torrado'), () => 'Café'],
+  [/^cafe$/, 1, palavras('moido intenso fortissimo fortissim platinum forte normal gold brasil colombia do torrado braseado ristretto descafeinado em capsulas capsula'),
+    (t) => { const c = tipoCafe(t.join(' ')); return `Café${c.includes('descafeinado') ? ' Descafeinado' : ''}${c.includes('capsulas') ? ' em Cápsulas' : ''}`; }],
 ];
 export function semDetalheNaLista(nome) {
   const toks = String(nome || '').trim().split(/\s+/); const t = toks.map(semAcento);

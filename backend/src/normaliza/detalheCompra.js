@@ -35,3 +35,17 @@ export function comDetalhe(nome, descricao) {
 
 // Um lado diz a classe/folhas/% e o outro não, ou dizem coisas diferentes → não é o mesmo produto.
 export const mesmoDetalhe = (descricao, nomeProduto) => detalheDe(descricao) === detalheDe(nomeProduto);
+
+// CAFÉ: na lista são pedidos diferentes o café, o café em cápsulas e o descafeinado (dono, 2026-12-20); as cápsulas
+// descafeinadas são as duas coisas, por isso um 4.º. Lê nomes de lista, de produto e de talão ("10 CAP NESP", "DESC").
+// → 'cafe' · 'cafe+capsulas' · 'cafe+descafeinado' · 'cafe+descafeinado+capsulas' · null (não é café)
+const CAFE = /^(?:e )?(?:cafes?|descaf\w*|(?:caps?|capsulas?) (?:de )?cafe)\b/;
+export function tipoCafe(texto) {
+  const s = base(texto);
+  if (!CAFE.test(s)) return null;
+  return `cafe${/\bdesc(?:af\w*|al\w*)?\b/.test(s) ? '+descafeinado' : ''}${/\b(?:caps?|capsulas?|nesp\w*)\b/.test(s) ? '+capsulas' : ''}`;
+}
+export const mesmoCafe = (pedido, produto) => {
+  const a = tipoCafe(pedido), b = tipoCafe(produto);
+  return !a || !b || a === b;
+};

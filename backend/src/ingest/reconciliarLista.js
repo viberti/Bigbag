@@ -6,6 +6,7 @@
 // tolerância a acentos (PT-BR "higiênico" ↔ PT "higiénico") e singular/plural
 // ("Bananas" casa "Banana"). Conservador: token a mais na lista → NÃO casa.
 const STOP = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'com', 'sem', 'para', 'em', 'a', 'o', 'os', 'as', 'un', 'kg', 'g', 'ml', 'l', 'cl']);
+import { mesmoCafe } from '../normaliza/detalheCompra.js';
 import { normAlfa as norm, tokenRegional, singularizar } from '../normaliza/categoria.js'; // unificação 2026-06-13 (collapse/trim extra é inócuo: usos tokenizam)
 const stem = (t) => { const r = tokenRegional(t); return r !== singularizar(t) ? r : t.replace(/s$/, ''); }; // "Abobrinha" sai com o talão que diz "Curgete"
 const toks = (s) => [...new Set(norm(s).split(/\s+/).filter((t) => t.length >= 3 && !STOP.has(t)).map(stem))];
@@ -26,6 +27,7 @@ function cabeca(nome) {
 export function casaNomeLista(nomeLista, candidatos) {
   const alvo = toks(nomeLista);
   if (!alvo.length) return false;
+  if (!mesmoCafe(nomeLista, candidatos.find(Boolean))) return false; // cápsulas ou descafeinado não riscam "Café"; o 1.º nome é o do produto, o mais completo
   for (const c of candidatos) {
     if (!c) continue;
     const set = new Set(toks(c));

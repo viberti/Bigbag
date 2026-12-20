@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { detalheDe, comDetalhe, mesmoDetalhe } from '../src/normaliza/detalheCompra.js';
+import { detalheDe, comDetalhe, mesmoDetalhe, tipoCafe } from '../src/normaliza/detalheCompra.js';
 import { semDetalheNaLista } from '../src/nomeGeral.js';
-import { recentesPorPedido } from '../src/routes/lista.js';
+import { recentesPorPedido, skusDoNome } from '../src/routes/lista.js';
+import { casaNomeLista } from '../src/ingest/reconciliarLista.js';
+import { doMesmoTipo } from '../src/normaliza/referenciaCatalogo.js';
 import { indiceDaCasa, candidatosDaCasa } from '../src/normaliza/produtosDaCasa.js';
 
 test('lê a classe do ovo, as folhas do papel e a % de cacau', () => {
@@ -27,9 +29,10 @@ test('detalhe diferente ou em falta não é o mesmo produto', () => {
 });
 test('na lista o pedido é um só; outro produto fica', () => {
   for (const [a, b] of [['Ovos Classe M/L', 'Ovos'], ['Papel Higiênico 4 Folhas', 'Papel Higiênico'], ['Papel Higiênico Decorado 3 Folhas', 'Papel Higiênico'], ['Guardanapo 2 Folhas', 'Guardanapos'],
-    ['Chocolate Preto 85%', 'Chocolate'], ['Tablete de Chocolate Negro com Flor de Sal', 'Chocolate'], ['Chocolate Equador 70%', 'Chocolate'], ['Café Moído Intenso', 'Café'], ['Café do Brasil', 'Café']])
+    ['Chocolate Preto 85%', 'Chocolate'], ['Tablete de Chocolate Negro com Flor de Sal', 'Chocolate'], ['Chocolate Equador 70%', 'Chocolate'], ['Café Moído Intenso', 'Café'], ['Café do Brasil', 'Café'], ['Café Descafeinado Moído', 'Café Descafeinado'], ['Café Colômbia em Cápsulas', 'Café em Cápsulas'],
+    ['Café Descafeinado Ristretto em Cápsulas', 'Café Descafeinado em Cápsulas']])
     assert.equal(semDetalheNaLista(a), b);
-  for (const n of ['Café em Cápsulas', 'Café Descafeinado Moído', 'Café Solúvel Descafeinado', 'Chocolate Culinário 70%', 'Chocolate Fundir Negro', 'Ovo Líquido', 'Papel de Alumínio', 'Massa com Ovo', 'Ovos'])
+  for (const n of ['Café em Cápsulas', 'Café Descafeinado', 'Café Solúvel Descafeinado', 'Chocolate Culinário 70%', 'Chocolate Fundir Negro', 'Ovo Líquido', 'Papel de Alumínio', 'Massa com Ovo', 'Ovos'])
     assert.equal(semDetalheNaLista(n), n);
 });
 test('preço: variantes do mesmo pedido partilham as 3 compras mais recentes; outro produto tem as suas', () => {
@@ -37,4 +40,17 @@ test('preço: variantes do mesmo pedido partilham as 3 compras mais recentes; ou
   const l = (sku_id, data) => ({ sku_id, data });
   const r = recentesPorPedido([l(1, '2026-12-15'), l(1, '2026-12-02'), l(1, '2026-11-18'), l(2, '2026-06-22'), l(3, '2026-01-02')], (id) => nomes[id]);
   assert.deepEqual(r.map((x) => x.data), ['2026-12-15', '2026-12-02', '2026-11-18', '2026-01-02']);
+});
+test('café, café em cápsulas e café descafeinado são pedidos diferentes: preço, baixa pelo talão e promoção', () => {
+  for (const [d, r] of [['CAFE NICOLA BOCAGE 10 CAP NESP', 'cafe+capsulas'], ['CAFE MOIDO DESC. CNT INT 8', 'cafe+descafeinado'], ['CAFE NICOLA DESCALEINADO 10 CAP', 'cafe+descafeinado+capsulas'],
+    ['Descafeinado', 'cafe+descafeinado'], ['Café Moído', 'cafe'], ['Filtro de Café', null], ['Cápsulas Máquina Loiça', null], ['Cafeteira', null]]) assert.equal(tipoCafe(d), r, d);
+  const prod = ['Café Moído', 'Café em Cápsulas', 'Café Descafeinado Moído', 'Café Descafeinado em Cápsulas'];
+  const skus = prod.map((nome_canonico, id) => ({ id, nome_canonico, grupo: 'mercearia' }));
+  for (const [pedido, i] of [['Café', 0], ['Café em cápsulas', 1], ['Café descafeinado', 2], ['Café descafeinado em cápsulas', 3]]) {
+    assert.deepEqual(skusDoNome(pedido, skus).map((s) => s.id), [i], pedido);
+    prod.forEach((p, j) => assert.equal(casaNomeLista(pedido, [p]), i === j, `${pedido}/${p}`));
+  }
+  assert.deepEqual(skusDoNome('Descafeinado', skus).map((s) => s.id), [2]);
+  assert.ok(!casaNomeLista('Café', ['Café em Cápsulas', null, 'CAFE NICOLA BOCAGE 10 CAP NESP']));
+  assert.equal(doMesmoTipo('Café', [{ nome: 'Café Descafeinado Moído' }, { nome: 'Café em Cápsulas' }]).length, 0);
 });
