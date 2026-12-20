@@ -5,9 +5,14 @@ import { extrairFormato, precoPorBase, contagemDoFormato, vendidoEmCaixa } from 
 
 // Compra sem código de barras, mas com a MESMA descrição impressa, na mesma cadeia e a preço
 // semelhante (±50%) de outra já identificada → é a mesma embalagem. Só se as identificadas concordarem.
+// Etiqueta da balança da loja (EAN 2…, com o valor pago nos dígitos 8-12): o peso lido é o DAQUELA peça,
+// não passa para outras compras (cereja, queijo ao corte).
+export const ETIQUETA_DE_PESO = (i) => `(${i}.ean LIKE '2%' AND LENGTH(${i}.ean) = 13
+      AND SUBSTRING(${i}.ean, 8, 5) = LPAD(ROUND(100 * ${i}.preco_liquido / GREATEST(${i}.quantidade, 1)), 5, '0'))`;
 const IRMA = (col) => `(SELECT IF(COUNT(DISTINCT p2.conteudo_unidade, p2.conteudo_valor) = 1, MAX(p2.conteudo_${col}), NULL)
      FROM item i2 JOIN fatura f2 ON f2.id = i2.fatura_id JOIN loja l2 ON l2.id = f2.loja_id JOIN produto_ean p2 ON p2.ean = i2.ean
     WHERE i2.sku_id = i.sku_id AND i2.descricao_original = i.descricao_original AND p2.conteudo_valor IS NOT NULL
+      AND NOT ${ETIQUETA_DE_PESO('i2')}
       AND l2.cadeia = (SELECT l1.cadeia FROM loja l1 WHERE l1.id = f.loja_id)
       AND i2.preco_liquido / GREATEST(i2.quantidade, 1) BETWEEN i.preco_liquido / GREATEST(i.quantidade, 1) / 1.5
                                                             AND i.preco_liquido / GREATEST(i.quantidade, 1) * 1.5)`;
