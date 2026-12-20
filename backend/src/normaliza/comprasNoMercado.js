@@ -12,7 +12,7 @@ export const MESES = 12;
 // é mais largo ("Pizza" → queijo ralado para pizza, "Massa" → massa de alho, "Aveia" → bolacha de aveia).
 export function mesmoProduto(pedido, nomeSku) {
   const fa = familiaPorNome(paraTalao(pedido)), fb = familiaPorNome(paraTalao(nomeSku));
-  return cabecaDe(pedido) === cabecaDe(nomeSku) ? !fa || !fb || fa === fb : !!fa && fa === fb;
+  return cabecaDe(pedido) === cabecaDe(nomeSku) ? !fa || !fb || fa === fb : !!fa && fa === fb && familiaPorNome(cabecaDe(nomeSku)) === fb; // "Creme de barrar de aveia" não é aveia
 }
 
 const porKg = (r) => r.unidade === 'kg' && Number(r.ppb) > 0 && !Number(r.pef); // pef = talão sem o peso

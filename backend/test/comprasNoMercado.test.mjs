@@ -19,7 +19,7 @@ test('a peso: só serve €/kg a sério; sem ele fica sem preço, mas continua a
 });
 test('"já comprado lá" só para o mesmo tipo de produto', () => {
   for (const [a, b] of [['Muçarela', 'Queijo Mozzarella Light'], ['Creme de leite', 'Natas Frescas para Bater'], ['Papel toalha', 'Rolo de Cozinha Compacto'], ['Uvas', 'Uva Branca sem Grainha'], ['Espaguete', 'Spaghetti Fresco'], ['Massa', 'Massa Fusilli']]) assert.ok(mesmoProduto(a, b), `${a} = ${b}`);
-  for (const [a, b] of [['Pizza', 'Queijo Ralado para Pizza'], ['Massa', 'Massa de Alho'], ['Aveia', 'Bolacha Digestive de Aveia'], ['Tomate', 'Tomate Pelado']]) assert.ok(!mesmoProduto(a, b), `${a} ≠ ${b}`);
+  for (const [a, b] of [['Pizza', 'Queijo Ralado para Pizza'], ['Massa', 'Massa de Alho'], ['Aveia', 'Bolacha Digestive de Aveia'], ['Aveia', 'Creme Barrar Aveia Cacau'], ['Tomate', 'Tomate Pelado']]) assert.ok(!mesmoProduto(a, b), `${a} ≠ ${b}`);
 });
 test('liquidação e compras antigas não contam; nada lá → null', () => {
   assert.equal(compraNoMercado([c(1, 1, '2026-12-01', { saldo: 1 }), c(1, 2, '2024-01-01')], { desde: '2025-12-20' }), null);

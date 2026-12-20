@@ -122,3 +122,25 @@ test('autocomplete sugere primeiro o que a casa já escreveu na lista', async ()
   assert.equal(r.dados.sugestoes[0]?.nome, 'ZZ Teste Lista Concluir');
   assert.equal(r.dados.sugestoes[0]?.casa, true);
 });
+
+test('lista para um mercado: só com so=1, e nada vem de outra loja', async () => {
+  const lote = await api('/api/lista/lote', { metodo: 'POST', corpo: { produtos: [{ nome: 'Leite semidesnatado zz' }, { nome: 'Peito de frango zz' }], mercado: 'Continente', so: true } });
+  assert.equal(lote.status, 200);
+  criados.push(...lote.dados.adicionados.map((x) => x.id));
+  const la = await api('/api/lista?mercado=Continente&so=1');
+  assert.equal(la.status, 200);
+  for (const r of [lote, la]) for (const i of r.dados.itens) {
+    assert.ok('la' in i);
+    assert.ok(!i.melhor_loja || i.melhor_loja === 'Continente');
+    assert.ok(!i.promo || i.promo.loja === 'Continente');
+  }
+  const normal = await api('/api/lista?mercado=Continente');
+  assert.ok(normal.dados.itens.length && normal.dados.itens.every((i) => !('la' in i)), 'sem so o contrato antigo não muda');
+  for (const lista of ['simples', null]) { // a do BigBag pode estar vazia: dá na mesma para escolher
+    const ir = await api('/api/lista/onde-ir', { lista });
+    assert.equal(ir.status, 200);
+    assert.ok(ir.dados.ativas.includes('Continente'));
+  }
+  const ac = await api('/api/produto/autocomplete?modo=lista&q=abobri');
+  assert.ok(ac.dados.sugestoes.some((x) => /curgete/i.test(x.nome)));
+});
