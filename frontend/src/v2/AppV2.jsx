@@ -15,7 +15,7 @@ import {
   avaliacaoPersonalizada, alternativasProduto, compararProdutos, consultarProdutoNome, consultarProdutoEan,
   listarPerfis, ativarPerfil, carregarPerfil, salvarSaude, matchFoto, vozParaProduto, buscarProduto, identificarProduto,
   promocoesCasa, ondeIrLista, adicionarListaLote, vozParaLista, autocompleteProduto,
-  adotarPorNome, definirPais, sugestoesLista, refeicoesLista, carregarHabituais, variantesLista,
+  adotarPorNome, definirPais, sugestoesLista, carregarHabituais, variantesLista,
   sugerirReceitas, avaliarReceita, receitasGostei,
   importarReceitaUrl, listarReceitasImportadas, apagarReceitaImportada,
   buscarMedicamento, infoMedicamento, precosAoVivo, explicacaoMedicamento,
@@ -746,11 +746,11 @@ function Lista({ go, back, destaque }) {
   const sugTimer = useRef(null);
   const mrRef = useRef(null); const streamRef = useRef(null);
   // DESCOBERTA (restaurado da v1): sugestões "talvez esteja a acabar" (cadência, zero LLM),
-  // receitas possíveis com a lista (LLM cacheado) e o catálogo de HABITUAIS (histórico da casa).
+  // e o catálogo de HABITUAIS (histórico da casa). Receitas: só na tela Receitas (dono, 2026-12-20).
   const [sugCad, setSugCad] = useState([]);         // [{nome, quantidade, urgencia, ...}]
-  const [refeicoes, setRefeicoes] = useState([]);   // [{nome, usa[], falta[]}]
   const [habituais, setHabituais] = useState([]);   // top compras da casa (idas DESC) — fundem-se na recomendação
   const [habAberto, setHabAberto] = useState(false);
+  const [foco, setFoco] = useState(false);          // sugestões só ao tocar no campo: parada, a tela é da lista
   const [aberto, setAberto] = useState(null);       // id do produto com os detalhes abertos
   const [desfazer, setDesfazer] = useState(null);   // { txt, itens } — 6 s para voltar atrás
   useEffect(() => { if (!desfazer) return undefined; const id = setTimeout(() => setDesfazer(null), 6000); return () => clearTimeout(id); }, [desfazer]);
@@ -773,10 +773,9 @@ function Lista({ go, back, destaque }) {
     window.addEventListener('online', carregar);
     return () => window.removeEventListener('online', carregar);
   }, [carregar]);
-  // descoberta carrega ao abrir a tela (as receitas chegam quando chegarem — não bloqueia).
+  // descoberta carrega ao abrir a tela; não bloqueia a lista
   const carregarDescoberta = useCallback(() => {
     sugestoesLista().then((s) => setSugCad(s || [])).catch(() => setSugCad([]));
-    refeicoesLista().then((r) => setRefeicoes(r || [])).catch(() => setRefeicoes([]));
     carregarHabituais().then((h) => setHabituais(h || [])).catch(() => setHabituais([]));
   }, []);
   useEffect(() => { carregarDescoberta(); }, [carregarDescoberta]);
@@ -968,9 +967,8 @@ function Lista({ go, back, destaque }) {
   }, [sugCad, habituais, itens]);
   return (
     <>
-      <Ctop title={t('lista.minha')} back onBack={back} action={ativos.length > 0 && <span className="lista-n">{t('lista.nProdutos', { n: ativos.length })}</span>} />
+      <Ctop title={t('lista.minha')} back onBack={back} action={itens && <OndeIr itens={ativos} mercado={mercado} onMercado={escolherMercado} />} />
       <div className="scrollarea">
-        {itens && <OndeIr itens={ativos} mercado={mercado} onMercado={escolherMercado} />}
         {itens == null ? <p className="empty">…</p> : ativos.length === 0 && carrinho.length === 0 ? <EstadoVazioHabituais onAdd={addNome} onTodos={addTodosHabituais} />
           : (<div className="folha">
             {grupos.map((g) => (
@@ -986,7 +984,8 @@ function Lista({ go, back, destaque }) {
                 ))}
               </React.Fragment>
             ))}
-            {total > 0 && <div className="folha-tot"><span>{mercado ? t('lista.totalEm', { loja: mercado }) : t('lista.total')}</span><b>{eur(total)}</b></div>}
+            {ativos.length > 0 && <div className="folha-tot"><span>{t('lista.nProdutos', { n: ativos.length })}{total > 0 && ` · ${mercado ? t('lista.totalEm', { loja: mercado }) : t('lista.total')}`}</span>{total > 0 && <b>{eur(total)}</b>}</div>}
+            {mercado && ativos.some((i) => i.la !== undefined) && <div className="folha-nota">{t('ir.linha', { tem: ativos.filter((i) => i.la).length, n: ativos.length })}</div>}
             {mercado && semPrecoLa > 0 && <div className="folha-nota">{t('lista.semPrecoLa', { n: semPrecoLa })}</div>}
             {carrinho.length > 0 && (<>
               <div className="sec boughtsec"><span>{t('lista.noCarrinho', { n: carrinho.length })}</span><button onClick={tirarRiscados}>{t('lista.tirarRiscados')}</button></div>
@@ -996,25 +995,8 @@ function Lista({ go, back, destaque }) {
               ))}
             </>)}
           </div>)}
-        {/* "Dá para cozinhar" vive no FIM da lista — não rouba espaço aos itens no topo */}
-        {refeicoes.length > 0 && (
-          <div className="disc-card recfim">
-            <div className="disc-h"><span><Ico name="recipe" size={14} color="var(--coral)" /> Dá para cozinhar</span></div>
-            {refeicoes.map((r) => (
-              <div className="disc-rec" key={r.nome}>
-                <div className="dr-nome">{nomeTalao(r.nome)}</div>
-                {r.usa?.length > 0 && <div className="dr-usa">usa {r.usa.map(nomeTalao).join(', ')}</div>}
-                {r.falta?.length > 0 && (
-                  <div className="dr-falta">falta {r.falta.map((f) => (
-                    <button className="dr-add" key={f} onClick={() => addNome(f)}><Ico name="plus" size={11} stroke={2.8} color="var(--leaf-d)" />{nomeTalao(f)}</button>
-                  ))}</div>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
       </div>
-      {/* ADICIONAR: uma faixa só. Sugestões à mão, sem teclado; campo com o código de barras dentro; o
+      {/* ADICIONAR: uma faixa só. Sugestões só com o campo tocado; campo com o código de barras dentro; o
           microfone vira "adicionar" quando há texto. `mouseDown` evita que tocar numa sugestão feche o teclado. */}
       <div className="actfoot listape">
         {(aviso || semRede) && <div className="lp-aviso" role="status">{aviso || t('lista.semRede')}</div>}
@@ -1028,18 +1010,18 @@ function Lista({ go, back, destaque }) {
                 </button>
               ))}
             </div>)
-            : recomendados.length > 0 && (ativos.length > 0 || carrinho.length > 0) && !gravando && !proc && (
+            : foco && recomendados.length > 0 && (ativos.length > 0 || carrinho.length > 0) && !gravando && !proc && (
               <div className="lp-sug" onMouseDown={(e) => e.preventDefault()}>
                 {recomendados.map((r) => (
                   <button key={r.nome} onClick={() => addRecomendado(r)}><Ico name="plus" size={13} stroke={2.8} />{nomeTalao(r.nome)}{r.quantidade > 1 ? ` ×${r.quantidade}` : ''}</button>
                 ))}
-                <button className="todos" onClick={() => setHabAberto(true)}>{t('lista.verHabituais')}</button>
+                <button className="todos" onClick={() => { document.activeElement?.blur(); setHabAberto(true); }}>{t('lista.verHabituais')}</button>
               </div>)}
         <form className="lp-barra" onSubmit={enviarTexto}>
           {gravando || proc
             ? <button type="button" className="lp-campo lp-ouve" disabled={proc} onClick={alternarVoz}>{t(proc ? 'lista.vozAPensar' : 'lista.vozAOuvir')}</button>
             : <div className="lp-campo">
-              <input placeholder={t('lista.campo')} aria-label={t('lista.adicionar')} value={txt} onChange={(e) => onTxt(e.target.value)} enterKeyHint="done" autoComplete="off" />
+              <input placeholder={t('lista.campo')} aria-label={t('lista.adicionar')} value={txt} onChange={(e) => onTxt(e.target.value)} onFocus={() => setFoco(true)} onBlur={() => setFoco(false)} enterKeyHint="done" autoComplete="off" />
               {!txt && <button type="button" aria-label={t('lista.lerCodigo')} onClick={() => go('scanner', { paraLista: true })}><Ico name="scan" size={24} stroke={2} /></button>}
             </div>}
           {txt.trim() ? <button className="lp-mic" aria-label={t('lista.adicionar')} onMouseDown={(e) => e.preventDefault()}><Ico name="plus" size={27} stroke={2.8} color="#f4fff0" /></button>
@@ -1070,26 +1052,15 @@ function OndeIr({ itens, mercado, onMercado }) {
   if (!mercado && r && !ativas.length) return null;
   const m = r?.mercados[0], escolher = (loja) => { setAberto(false); onMercado(loja); };
   const folha = aberto && createPortal(<OndeIrSheet r={r || { mercados: [], sem_dados: [] }} ativas={ativas} mercado={mercado} onEscolher={escolher} onFechar={() => setAberto(false)} />, document.querySelector('.v2'));
-  const vistos = itens.filter((i) => i.la !== undefined);
-  if (mercado) return (
-    <>
-      <button className="irfaixa" onClick={() => setAberto(true)}>
-        <LojaLogo nome={mercado} size={34} />
-        <span className="ir-t"><small>{t('ir.para')}</small><b>{mercado}</b>
-          {vistos.length > 0 && <small>{t('ir.linha', { tem: vistos.filter((i) => i.la).length, n: vistos.length })}</small>}</span>
-        <span className="ir-troca">{t('ir.trocar')}</span>
-      </button>
-      {folha}
-    </>
-  );
+  // vive na barra do título, ao lado de "Minha lista": uma linha própria custava um produto à vista
+  const logos = mercado ? [mercado] : m ? [m.loja, r.empate].filter(Boolean) : ativas.slice(0, 3);
   return (
     <>
-      <button className="irfaixa" disabled={!r} onClick={() => setAberto(true)}>
-        {m ? <span className="ir-logos"><LojaLogo nome={m.loja} size={30} />{r.empate && <LojaLogo nome={r.empate} size={30} />}</span> : r ? <span className="ir-logos">{ativas.slice(0, 3).map((l) => <LojaLogo key={l} nome={l} size={30} />)}</span> : <span className="jc-spin" />}
-        <span className="ir-t"><small>{t('ir.titulo')}</small>
-          <b>{m ? t(r.empate ? 'ir.empate' : 'ir.chamada', { loja: m.loja, outra: r.empate }) : t(r ? 'ir.semConselho' : 'ir.calculando')}</b></span>
-        {m && <strong>{eur(m.total)}</strong>}
-        {r && <i><Ico name="chevron" size={18} stroke={2.6} /></i>}
+      <button className={`irbtn ${mercado ? 'on' : ''}`} disabled={!mercado && !r} onClick={() => setAberto(true)}>
+        {logos.length ? <span className="ir-logos">{logos.map((l) => <LojaLogo key={l} nome={l} size={26} />)}</span> : <span className="jc-spin" />}
+        <span className="ir-t"><small>{t(mercado ? 'ir.para' : 'ir.titulo')}</small>
+          <b>{mercado || (m ? (r.empate ? t('ir.empate', { loja: m.loja, outra: r.empate }) : m.loja) : t(r ? 'ir.semConselho' : 'ir.calculando'))}</b></span>
+        <i><Ico name="chevron" size={15} stroke={2.8} /></i>
       </button>
       {folha}
     </>

@@ -94,10 +94,20 @@ apresentação". Cabiam 3 produtos na tela; agora cabem 7 (mesmo telefone simula
 
 Código em `AppV2.jsx`: `Lista`, `ItemLista`, `ItemSheet`. Desfazer: `repor` em `v2/listaFila.js`.
 
+## Mais tela para a lista (2026-12-20, dono)
+
+Pedido: "não mostra o que dá para cozinhar junto com a lista, otimiza o espaço da tela dedicado à lista".
+**Versão anterior:** tag `v0.0.190.84`. Foto: `docs/ui/v2_2026-12-20_mercado/mais_espaco.png`.
+
+- Saiu "Dá para cozinhar" (as receitas continuam em Mais › Receitas; a app já não pede `/api/lista/refeicoes`, só a v1).
+- "Onde ir hoje?" passou da faixa própria para um botão na barra do título (`.irbtn`); o total do mercado vê-se ao abrir.
+- Sugestões de um toque só aparecem ao tocar no campo. Número de produtos foi para a linha do total.
+- Linhas, seções, campo e margens mais baixos; os alvos de toque ficam com 44 px ou mais.
+
 ## Lista feita para um mercado (2026-12-20, dono)
 
 Pedido: "permite a escolha do mercado como opcional, por exemplo hoje a Sue quer ir ao Continente".
-Tocar na faixa "Onde ir hoje?" → escolher o mercado → "Fazer a lista para o…". Fotos: `docs/ui/v2_2026-12-20_mercado/`.
+Tocar em "Onde ir hoje?" (no topo) → escolher o mercado → "Fazer a lista para o…". Fotos: `docs/ui/v2_2026-12-20_mercado/`.
 
 - Cada linha mostra o produto que a casa compra lá (nome, marca, tamanho), o preço e a promoção **só desse mercado**.
 - "sem compra lá" = a casa não comprou lá nos últimos 12 meses; **não** quer dizer que o mercado não tenha.
