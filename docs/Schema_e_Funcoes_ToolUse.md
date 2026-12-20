@@ -582,6 +582,14 @@ Implementação inicial das 4 funções em `backend/src/queries.js`, com teste d
 - **`comparar_lojas`** — para os produtos vistos em **≥2 cadeias**, compara o `preco_por_base` mais recente por cadeia ao mínimo; ordena as cadeias por **`vitorias_pct`** (% de produtos em que é a mais barata). O `premio_medio_pct` é **limitado a 100%/produto** para um outlier não dominar a média. Devolve `produtos_comparados` para o LLM assinalar amostras pequenas. Vazio se não houver produtos comparáveis (honesto).
 - **Modelo de consulta** (atual: `Conceito §4.7`). *Histórico:* era o `gemini-2.5-flash` (full), não o "lite" da mesma geração: o lite era inconsistente a chamar ferramentas (ora chamava, ora devolvia bolha vazia). A consulta é fração mínima do custo. Defensivas no loop: normalização do nome da ferramenta (modelos que prefixam `namespace.funcao`, ex. `default_api.detalhes_fatura`) e guarda anti-resposta-vazia.
 
+## `GET /api/lista?mercado=<loja>&so=1` — lista feita para um mercado (2026-12-20)
+Com `so=1` (no `POST /api/lista/lote`: `so: true`), preço, estimativa de catálogo e promoção vêm só desse mercado e
+cada item ganha `la` = `{vezes, data, nome, marca, tamanho, pago?}` (o produto mais comprado lá em 12 meses; `pago` só
+quando não há preço comparável) ou `null` (sem compra lá). Só conta o mesmo tipo de produto (`mesmoProduto`).
+Modo peso/unidade e quantidade habitual continuam a vir de toda a casa. Sem `so`, `mercado` mantém o sentido antigo
+(`preco_mercado`, usado pela v1). Conferir com dados reais: `scripts/simular_lista.mjs --mercado=Continente`.
+O `onde-ir` devolve também `ativas`: todos os mercados que se podem escolher.
+
 ## `GET /api/lista/onde-ir` — a que mercado ir (2026-12-17)
 
 Módulo puro `normaliza/ondeIr.js`; `conselhoMercado` em `routes/lista.js` junta as compras e as promoções. Só leitura.

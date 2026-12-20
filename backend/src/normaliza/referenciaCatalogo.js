@@ -104,10 +104,10 @@ export function estimarPorCatalogo(nome, grupo, linhas) {
 // Guarda só os do mesmo tipo (dezenas), não as linhas todas.
 const _cache = new Map(); // país|palavras → { em, linhas }
 const VALIDADE_MS = 12 * 3600 * 1000;
-async function produtosParecidos(pool, nome, pais) {
+async function produtosParecidos(pool, nome, pais, fontes = paisCfg(pais).fontesPreco) {
   const q = palavras(nome);
   if (!q.length) return [];
-  const k = `${pais || ''}|${q.join(' ')}`;
+  const k = `${fontes}|${q.join(' ')}`;
   const c = _cache.get(k);
   if (c && Date.now() - c.em < VALIDADE_MS) return c.linhas;
   try {
@@ -116,7 +116,7 @@ async function produtosParecidos(pool, nome, pais) {
     const [rows] = await pool.query(
       `SELECT nome, preco, COALESCE(NULLIF(categoria_path,''), categoria) AS path FROM catalogo_produto
         WHERE MATCH(nome, marca) AGAINST(? IN BOOLEAN MODE) AND fonte IN (?) LIMIT 3000`,
-      [q.map(termo).join(' '), paisCfg(pais).fontesPreco]);
+      [q.map(termo).join(' '), fontes]);
     const linhas = doMesmoTipo(nome, rows);
     if (_cache.size > 500) _cache.clear();
     _cache.set(k, { em: Date.now(), linhas });
@@ -136,12 +136,18 @@ export async function aplicarSeccaoCatalogo(pool, itens, pais) {
   }
 }
 
-// Preço aproximado, só para quem ficou mesmo sem preço nenhum.
-export async function aplicarPrecoCatalogo(pool, itens, pais) {
+// Catálogo PRÓPRIO de cada mercado, para a lista feita para um só. Mercadona fica de fora: o que temos é o
+// de Espanha, com outros preços. Aldi e Makro não têm catálogo com preços correntes.
+const CATALOGO_DO_MERCADO = { Continente: ['continente'], 'Pingo Doce': ['pingodoce'], Lidl: ['lidl'], Auchan: ['auchan'] };
+export const catalogoDoMercado = (loja) => CATALOGO_DO_MERCADO[loja] || [];
+
+// Preço aproximado, só para quem ficou mesmo sem preço nenhum. `fontes` = só o catálogo de um mercado.
+export async function aplicarPrecoCatalogo(pool, itens, pais, fontes) {
+  if (fontes && !fontes.length) return;
   for (const it of itens) {
     if (it.ean || it.unidade || it.melhor_preco != null || it.preco_mercado != null || it.preco_ref != null) continue;
     if (SEM_ESTIMATIVA.has(it.grupo)) continue;
-    const v = estimarPorCatalogo(it.nome, it.grupo, await produtosParecidos(pool, it.nome, pais));
+    const v = estimarPorCatalogo(it.nome, it.grupo, await produtosParecidos(pool, it.nome, pais, fontes));
     if (!v) continue;
     it.preco_ref = v.preco;
     it.preco_ref_tipo = 'estimado';

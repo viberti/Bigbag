@@ -33,6 +33,7 @@ const REGRAS = [
   ['meio gordo', 'semidesnatado', leite], ['magro', 'desnatado', leite], ['gordo', 'integral', leite], ['inteiro', 'integral', leite],
   ['^natas|^nata', 'creme de leite'], ['^natas acidas', 'creme azedo'], ['^natas frescas', 'creme de leite fresco'],
   ['^natas uht culinaria|^nata uht culinaria', 'creme de leite UHT culinário'], ['^natas pasteurizadas', 'creme de leite pasteurizado'],
+  ['mozzarella|mozarela|mozzarela', 'muçarela'],
   ['para barrar', 'para passar'], ['creme barrar|creme de barrar', 'creme para passar'],
   // padaria e mercearia
   ['pao ralado', 'farinha de rosca'], ['papo seco', 'pão francês'], ['papos secos', 'pães franceses'], ['sande', 'sanduíche'], ['sandes', 'sanduíches'],

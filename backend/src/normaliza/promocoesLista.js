@@ -143,10 +143,12 @@ export async function promocoesPorLoja(pool, it) {
   }).filter(Boolean);
 }
 
-export async function aplicarPromocoes(pool, itens) {
+// `loja`: só as desse mercado (lista feita para um só)
+export async function aplicarPromocoes(pool, itens, loja = null) {
   try {
     const { promos, dia } = await promocoesAtuais(pool);
-    for (const it of itens) it.promo = melhorPromo(it, promos, dia);
+    const servem = loja ? promos.filter((p) => CADEIA[p.fonte] === loja) : promos;
+    for (const it of itens) it.promo = melhorPromo(it, servem, dia);
   } catch (e) { console.error('[lista] promoções:', e.message); } // aviso é extra: a lista nunca falha por ele
 }
 

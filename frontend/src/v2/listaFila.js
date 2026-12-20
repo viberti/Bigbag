@@ -4,7 +4,7 @@ import { adicionarListaItem, atualizarListaItem, removerListaItem, obterLista, c
 import { enfileirar, aplicar } from '../lista/estado.js';
 import { resolverId } from '../listaOutbox.js';
 
-const K_FILA = 'bb_v2_lista_fila', K_CACHE = 'bb_v2_lista_cache';
+const K_FILA = 'bb_v2_lista_fila', K_CACHE = 'bb_v2_lista_cache', K_MERCADO = 'bb_v2_lista_cache_mercado';
 const ler = (k) => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch { return []; } };
 const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sem espaço */ } };
 
@@ -86,13 +86,16 @@ export function repor(itens) {
 const comPendentes = (itens) => fila.reduce((xs, op) => aplicar(xs, op), itens);
 
 // A lista a mostrar: a do servidor (ou a última guardada, sem rede) com o que falta enviar por cima.
-export async function lerLista() {
+// `mercado`: a lista feita para esse mercado. Sem rede, se a guardada era para outro, os preços não servem.
+const semPrecos = (it) => ({ ...it, melhor_preco: null, melhor_loja: null, preco_mercado: null, preco_pago: null, preco_ref: null, promo: null, la: undefined });
+export async function lerLista(mercado = null) {
   await despachar();
   try {
-    const d = await obterLista();
-    gravar(K_CACHE, d.itens || []);
+    const d = await obterLista(mercado || undefined, undefined, !!mercado);
+    gravar(K_CACHE, d.itens || []); gravar(K_MERCADO, { loja: mercado });
     return { itens: comPendentes(d.itens || []), offline: false };
   } catch {
-    return { itens: comPendentes(ler(K_CACHE)), offline: true };
+    const guardada = ler(K_CACHE);
+    return { itens: comPendentes((ler(K_MERCADO).loja || null) === mercado ? guardada : guardada.map(semPrecos)), offline: true };
   }
 }

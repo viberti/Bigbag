@@ -412,12 +412,13 @@ export async function fotoProdutoUrl(id) {
 }
 
 // Lista de compras PARTILHADA da família (servidor = fonte de verdade).
-export async function obterLista(mercado, etag) {
+// `so`: lista feita para esse mercado (preços, produtos e promoções só de lá)
+export async function obterLista(mercado, etag, so = false) {
   // ETag/304: enquanto a folha está aberta batemos aqui de 3 em 3s. Quando nada
   // mudou o servidor responde 304 e nem resolve preços — devolvemos { naoMudou }
   // e o cliente mantém a lista atual (poupa CPU no servidor e bateria no telefone).
   const r = await call(
-    `/api/lista${mercado ? `?mercado=${encodeURIComponent(mercado)}` : ''}`,
+    `/api/lista${mercado ? `?mercado=${encodeURIComponent(mercado)}${so ? '&so=1' : ''}` : ''}`,
     etag ? { headers: { 'If-None-Match': etag } } : {},
   );
   if (r.status === 304) return { naoMudou: true, etag };
@@ -576,11 +577,11 @@ export async function vozParaLista(blob) {
 
 // Adicionar VÁRIOS itens (ditado por voz) num só round-trip; devolve a lista
 // completa atualizada + `adicionados` (para a barra de confirmação editável).
-export async function adicionarListaLote(produtos, mercado) {
+export async function adicionarListaLote(produtos, mercado, so) {
   const r = await call('/api/lista/lote', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ produtos, mercado }),
+    body: JSON.stringify({ produtos, mercado, so }),
   });
   if (!r.ok) throw new Error(`lista lote ${r.status}`);
   return r.json(); // { itens, lojas, mercado, adicionados }

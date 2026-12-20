@@ -59,7 +59,7 @@ export function ondeIr(itens, lojasAtivas) {
   const lojas = new Set(lojasAtivas);
   const linhas = [], semDados = [];
   for (const it of itens) { const p = precosPorLoja(it, lojas); if (p) linhas.push({ id: it.id, nome: it.nome, ...p }); else semDados.push(it.nome); }
-  const base = { total_itens: itens.length, com_dados: linhas.length, sem_dados: semDados };
+  const base = { total_itens: itens.length, com_dados: linhas.length, sem_dados: semDados, ativas: [...lojas] }; // ativas: onde a casa costuma ir, para escolher mesmo sem conselho
   if (linhas.length < REGRAS.MIN_PRODUTOS) return { ...base, mercados: [], dupla: null, empate: null };
   const avaliar = (grupo) => {
     let total = 0, faltam = 0; const its = [];

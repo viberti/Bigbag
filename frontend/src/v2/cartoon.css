@@ -376,6 +376,12 @@
 .v2 .ir-t b{display:block;font:800 16px/1.2 var(--disp)}
 .v2 .irfaixa strong{font:800 15px var(--disp);color:#3b6335}
 .v2 .irfaixa i{display:grid;transform:rotate(-90deg);color:#3b6335}
+.v2 .irfaixa .ir-troca{font:800 14px var(--font);text-decoration:underline;text-underline-offset:3px}
+.v2 .ir-vai{display:block;width:calc(100% - 32px);min-height:50px;margin:0 16px 10px;border:0;border-radius:14px;background:var(--leaf-d);color:#f7fff2;font:800 16px var(--font);cursor:pointer}
+.v2 .ir-vai.volta{background:none;border:2px solid #7fa276;color:#33562e}
+.v2 .lin-n .lin-la{display:block;margin-top:1px;font:600 12.5px/1.25 var(--font);color:#5f6d50}
+.v2 .lin-n .lin-la.nunca{color:#8a5a2a}
+.v2 .folha-nota{font:600 12.5px var(--font);color:var(--ink-2);text-align:right}
 .v2 .irsheet{max-height:90vh;background:var(--cream)}
 .v2 .ir-loja{overflow:hidden;border-radius:10px 10px 18px 18px;background:#d9ebc6}
 .v2 .ir-toldo{height:24px;background:radial-gradient(circle at 50% 12px,#4f9a5b 0 12px,transparent 12.5px) 0 0/48px 24px,radial-gradient(circle at 50% 12px,#f7fff2 0 12px,transparent 12.5px) 24px 0/48px 24px,repeating-linear-gradient(90deg,#4f9a5b 0 24px,#f7fff2 24px 48px) 12px 0/100% 12px no-repeat}

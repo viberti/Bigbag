@@ -29,6 +29,7 @@ import { sincronizarCompras, buscarCompras, sugestoesCompras, normBusca } from '
 import { limparMarca, nomeTalao, formatoProduto, agregarItensTalao } from '../produtoDisplay.js';
 import { setMoeda as setMoedaLista, agruparSec, fmtMedida, fmtTamanho, qtdTxt, precoLista, SEM_PRECO, promoPartes } from '../listaFormato.js';
 import { lerLista, mudar, juntar as juntarFila, despachar, repor } from './listaFila.js';
+import { lerMercado, gravarMercado } from './mercadoDoDia.js';
 import { partes, lerProduto, lerTexto } from './listaTexto.js';
 import { enviarTalao, repetirTalao, descartarTalao, taloesPorEnviar } from './talaoEnvio.js';
 import { comprasRecentes } from './comprasRecentes.js';
@@ -659,6 +660,13 @@ const qtdLinha = (it) => (it.unidade ? (it.medida_derivada ? '' : qtdTxt(it)) : 
 const precoOuNada = (it) => { const p = precoLista(it); return p === SEM_PRECO ? null : p; };
 // produto a peso: a promoção mostra-se por kg ("Batata 1 kg … 2,69 €" era o preço do saco de 3 kg)
 const precoPromo = (it, p) => (it.unidade && p.por_base && p.unidade_base === it.unidade ? `${eur(p.por_base)}/${it.unidade}` : promoPartes(p).preco);
+// Lista para um mercado: o que a casa lá compra deste item ("Meio-gordo · Mimosa · 1 L"); o nome só quando
+// acrescenta ao que está escrito na lista.
+function produtoDeLa(it) {
+  if (!it.la) return null;
+  const n = nomeTalao(it.la.nome);
+  return [n.toLowerCase() !== nomeTalao(it.nome).toLowerCase() && n, it.la.marca && limparMarca(it.la.marca), !it.unidade && fmtTamanho(it.la.tamanho), it.la.pago && t('lista.pagoLa', { v: eur(it.la.pago) })].filter(Boolean).join(' · ') || null;
+}
 function ItemLista({ it, cor, onApanhar, onRemover, onAbrir, riscaCor, destaque, innerRef }) {
   const { dx, g, touch } = useSwipeDelete(() => onRemover(it));
   const nome = nomeTalao(it.nome), q = qtdLinha(it), preco = precoOuNada(it);
@@ -670,7 +678,8 @@ function ItemLista({ it, cor, onApanhar, onRemover, onAbrir, riscaCor, destaque,
       <div className={`item lin ${riscaCor ? 'risca' : ''} ${destaque ? 'novo' : ''}`} style={{ transform: `translateX(${dx}px)`, transition: dx ? 'none' : 'transform .18s', '--risca-cor': riscaCor || 'transparent' }} {...touch}>
         <button className="lin-a" onClick={apanhar}>
           <span className="lquad" style={{ borderColor: cor }} />
-          <span className="lin-n"><span className="iname">{nome}</span>{q && <b>{q}</b>}</span>
+          <span className="lin-n"><span className="iname">{nome}</span>{q && <b>{q}</b>}
+            {it.la === null ? <span className="lin-la nunca">{t('lista.nuncaLa')}</span> : produtoDeLa(it) && <span className="lin-la">{produtoDeLa(it)}</span>}</span>
         </button>
         {riscaCor
           ? <span className="risca-tick"><Ico name="check" size={17} stroke={3} color="#fff" /></span>
@@ -684,11 +693,11 @@ function ItemLista({ it, cor, onApanhar, onRemover, onAbrir, riscaCor, destaque,
 }
 
 // DETALHES de um produto da lista: tudo o que antes ocupava a linha.
-function ItemSheet({ it, onFechar, onDelta, onDeltaMedida, onLevar, onFormas, onRemover }) {
+function ItemSheet({ it, mercado, onFechar, onDelta, onDeltaMedida, onLevar, onFormas, onRemover }) {
   const p = it.promo && promoPartes(it.promo);
   const levar = it.qtd_habitual > 1 && (it.quantidade || 1) !== it.qtd_habitual && !it.unidade;
   const passo = (d) => (it.unidade ? onDeltaMedida : onDelta)(it, d);
-  const desc = [it.marca && limparMarca(it.marca), fmtTamanho(it.tamanho), it.adicionado_por && t('lista.pedidoPor', { nome: it.adicionado_por })].filter(Boolean).join(' · ');
+  const desc = [...(mercado ? [produtoDeLa(it)] : [it.marca && limparMarca(it.marca), fmtTamanho(it.tamanho)]), it.adicionado_por && t('lista.pedidoPor', { nome: it.adicionado_por })].filter(Boolean).join(' · ');
   return (
     <div className="sheet-bg" onClick={onFechar}>
       <div className="sheet itsheet" role="dialog" aria-label={nomeTalao(it.nome)} onClick={(e) => e.stopPropagation()}>
@@ -700,6 +709,7 @@ function ItemSheet({ it, onFechar, onDelta, onDeltaMedida, onLevar, onFormas, on
           </div>
           {levar && <button className="it-l" onClick={() => onLevar(it)}><Ico name="usual" size={19} /><span>{t('lista.costumaLevar', { n: it.qtd_habitual })}</span><Ico name="plus" size={17} stroke={2.6} /></button>}
           {it.variantes_n > 1 && <button className="it-l" onClick={() => onFormas(it)}><Ico name="list" size={19} /><span>{t('lista.tipos', { n: it.variantes_n })}</span><i><Ico name="chevron" size={17} stroke={2.6} /></i></button>}
+          {mercado && it.la !== undefined && <div className="it-l"><Ico name="store" size={19} /><span>{it.la ? t('lista.ultimaLa', { loja: mercado, dia: String(it.la.data).slice(5, 10).split('-').reverse().join('/') }) : t('lista.nuncaLaLongo', { loja: mercado })}</span></div>}
           {precoOuNada(it) && <div className="it-l"><Ico name="receipt" size={19} /><span>{t('lista.preco')}</span><b>{precoLista(it)}</b></div>}
           {p && <div className="it-l promo"><LojaLogo nome={it.promo.loja} size={30} /><span>{p.produto}<small>{p.loja} · {p.quando}</small></span><b>{p.preco}</b></div>}
           <button className="it-apagar" onClick={() => onRemover(it)}>{t('lista.apagar')}</button>
@@ -753,7 +763,11 @@ function Lista({ go, back, destaque }) {
   const destRef = useRef(null);
   // sem rede mostra a última lista conhecida + o que falta enviar (listaFila.js), nunca uma lista vazia
   const [semRede, setSemRede] = useState(false);
-  const carregar = useCallback(() => lerLista().then((d) => { setItens(d.itens); setSemRede(d.offline); }), []);
+  const [mercado, setMercado] = useState(() => lerMercado()); // só hoje e só neste telefone (mercadoDoDia.js)
+  const mercadoRef = useRef(mercado);
+  // trocou de mercado com uma resposta a caminho: a antiga não vale
+  const carregar = useCallback(() => { const m = mercadoRef.current; return lerLista(m).then((d) => { if (m !== mercadoRef.current) return; setItens(d.itens); setSemRede(d.offline); }); }, []);
+  const escolherMercado = (loja) => { mercadoRef.current = loja; setMercado(loja); gravarMercado(loja); carregar(); };
   useEffect(() => {
     carregar();
     window.addEventListener('online', carregar);
@@ -789,11 +803,12 @@ function Lista({ go, back, destaque }) {
     // não-peso → PREÇO DO PACOTE pago (preco_pago) × quantidade; €/base só p/ peso (coerente c/ precoLista)
     return a + (Number(b.preco_pago ?? b.preco_mercado ?? b.melhor_preco ?? b.preco_ref) || 0) * (b.quantidade || 1);
   }, 0);
+  const semPrecoLa = ativos.filter((i) => !i._otimista && !precoOuNada(i)).length;
   // Adicionar: numa só ida quando há rede e nada pendente (o /lote devolve a lista já com preços);
   // senão entra na fila offline e aparece na mesma.
   async function juntarNaLista(produtos) {
     if (await despachar()) {
-      try { const r = await adicionarListaLote(produtos); if (r?.itens) { setItens(r.itens); return; } }
+      try { const m = mercado; const r = await adicionarListaLote(produtos, m || undefined, !!m); if (r?.itens && m === mercadoRef.current) { setItens(r.itens); return; } }
       catch (e) { if (/\s4\d\d$/.test(e?.message || '')) { setAviso(t('lista.falhaAdicionar')); carregar(); return; } await juntarFila(produtos); }
     } else await juntarFila(produtos);
     carregar();
@@ -955,7 +970,7 @@ function Lista({ go, back, destaque }) {
     <>
       <Ctop title={t('lista.minha')} back onBack={back} action={ativos.length > 0 && <span className="lista-n">{t('lista.nProdutos', { n: ativos.length })}</span>} />
       <div className="scrollarea">
-        {ativos.length > 0 && <OndeIr itens={ativos} />}
+        {itens && <OndeIr itens={ativos} mercado={mercado} onMercado={escolherMercado} />}
         {itens == null ? <p className="empty">…</p> : ativos.length === 0 && carrinho.length === 0 ? <EstadoVazioHabituais onAdd={addNome} onTodos={addTodosHabituais} />
           : (<div className="folha">
             {grupos.map((g) => (
@@ -971,7 +986,8 @@ function Lista({ go, back, destaque }) {
                 ))}
               </React.Fragment>
             ))}
-            {total > 0 && <div className="folha-tot"><span>{t('lista.total')}</span><b>{eur(total)}</b></div>}
+            {total > 0 && <div className="folha-tot"><span>{mercado ? t('lista.totalEm', { loja: mercado }) : t('lista.total')}</span><b>{eur(total)}</b></div>}
+            {mercado && semPrecoLa > 0 && <div className="folha-nota">{t('lista.semPrecoLa', { n: semPrecoLa })}</div>}
             {carrinho.length > 0 && (<>
               <div className="sec boughtsec"><span>{t('lista.noCarrinho', { n: carrinho.length })}</span><button onClick={tirarRiscados}>{t('lista.tirarRiscados')}</button></div>
               {carrinho.map((it) => (
@@ -1030,7 +1046,7 @@ function Lista({ go, back, destaque }) {
             : <button type="button" className={`lp-mic ${gravando ? 'rec' : ''}`} aria-label={t('lista.ditar')} disabled={proc} onClick={alternarVoz}>{proc ? <span className="jc-spin" /> : <Ico name={gravando ? 'check' : 'mic'} size={27} stroke={2.2} color="#f4fff0" />}</button>}
         </form>
       </div>
-      {itemAberto && <ItemSheet it={itemAberto} onFechar={() => setAberto(null)} onDelta={delta} onDeltaMedida={deltaMedida} onLevar={levar}
+      {itemAberto && <ItemSheet it={itemAberto} mercado={mercado} onFechar={() => setAberto(null)} onDelta={delta} onDeltaMedida={deltaMedida} onLevar={levar}
         onFormas={(x) => { setAberto(null); setVariantesItem(x); }} onRemover={remover} />}
       {habAberto && <HabituaisSheet onFechar={() => setHabAberto(false)} onAdd={addNome} />}
       {variantesItem && <VariantesSheet it={variantesItem} onFechar={() => setVariantesItem(null)} onEscolher={(v) => escolherVariante(variantesItem, v)} />}
@@ -1040,7 +1056,7 @@ function Lista({ go, back, destaque }) {
 
 // ONDE IR HOJE? — com esta lista, que mercado compensa (backend normaliza/ondeIr.js: talões da casa +
 // promoções em vigor, nunca o preço de catálogo). Faixa na lista → folha com a comparação.
-function OndeIr({ itens }) {
+function OndeIr({ itens, mercado, onMercado }) {
   const [r, setR] = useState(null); const [aberto, setAberto] = useState(false);
   // só volta a perguntar quando muda o que se compra, e depois de a lista sossegar
   const chave = itens.filter((i) => !i._otimista).map((i) => `${i.id}:${i.nome}:${i.quantidade}:${i.qtd_medida || ''}`).sort().join('|');
@@ -1049,26 +1065,42 @@ function OndeIr({ itens }) {
     const tm = setTimeout(() => ondeIrLista().then((d) => vivo && setR(d)).catch(() => vivo && setR((x) => x || { mercados: [] })), 900);
     return () => { vivo = false; clearTimeout(tm); };
   }, [chave]);
-  if (r && !r.mercados.length) return null; // sem rede ou poucos produtos conhecidos: não aconselha
-  const m = r?.mercados[0];
+  const ativas = r?.ativas || [];
+  // sem rede ou poucos produtos conhecidos não aconselha, mas dá para escolher (ou largar) o mercado
+  if (!mercado && r && !ativas.length) return null;
+  const m = r?.mercados[0], escolher = (loja) => { setAberto(false); onMercado(loja); };
+  const folha = aberto && createPortal(<OndeIrSheet r={r || { mercados: [], sem_dados: [] }} ativas={ativas} mercado={mercado} onEscolher={escolher} onFechar={() => setAberto(false)} />, document.querySelector('.v2'));
+  const vistos = itens.filter((i) => i.la !== undefined);
+  if (mercado) return (
+    <>
+      <button className="irfaixa" onClick={() => setAberto(true)}>
+        <LojaLogo nome={mercado} size={34} />
+        <span className="ir-t"><small>{t('ir.para')}</small><b>{mercado}</b>
+          {vistos.length > 0 && <small>{t('ir.linha', { tem: vistos.filter((i) => i.la).length, n: vistos.length })}</small>}</span>
+        <span className="ir-troca">{t('ir.trocar')}</span>
+      </button>
+      {folha}
+    </>
+  );
   return (
     <>
-      <button className="irfaixa" disabled={!m} onClick={() => setAberto(true)}>
-        {m ? <span className="ir-logos"><LojaLogo nome={m.loja} size={30} />{r.empate && <LojaLogo nome={r.empate} size={30} />}</span> : <span className="jc-spin" />}
+      <button className="irfaixa" disabled={!r} onClick={() => setAberto(true)}>
+        {m ? <span className="ir-logos"><LojaLogo nome={m.loja} size={30} />{r.empate && <LojaLogo nome={r.empate} size={30} />}</span> : r ? <span className="ir-logos">{ativas.slice(0, 3).map((l) => <LojaLogo key={l} nome={l} size={30} />)}</span> : <span className="jc-spin" />}
         <span className="ir-t"><small>{t('ir.titulo')}</small>
-          <b>{m ? t(r.empate ? 'ir.empate' : 'ir.chamada', { loja: m.loja, outra: r.empate }) : t('ir.calculando')}</b></span>
+          <b>{m ? t(r.empate ? 'ir.empate' : 'ir.chamada', { loja: m.loja, outra: r.empate }) : t(r ? 'ir.semConselho' : 'ir.calculando')}</b></span>
         {m && <strong>{eur(m.total)}</strong>}
-        {m && <i><Ico name="chevron" size={18} stroke={2.6} /></i>}
+        {r && <i><Ico name="chevron" size={18} stroke={2.6} /></i>}
       </button>
-      {aberto && m && createPortal(<OndeIrSheet r={r} onFechar={() => setAberto(false)} />, document.querySelector('.v2'))}
+      {folha}
     </>
   );
 }
-function OndeIrSheet({ r, onFechar }) {
-  const [sel, setSel] = useState(r.mercados[0].loja);
-  const m = r.mercados.find((x) => x.loja === sel) || r.mercados[0];
+function OndeIrSheet({ r, ativas, mercado, onEscolher, onFechar }) {
+  const outras = [...new Set([...ativas, ...(mercado ? [mercado] : [])])].filter((l) => !r.mercados.some((x) => x.loja === l));
+  const [sel, setSel] = useState(mercado || r.mercados[0]?.loja || outras[0]);
+  const m = r.mercados.find((x) => x.loja === sel); // undefined: mercado da casa sem nada desta lista
   const n = r.com_dados, d = r.dupla;
-  const la = m.itens.filter((x) => !x.falta), fora = m.itens.filter((x) => x.falta);
+  const la = m ? m.itens.filter((x) => !x.falta) : [], fora = m ? m.itens.filter((x) => x.falta) : [];
   const nota = (x) => (x.promo ? t('ir.promo', { ate: String(x.promo.ate).slice(5, 10).split('-').reverse().join('/') })
     : !x.compara ? t('ir.naoCompara') : Math.abs(x.custo - x.habitual) >= 0.05 ? t('ir.costuma', { v: eur(x.habitual) }) : null);
   return (
@@ -1078,20 +1110,24 @@ function OndeIrSheet({ r, onFechar }) {
         <div className="sheet-body">
           <div className="ir-loja">
             <div className="ir-toldo" />
-            <div className="ir-cab"><LojaLogo nome={m.loja} size={58} /><div><b>{m.loja}</b><span><strong>{eur(m.total)}</strong> {t('ir.estimado')}</span></div></div>
-            <div className="ir-nums"><span><b>{m.tem}</b>/{n} {t('ir.tem')}</span><span><b>{m.mais_barato}</b> {t('ir.barato')}</span></div>
+            <div className="ir-cab"><LojaLogo nome={sel} size={58} /><div><b>{sel}</b>{m && <span><strong>{eur(m.total)}</strong> {t('ir.estimado')}</span>}</div></div>
+            {m && <div className="ir-nums"><span><b>{m.tem}</b>/{n} {t('ir.tem')}</span><span><b>{m.mais_barato}</b> {t('ir.barato')}</span></div>}
+            {sel === mercado ? <button className="ir-vai volta" onClick={() => onEscolher(null)}>{t('ir.voltar')}</button>
+              : <><button className="ir-vai" onClick={() => onEscolher(sel)}>{t('ir.escolher', { loja: sel })}</button><p>{t('ir.escolherNota')}</p></>}
             {r.empate && m === r.mercados[0] && <p>{t('ir.empateNota')}</p>}
           </div>
           <div className="sec">{t('ir.outros')}</div>
           <div className="ir-lista">{r.mercados.map((x) => (
-            <button key={x.loja} className={x.loja === m.loja ? 'on' : ''} aria-pressed={x.loja === m.loja} onClick={() => setSel(x.loja)}>
+            <button key={x.loja} className={x.loja === sel ? 'on' : ''} aria-pressed={x.loja === sel} onClick={() => setSel(x.loja)}>
               <LojaLogo nome={x.loja} size={32} />
               <span className="ir-b"><b>{x.loja}</b><span className="ir-barra"><em style={{ width: `${(x.tem / n) * 100}%` }} /></span><small>{t('ir.linha', { tem: x.tem, n })}</small></span>
               <strong>{eur(x.total)}</strong>
-            </button>))}</div>
+            </button>))}
+            {outras.map((l) => <button key={l} className={l === sel ? 'on' : ''} aria-pressed={l === sel} onClick={() => setSel(l)}><LojaLogo nome={l} size={32} /><span className="ir-b"><b>{l}</b></span></button>)}</div>
+          {!r.mercados.length && <p className="ir-nota">{t('ir.pouco')}</p>}
           {d && <div className="ir-dupla"><span className="ir-logos">{d.lojas.map((l) => <LojaLogo key={l} nome={l} size={34} />)}</span>
             <div><b>{t('ir.dupla', { a: d.lojas[0], b: d.lojas[1] })}</b><span>{[d.poupa > 0.05 && t('ir.duplaPoupa', { v: eur(d.poupa) }), d.a_mais > 0 && t('ir.duplaMais', { n: d.a_mais })].filter(Boolean).join(' · ')}</span></div></div>}
-          <div className="sec">{t('ir.noMercado', { loja: m.loja })}</div>
+          {m && <><div className="sec">{t('ir.noMercado', { loja: m.loja })}</div>
           <div className="papel"><div className="papel-in">
             {la.map((x) => <div className="lc" key={x.id}><span className="lc-t"><b>{nomeTalao(x.nome)}</b>{nota(x) && <span className={x.promo ? 'pr' : ''}>{nota(x)}</span>}</span><i className="lc-p" /><span className="lc-v">{eur(x.custo)}</span></div>)}
             {fora.length > 0 && <div className="ir-fora">{t('ir.faltam')}</div>}
@@ -1099,7 +1135,7 @@ function OndeIrSheet({ r, onFechar }) {
             <div className="papel-tot"><span>{t('ir.estimado')}</span><b>{eur(m.total)}</b></div>
           </div></div>
           {r.sem_dados.length > 0 && <p className="ir-nota">{t('ir.semDados', { nomes: r.sem_dados.map(nomeTalao).join(', ') })}</p>}
-          <p className="ir-nota">{t('ir.nota')}</p>
+          <p className="ir-nota">{t('ir.nota')}</p></>}
         </div>
       </div>
     </div>

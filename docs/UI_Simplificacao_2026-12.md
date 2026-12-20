@@ -94,6 +94,16 @@ apresentação". Cabiam 3 produtos na tela; agora cabem 7 (mesmo telefone simula
 
 Código em `AppV2.jsx`: `Lista`, `ItemLista`, `ItemSheet`. Desfazer: `repor` em `v2/listaFila.js`.
 
+## Lista feita para um mercado (2026-12-20, dono)
+
+Pedido: "permite a escolha do mercado como opcional, por exemplo hoje a Sue quer ir ao Continente".
+Tocar na faixa "Onde ir hoje?" → escolher o mercado → "Fazer a lista para o…". Fotos: `docs/ui/v2_2026-12-20_mercado/`.
+
+- Cada linha mostra o produto que a casa compra lá (nome, marca, tamanho), o preço e a promoção **só desse mercado**.
+- "sem compra lá" = a casa não comprou lá nos últimos 12 meses; **não** quer dizer que o mercado não tenha.
+- Vale só hoje e só neste telefone (`v2/mercadoDoDia.js`): não muda a lista dos outros. "trocar" volta ao normal.
+- Código: `soDoMercado` em `routes/lista.js`, `normaliza/comprasNoMercado.js`.
+
 ## Início sem saudação (2026-12-19, dono)
 
 Saiu "Olá, {nome} / vamos às compras?" do topo do Início. A faixa de título saiu por inteiro (gastava ~60 px): o avatar com a inicial fica no canto direito do topo da prancheta e abre o menu da conta (perfil de saúde, país, versão, sair). Para trazer de volta: `Ctop` aceita `title` e `sub`; textos antigos `inicio.ola` / `inicio.sub` no git.
