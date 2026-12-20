@@ -202,7 +202,7 @@ const FONTES = {
       let niveis = [];
       const bi = html.search(/class="breadcrumbs"/);
       if (bi >= 0) {
-        niveis = [...html.slice(bi, bi + 8000).matchAll(/itemprop="name"[^>]*>([^<]{1,80})<\/span>/gi)]
+        niveis = [...html.slice(bi, bi + 8000).matchAll(/itemprop="name"[^>]*>([^<]{1,300})<\/span>/gi)] // o nome vem rodeado de ~60 espaços
           .map((m) => decode(m[1])).filter(Boolean)
           .filter((t) => !/^(p[aá]gina inicial|in[ií]cio|home)$/i.test(t));
       }

@@ -67,4 +67,12 @@ const mesmoCorte = (pedido, produto) => {
   const a = base(pedido), b = base(produto);
   return !LEGUME.test(a) || !RALADO.test(b) || RALADO.test(a);
 };
-export const mesmoPedido = (pedido, produto) => mesmoCafe(pedido, produto) && mesmoPorte(pedido, produto) && mesmoCorte(pedido, produto);
+
+// Aves: "Peito de peru" é o do talho, em bife; o fatiado de charcutaria pede-se como fatiado (dono, 2026-12-20).
+const AVE = /^(?:peitos?|bifes?|bifinhos?|lombinhos?) (?:de |do )?(?:peito de )?(?:peru|frango)\b/;
+const FIAMBRE = /\b(?:fatiad[oa]s?|fatias|fiambre|forno|fumad[oa]|braseado)\b/;
+const mesmaAve = (pedido, produto) => {
+  const a = base(pedido), b = base(produto);
+  return !AVE.test(a) || !FIAMBRE.test(b) || FIAMBRE.test(a);
+};
+export const mesmoPedido = (pedido, produto) => mesmaAve(pedido, produto) && mesmoCafe(pedido, produto) && mesmoPorte(pedido, produto) && mesmoCorte(pedido, produto);

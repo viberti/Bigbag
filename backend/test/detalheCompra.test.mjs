@@ -62,3 +62,8 @@ test('padaria: o pacote pequeno só conta para quem o pede', () => {
     ['croissant', 'Croissant de Manteiga', true], ['croissant pequeno', 'Croissant Pequeno Industrializado', true], ['mini croissant', 'Mini Croissant de Manteiga', true],
     ['salsichas', 'Mini-Salsichas', true], ['café', 'Café em Cápsulas', false], ['café', 'Café Moído', true]]) assert.equal(mesmoPedido(p, d), r, `${p} / ${d}`);
 });
+
+test('peito de peru é o do talho; o fatiado só para quem pede fatiado', () => {
+  assert.equal(doMesmoTipo('Peito de peru', [{ nome: 'Peito de Peru' }, { nome: 'Peito de Peru Fatiado' }, { nome: 'Peito de Peru ao Forno a Lenha' }]).length, 1);
+  assert.equal(doMesmoTipo('Peito de peru fatiado', [{ nome: 'Peito de Peru Fatiado' }]).length, 1);
+});

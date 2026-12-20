@@ -118,7 +118,7 @@ export const MAX_DESVIO_KG = 1.9;
 export function kgNaLoja(nome, grupo, linhas, pagoKg) {
   if (!SEM_ESTIMATIVA.has(grupo)) return null;
   const v = mediana(doMesmoTipo(nome, linhas).filter((l) => l.unidade_base === 'kg' && Number(l.ppb) > 0 && (!l.marca || daPropria(l))
-    && grupoDoCorredor(l.path) === grupo).map((l) => Number(l.ppb)), 1);
+    && (grupoDoCorredor(l.path) ?? grupoDeNome(l.nome)) === grupo).map((l) => Number(l.ppb)), 1);
   return v && Math.max(v.preco / pagoKg, pagoKg / v.preco) <= MAX_DESVIO_KG ? v : null;
 }
 export async function precoKgDaLoja(pool, it, pais, fontes, pagoKg) {
