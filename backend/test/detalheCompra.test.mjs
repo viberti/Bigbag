@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { detalheDe, comDetalhe, mesmoDetalhe } from '../src/normaliza/detalheCompra.js';
 import { semDetalheNaLista } from '../src/nomeGeral.js';
+import { recentesPorPedido } from '../src/routes/lista.js';
 import { indiceDaCasa, candidatosDaCasa } from '../src/normaliza/produtosDaCasa.js';
 
 test('lê a classe do ovo, as folhas do papel e a % de cacau', () => {
@@ -30,4 +31,10 @@ test('na lista o pedido é um só; outro produto fica', () => {
     assert.equal(semDetalheNaLista(a), b);
   for (const n of ['Café em Cápsulas', 'Café Descafeinado Moído', 'Café Solúvel Descafeinado', 'Chocolate Culinário 70%', 'Chocolate Fundir Negro', 'Ovo Líquido', 'Papel de Alumínio', 'Massa com Ovo', 'Ovos'])
     assert.equal(semDetalheNaLista(n), n);
+});
+test('preço: variantes do mesmo pedido partilham as 3 compras mais recentes; outro produto tem as suas', () => {
+  const nomes = { 1: 'Ovos Classe M', 2: 'Ovos Classe M/L', 3: 'Azeite' };
+  const l = (sku_id, data) => ({ sku_id, data });
+  const r = recentesPorPedido([l(1, '2026-12-15'), l(1, '2026-12-02'), l(1, '2026-11-18'), l(2, '2026-06-22'), l(3, '2026-01-02')], (id) => nomes[id]);
+  assert.deepEqual(r.map((x) => x.data), ['2026-12-15', '2026-12-02', '2026-11-18', '2026-01-02']);
 });

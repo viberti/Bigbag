@@ -1,7 +1,7 @@
 // Identificar/enriquecer um produto: o utilizador envia FOTOS dos rótulos + (op.)
 // o EAN. Corre o VLM sobre as fotos E consulta o OFF pelo EAN, guarda e devolve
 // AMBOS — em ambiente de teste, para ver o que se obtém de cada fonte.
-import { formaLista } from '../nomeGeral.js';
+import { formaLista, semDetalheNaLista } from '../nomeGeral.js';
 import { juntarSugestoes } from '../sugestoesCasa.js';
 import { Router } from 'express';
 import multer from 'multer';
@@ -1165,7 +1165,7 @@ produtoRouter.get('/autocomplete', requireAuth, async (req, res) => {
     // O que a casa ESCREVEU fica exatamente como escreveu ("Pao shape" não pode virar "Pão").
     const casaGeral = [];
     for (const c of casa) casaGeral.push(Number(c.so_scan) ? { ...c, nome: await formaLista(getPool(), c.nome) } : c);
-    res.json({ sugestoes: juntarSugestoes(casaGeral, catalogo) });
+    res.json({ sugestoes: juntarSugestoes(casaGeral, catalogo.map((s) => (s.generico ? { ...s, nome: semDetalheNaLista(s.nome) } : s))) });
   } catch (e) {
     console.error('[produto/autocomplete] erro:', e.message);
     res.json({ sugestoes: [] });
