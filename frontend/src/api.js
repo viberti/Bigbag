@@ -446,7 +446,8 @@ export async function sugestoesLista() {
 export async function promocoesCasa() {
   const r = await call('/api/lista/promocoes');
   if (!r.ok) throw new Error(`promocoes ${r.status}`);
-  return (await r.json()).promocoes || [];
+  const { promocoes = [], paradas = [] } = await r.json(); // paradas = lojas sem leitura recente
+  return { promocoes, paradas };
 }
 // Conselho: a que mercado ir com esta lista (talões da casa + promoções em vigor).
 export async function ondeIrLista() {

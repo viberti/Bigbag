@@ -193,6 +193,7 @@ const STRINGS = {
     'promo.todas': 'Todas',
     'promo.juntar': 'Pôr {nome} na lista',
     'promo.naLista': '{nome} já está na lista',
+    'promo.parada': '{loja}: promoções sem atualizar desde {dia}',
     'promo.vazio': 'Nenhuma promoção mais barata do que você costuma pagar.',
     'lista.opcoes': '{n|opção|opções}',
     'lista.costuma': 'costuma levar {n}',

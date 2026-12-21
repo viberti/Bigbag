@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { promoServe, melhorPromo, promocoesDaCasa, marcaNoInicio } from '../src/normaliza/promocoesLista.js';
+import { promoServe, melhorPromo, promocoesDaCasa, marcaNoInicio, lojasParadas } from '../src/normaliza/promocoesLista.js';
 import { promoTxt } from '../../frontend/src/listaFormato.js';
 
 const HOJE = '2026-12-16';
@@ -63,4 +63,15 @@ test('a palavra do produto não é marca: "Laranja Nacional" continua laranja', 
   assert.equal(marcaNoInicio('Laranja Nacional', 'Laranja'), false);
   assert.equal(marcaNoInicio('Nova Açores Leite Meio Gordo', 'Nova Açores'), true);
   assert.equal(marcaNoInicio('Maçã Fuji Nacional', 'Fuji'), false);
+});
+
+test('avisa quando a leitura de uma loja parou, no ritmo de cada uma', () => {
+  const L = (fonte, dia, n) => ({ fonte, dia, n });
+  const todas = [L('lidl', '2026-12-16', 237), L('aldi', '2026-12-14', 157), L('pingodoce', '2026-12-16', 4682), L('continente', '2026-12-19', 60)];
+  assert.deepEqual(lojasParadas(todas, '2026-12-18'), []); // 2 dias de Lidl: ainda não
+  assert.deepEqual(lojasParadas(todas, '2026-12-19'), [{ loja: 'Lidl', desde: '2026-12-16' }]);
+  // meia dúzia de linhas não é uma leitura completa
+  assert.deepEqual(lojasParadas([...todas, L('lidl', '2026-12-19', 6)], '2026-12-19'), [{ loja: 'Lidl', desde: '2026-12-16' }]);
+  assert.deepEqual(lojasParadas(todas, '2026-12-25').map((x) => x.loja), ['Lidl', 'Aldi', 'Pingo Doce', 'Continente']);
+  assert.deepEqual(lojasParadas([L('lidl', '2026-12-10', 5)], '2026-12-19'), [{ loja: 'Lidl', desde: '2026-12-10' }]);
 });

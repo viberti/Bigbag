@@ -22,7 +22,7 @@ import { pecasDaLinha } from '../normaliza/formato.js';
 import { aplicarPrecoCatalogo, aplicarSeccaoCatalogo, catalogoDoMercado, precoKgDaLoja } from '../normaliza/referenciaCatalogo.js';
 import { ondeIr, REGRAS as REGRAS_IR } from '../normaliza/ondeIr.js';
 import { compraNoMercado, mesmoProduto, MESES as MESES_MERCADO } from '../normaliza/comprasNoMercado.js';
-import { aplicarPromocoes, promocoesCompradas, promocoesPorLoja, versaoPromocoes } from '../normaliza/promocoesLista.js';
+import { aplicarPromocoes, promocoesCompradas, promocoesParadas, promocoesPorLoja, versaoPromocoes } from '../normaliza/promocoesLista.js';
 import { aplicarCupons, versaoCupons } from '../normaliza/cuponsLista.js';
 import { pesoPelaImagem, versaoPesoImg } from '../ingest/pesoImagem.js';
 import { chatCompletion } from '../openrouter.js';
@@ -908,7 +908,9 @@ listaRouter.get('/habituais', async (req, res) => {
 // Promoções (Aldi, Lidl, Pingo Doce, Continente) de produtos que a casa já comprou, de qualquer marca → ícone na página inicial.
 listaRouter.get('/promocoes', async (req, res) => {
   try {
-    res.json({ promocoes: (req.user?.pais || 'PT') === 'PT' ? await promocoesCompradas(getPool(), nomeGeral) : [] });
+    if ((req.user?.pais || 'PT') !== 'PT') return res.json({ promocoes: [], paradas: [] });
+    const [promocoes, paradas] = await Promise.all([promocoesCompradas(getPool(), nomeGeral), promocoesParadas(getPool())]);
+    res.json({ promocoes, paradas });
   } catch (e) {
     console.error('[lista/promocoes] erro:', e.message);
     res.status(500).json({ erro: 'Falha a carregar as promoções' });

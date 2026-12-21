@@ -17,6 +17,14 @@ export const MAX_DURACAO = 45;    // "promoção" de meses é o preço normal da
 const MENOS = 0.02;               // sai pelo menos 2% mais barato do que a casa paga (22,11 contra 22,14 é o mesmo preço)
 const MEDIDA_ERRADA = 0.2;        // 5 vezes mais barato: as medidas não são a mesma (fio dentário: 75 m contra 1 embalagem)
 const CADEIA = { aldi: 'Aldi', lidl: 'Lidl', pingodoce: 'Pingo Doce', continente: 'Continente' };
+// LEITURA PARADA: dias sem leitura completa até avisar (o ritmo do cron de cada loja + folga) e quantas linhas
+// fazem uma leitura completa. Em dez/2026 o Lidl falhou 4 dias e ninguém soube. Revisão: 2026-12-21, dono.
+export const LEITURA = {
+  lidl: { dias: 2, minimo: 100 },       // diária
+  aldi: { dias: 8, minimo: 50 },        // segundas
+  pingodoce: { dias: 8, minimo: 500 },  // quartas
+  continente: { dias: 4, minimo: 20 },  // todas as noites, poucas de cada vez; promoções terças e sextas
+};
 // "com X" muda o produto (lixívia com detergente, pão com chouriço); "sem grainha/pele/espinha" não.
 const OUTRO_PRODUTO = /\b(com|sem(?! (?:grainha|pele|espinha|osso))|forma|queijo|chourico|detergente|preta|ralad[oa]s?|condensado|evaporado|po|vegetal|culinaria|bebe|infantil|solave[il]|soluvel|liquid[oa]s?|panad[oa]s?|recheado?a?s?|recheio|aromatizad[oa]s?|pre|cozid[oa]s?|frit[oa]s?|assad[oa]s?|fumad[oa]s?|congelad[oa]s?|mini|gato|cao|capsulas?|cevada|doce|biscoitos?|zero|light|biologic[oa]s?|bio|integral|sabor|para|molho|desfiad[oa]|preparad[oa]|especiarias|amido|tonica|creme|amendoim|achocolatad[oa]s?|proteinas?|proteic[oa]s?|chips|pedacos|crin(?:c)?kle|hamburguer|humid[oa]s?|passas?|torradas?|brioche|lo|rei|tudo|burrata|fuba|temperad[oa]s?)\b/g;
 
@@ -98,6 +106,20 @@ export function melhorPromo(item, promos, hoje) {
   boas.sort((a, b) => (a.unidade_base && a.unidade_base === b.unidade_base && a.preco_por_base > 0 && b.preco_por_base > 0 ? a.preco_por_base - b.preco_por_base : 0)
     || a.preco / a.preco_normal - b.preco / b.preco_normal || a.valido_de.localeCompare(b.valido_de));
   return boas[0] ? paraMostrar(boas[0], hoje) : null;
+}
+
+// Puro: lojas cujas promoções estão sem atualizar. `leituras` = [{ fonte, dia: 'AAAA-MM-DD', n }]
+export function lojasParadas(leituras, hoje) {
+  return Object.entries(LEITURA).flatMap(([fonte, { dias: max, minimo }]) => {
+    const minhas = leituras.filter((l) => l.fonte === fonte).sort((a, b) => b.dia.localeCompare(a.dia));
+    const ultima = minhas.find((l) => Number(l.n) >= minimo) || minhas[minhas.length - 1];
+    return ultima && dias(ultima.dia, hoje) > max ? [{ loja: CADEIA[fonte], desde: ultima.dia }] : [];
+  });
+}
+export async function promocoesParadas(pool) {
+  const { dia } = await promocoesAtuais(pool);
+  const [l] = await pool.query("SELECT fonte, DATE_FORMAT(visto_em, '%Y-%m-%d') AS dia, COUNT(*) AS n FROM catalogo_preco_datado GROUP BY 1, 2");
+  return lojasParadas(l, dia);
 }
 
 let _cache = null; // { em, dia, promos, versao }

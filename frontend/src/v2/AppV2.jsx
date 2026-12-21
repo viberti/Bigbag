@@ -340,17 +340,18 @@ function Shell({ nome, onSair, pais }) {
 }
 
 /* ── INÍCIO ──────────────────────────────────────────────────────────────── */
-let _promos = []; // última resposta: o cartão não pisca ao voltar ao Início
+let _promos = []; let _paradas = []; // última resposta: o cartão não pisca ao voltar ao Início
 // Cada parte do Início tem a forma do que é (dono, 2026-12-17: "são todos cards, fica monótono"):
 // a lista é uma prancheta, as promoções são etiquetas de preço, as compras são um talão.
 function Home({ go, user, abrirConta }) {
   const [promos, setPromos] = useState(_promos);
+  const [paradas, setParadas] = useState(_paradas);
   const [itens, setItens] = useState(null);
   const [notas, setNotas] = useState(notasGuardadas); // a última conhecida aparece já
   useEffect(() => {
     obterLista().then((d) => setItens((d.itens || []).filter((i) => i.estado !== 'carrinho'))).catch(() => setItens(null));
     atualizarNotas().then(setNotas).catch(() => setNotas((ns) => ns || []));
-    promocoesCasa().then((p) => { _promos = p; setPromos(p); }).catch(() => {});
+    promocoesCasa().then((d) => { _promos = d.promocoes; _paradas = d.paradas; setPromos(_promos); setParadas(_paradas); }).catch(() => {});
   }, []);
   const n = itens?.length;
   // a lista fica com a altura que sobra do resto do Início (~430px; linha = 32px)
@@ -358,7 +359,7 @@ function Home({ go, user, abrirConta }) {
   const aVista = n > linhas ? itens.slice(0, linhas - 1) : itens || []; // a última linha do papel diz quantos faltam
   // uma etiqueta por tipo de produto, só o que já vale hoje
   const etiquetas = promos.filter((p, i) => !p.comeca_depois && promos.findIndex((x) => !x.comeca_depois && x.compramos === p.compramos) === i).slice(0, 8);
-  const verPromos = () => go('promocoes', { promos });
+  const verPromos = () => go('promocoes', { promos, paradas });
   return (
     <>
       <div className="scrollarea inicio">
@@ -390,6 +391,7 @@ function Home({ go, user, abrirConta }) {
               </button>); })}
           </div>
         </>)}
+        <PromosParadas paradas={paradas} />
         <div className="clabel-row"><span className="clabel">{t('inicio.mes')}</span><button className="ini-ver" onClick={() => go('notas')}>{t('inicio.verTudo')}</button></div>
         {notas == null ? <p className="empty">…</p> : notas.length === 0 ? <p className="empty">{t('inicio.semCompras')}</p> : <MesCompras notas={notas} onClick={() => go('notas')} />}
       </div>
@@ -459,7 +461,12 @@ function Mais({ go, user, abrirConta }) {
 }
 
 /* ── PROMOÇÕES do que a casa já comprou (qualquer marca) ─ */
-function Promocoes({ back, promos = [] }) {
+// loja cuja leitura falha há dias: sem isto, as promoções dela somem e parece que não há nenhuma
+function PromosParadas({ paradas }) {
+  return paradas.map((p) => <p className="promo-parada" key={p.loja}>{t('promo.parada', { loja: p.loja, dia: p.desde.slice(5).split('-').reverse().join('/') })}</p>);
+}
+
+function Promocoes({ back, promos = [], paradas = [] }) {
   const [naLista, setNaLista] = useState(() => new Set());
   const [loja, setLoja] = useState(null);
   const chave = (s) => normCat(s).trim();
@@ -485,6 +492,7 @@ function Promocoes({ back, promos = [] }) {
     <>
       <Ctop title={t('promo.titulo')} sub={t('promo.sub')} back onBack={back} />
       <div className="scrollarea">
+        <PromosParadas paradas={paradas} />
         {!promos.length && <p className="empty">{t('promo.vazio')}</p>}
         {lojas.length > 1 && <div className="promo-lojas">{[null, ...lojas].map((l) => (
           <button key={l || 'todas'} className={loja === l ? 'on' : ''} aria-pressed={loja === l} onClick={() => setLoja(l)}>{l || t('promo.todas')}</button>))}</div>}
