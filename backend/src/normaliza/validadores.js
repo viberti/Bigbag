@@ -93,3 +93,14 @@ export function nutricaoPlausivel(n) {
   if (!n || typeof n !== 'object') return false;
   return problemasNutricao(n).length === 0;
 }
+
+// Completa SÓ os hidratos em falta com os de outra leitura do MESMO produto (ex.: off_full), e só quando as calorias
+// das duas batem (≤5% ou 5 kcal: mesma receita, mesma base por 100 g) e o conjunto fica plausível. Senão devolve igual.
+export function completarHidratos(n, outra) {
+  if (!n || n.hidratos != null || outra?.hidratos == null || outra.energia_kcal == null) return n;
+  const kcal = Number(n.energia_kcal);
+  if (!(kcal > 0) || Math.abs(Number(outra.energia_kcal) - kcal) > Math.max(5, 0.05 * kcal)) return n;
+  const hidratos = Math.round(Number(outra.hidratos) * 100) / 100;
+  const nova = { ...n, hidratos };
+  return hidratos + 0.5 >= Number(n.acucares ?? 0) && nutricaoPlausivel(nova) ? nova : n;
+}

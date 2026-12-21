@@ -89,3 +89,13 @@ test('problemasNutricao devolve os códigos certos', () => {
   assert.ok(problemasNutricao({ gordura: 5, gordura_saturada: 30 }).includes('saturada>gordura'));
   assert.ok(problemasNutricao({ proteina: -1 }).includes('macro_negativa_ou_>100'));
 });
+
+test('completarHidratos: só preenche o que falta, com calorias iguais e valores plausíveis', async () => {
+  const { completarHidratos } = await import('../src/normaliza/validadores.js');
+  const n = { energia_kcal: 365, gordura: 1.4, acucares: 5.8, proteina: 10, hidratos: null };
+  assert.equal(completarHidratos(n, { energia_kcal: 365, hidratos: 76 }).hidratos, 76);
+  assert.equal(completarHidratos({ ...n, hidratos: 70 }, { energia_kcal: 365, hidratos: 76 }).hidratos, 70);
+  assert.equal(completarHidratos(n, { energia_kcal: 120, hidratos: 25 }).hidratos, null); // outra receita
+  assert.equal(completarHidratos(n, { energia_kcal: 365, hidratos: 2 }).hidratos, null);  // menos que o açúcar
+  assert.equal(completarHidratos(null, { energia_kcal: 365, hidratos: 76 }), null);
+});

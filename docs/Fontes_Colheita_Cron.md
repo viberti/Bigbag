@@ -40,7 +40,7 @@
 
 ## Casos especiais
 - **Nutripédia (PT):** a RECOLHA corre **no PC** (Cloudflare 403 a IPs de datacenter) → produz NDJSON → `scp` p/ `/home/dev/nutripedia.ndjson`; o **carregador** (`carregar_nutripedia.mjs`, agendado Dom) lê-o e faz UPSERT. Sem NDJSON novo, o cron não faz nada.
-- **off_full (~4,5 M OFF):** import MANUAL por `scripts/importar_off_full.mjs` (`baixar` · `carregar` ao lado da atual · `comparar` · `trocar` · `voltar`; ~1 h) (DuckDB do dump CSV); última importação ~15 jun. Re-importar é operação grande à parte, não cron.
+- **off_full (~5 M OFF):** import MANUAL por `scripts/importar_off_full.mjs` (`baixar` · `carregar` ao lado da atual · `comparar` · `trocar` · `voltar`; ~1 h) (DuckDB do dump CSV); última importação 21 dez 2026 (a de 15 jun fica em `off_full_velho` até o dono mandar apagar). Trouxe os hidratos, que faltavam: `scripts/completar_hidratos.mjs` preencheu fichas e `base_local`, e a fusão (`completarHidratos`, `validadores.js`) completa as cópias antigas quando as calorias batem. Re-importar é operação grande à parte, não cron.
 - **Nutrição genérica** (`nutricao_taco` 591, `nutricao_fao` 100, `nutricao_usda` 6 514, `off_produto` 27 k): **referência estática** — carregadas uma vez, não precisam refresh.
 - **ANVISA** (registos): manual (o servidor não alcança a ANVISA → baixar no PC + `scp` + `carregar_anvisa.mjs`).
 - **`ean_lookup`** (lookup EAN→nome/marca/grupo/vertical lido pela **Noteca**): materializado por `build_ean_lookup.mjs` — **cron diário 06:30** (depois das colheitas noturnas). Rebuild numa tabela nova + troca atómica; se a construção encolher >10% aborta e mantém a atual (exit 1 no log `logs/ean_lookup.log`).

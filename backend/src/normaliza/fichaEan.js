@@ -28,7 +28,7 @@
 // `extra` trazidos pelo chamador. Re-fusão barata: fontes_hash no JSON `fusao`.
 import { createHash } from 'crypto';
 import { norm, normAlfa, cortarQuantidadeNome } from './categoria.js';
-import { nutricaoPlausivel } from './validadores.js';
+import { nutricaoPlausivel, completarHidratos } from './validadores.js';
 import { tituloProduto } from './titulo.js';
 import { parseJsonCol } from '../db.js';
 
@@ -395,6 +395,8 @@ export async function fundirFichaEan(pool, ean, { extra = {}, atual = null } = {
   else if (nutCat) { nutricao = nutCat; prov.nutricao = 'catalogo-oficial'; }
   else if (nutOff) { nutricao = nutOff; prov.nutricao = 'off'; }
   else if (nutVlm) { nutricao = nutVlm; prov.nutricao = 'vlm'; nutConfirmada = 0; }
+  // cópias antigas do OFF (off_json, off_produto, mercadona-off) ficaram sem hidratos: vêm do off_full
+  if (!manual.has('nutricao')) nutricao = completarHidratos(nutricao, nutOffFull);
 
   // INGREDIENTES: o mais completo (live e dump do OFF concorrem em separado).
   // O valor JÁ GRAVADO concorre como 'anterior': é assim que a tradução LLM
