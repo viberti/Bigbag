@@ -34,10 +34,14 @@ function correr(cmd, args, opts = {}) {
 const TEXTO = 16000; // coluna TEXT = 65 535 bytes, até 4 por letra; há um produto com "sugar" repetido milhares de vezes
 const txt = (col, n) => `nullif(${n ? `left("${col}",${n})` : `"${col}"`},'')`;
 const g = (col, max = 100) => `CASE WHEN try_cast("${col}" AS DOUBLE) BETWEEN 0 AND ${max} THEN try_cast("${col}" AS DOUBLE) END`;
+// Em dez/2026 `allergens` e `categories` vêm vazios em muitos produtos e o valor está em `*_en` ("milk,nuts,de:hafer").
+// Volta à forma de sempre ("en:milk,en:nuts,de:hafer"): é a que as fichas e os alertas de alergia leem.
+const ALERGENIOS = `nullif(left(array_to_string(list_distinct(list_transform(list_filter(string_split(coalesce(nullif("allergens_en",''),nullif("allergens",''),''),','), x -> trim(x) <> ''),
+    x -> CASE WHEN regexp_matches(trim(x), '^[a-z]{2,3}:') THEN trim(x) ELSE 'en:' || trim(x) END)), ','), ${TEXTO}),'')`;
 const COLUNAS = {
   nome: txt('product_name', 400), generico: txt('generic_name', 300), marca: txt('brands', 300), quantidade: txt('quantity', 120),
-  categoria: txt('categories', TEXTO), categorias_tags: txt('categories_tags', TEXTO), paises_tags: txt('countries_tags', TEXTO),
-  ingredientes: txt('ingredients_text', TEXTO), alergenios: txt('allergens', TEXTO), nutriscore: txt('nutriscore_grade', 8), nova: txt('nova_group', 8),
+  categoria: `coalesce(${txt('categories', TEXTO)}, ${txt('categories_en', TEXTO)})`, categorias_tags: txt('categories_tags', TEXTO), paises_tags: txt('countries_tags', TEXTO),
+  ingredientes: txt('ingredients_text', TEXTO), alergenios: ALERGENIOS, nutriscore: txt('nutriscore_grade', 8), nova: txt('nova_group', 8),
   imagem_url: txt('image_url', 400), imagem_small: txt('image_small_url', 400),
   energia_kcal: g('energy-kcal_100g', 950), gordura: g('fat_100g'), gordura_sat: g('saturated-fat_100g'), hidratos: g('carbohydrates_100g'),
   acucares: g('sugars_100g'), fibra: g('fiber_100g'), proteinas: g('proteins_100g'), sal: g('salt_100g'),
