@@ -271,6 +271,12 @@ export async function consolidarProduto({ itemId, eanQ, skuId: skuParam, pais })
     vlm = fillGaps(vlm, parseJson(r.vlm_json));
     off = fillGaps(off, parseJson(r.off_json));
   }
+  // nutrição corrigida (ou retirada) à mão na ficha: as fontes cruas não a podem repor
+  const nutManual = rows.some((r) => parseJson(r.fusao)?.proveniencia?.nutricao === 'manual');
+  if (nutManual) {
+    if (off) off = { ...off, nutricao_100g: null };
+    if (vlm) vlm = { ...vlm, nutricao_100g: null };
+  }
   // dados diretos da linha (ex.: vindos do catálogo Auchan/Continente, sem JSON) —
   // nome/marca/categoria/tamanho para mostrar mesmo sem OFF/VLM (cervejas, etc.).
   let base = rows.find((r) => r.nome || r.marca)
@@ -310,7 +316,7 @@ export async function consolidarProduto({ itemId, eanQ, skuId: skuParam, pais })
   // NUTRIÇÃO oficial de loja (prioritária sobre OFF). Se o scan não tem nutrição
   // em lado nenhum (nem OFF nem VLM) e o EAN é vendido no CONTINENTE, busca a tabela
   // AO VIVO (separador AJAX) e guarda — senão fica o OFF/VLM/genérico. Lazy + cacheado.
-  if (ean) {
+  if (ean && !nutManual) {
     const temNut = (o) => o?.nutricao_100g && Object.values(o.nutricao_100g).some((v) => v != null);
     const [[c]] = await getPool().query(
       "SELECT nutricao FROM catalogo_produto WHERE ean = ? AND nutricao IS NOT NULL AND JSON_LENGTH(nutricao) > 0 ORDER BY (fonte = 'continente') DESC, (fonte = 'auchan') DESC, id LIMIT 1", [ean]);
