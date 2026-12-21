@@ -23,6 +23,7 @@ import { consultarOuGuardar } from './produto.js';
 import { mestrePorEan } from '../normaliza/mestreEan.js';
 import { tituloProduto } from '../normaliza/titulo.js';
 import { grupoDeNome } from '../normaliza/categoria.js';
+import { podeLigar } from '../normaliza/cadeiasIsoladas.js';
 import { atualizarConteudoFicha } from '../normaliza/conteudo.js';
 import { panoramaDashboard } from '../dashboard.js';
 import { avisosModelos } from '../modelos.js';
@@ -638,11 +639,12 @@ adminRouter.post('/match-eans/gerar', async (req, res) => {
         // apanha. Confiança limitada a média — o operador é o juiz na mesma.
         if (!prop) {
           const b = await buscarCatalogo(pool, it.d, { cadeia: it.cadeia, limiar: 0.55 });
-          if (b?.ean) prop = { ean: b.ean, nome: b.nome, marca: b.marca, fonte: b.fonte, formato: b.formato, preco: b.preco_por_base, confianca: Math.min(0.7, b.score), alternativas: b.alternativas || [] };
+          if (b?.ean && podeLigar(it.cadeia, it.d, b)) prop = { ean: b.ean, nome: b.nome, marca: b.marca, fonte: b.fonte, formato: b.formato, preco: b.preco_por_base, confianca: Math.min(0.7, b.score), alternativas: b.alternativas || [] };
         }
       } else {
         // Outras cadeias: porta de marca (cross-cadeia só com marca nacional explícita).
-        const cand = await candidatosCatalogo(pool, { descricao: it.canon || it.d, marca: it.marca, preco_por_base: it.ppb });
+        const cand = (await candidatosCatalogo(pool, { descricao: it.canon || it.d, marca: it.marca, preco_por_base: it.ppb }))
+          .filter((c) => podeLigar(it.cadeia, it.d, c));
         const top = cand[0];
         if (top && top.score >= 0.4) prop = { ...top, confianca: top.score, alternativas: cand.slice(1, 4) };
       }
