@@ -117,13 +117,19 @@ export async function promocoesAtuais(pool) {
   _cache.versao = `${hoje}:${promos.length}:${promos.reduce((s, p) => s + Number(p.preco) * 100, 0).toFixed(0)}`;
   return _cache;
 }
+// Puro: `marca` abre o nome e o que sobra ainda diz o que o produto é? Em "Laranja Nacional" sobrava "Nacional":
+// a "marca" era o próprio produto.
+export function marcaNoInicio(nome, marca) {
+  if (!norm(nome).startsWith(`${norm(marca)} `)) return false;
+  return grupoDeNome(nome) === GRUPO_OUTROS || grupoDeNome(nomeSemMarca(nome, marca)) !== GRUPO_OUTROS;
+}
 async function arrumarNome(pool, p) {
     if (p.marca === 'Marca Exclusiva ALDI') p.marca = null;
     p.nome = p.nome.replace(/^msc /i, '');
     if (p.marca) return;
     // o Lidl põe a marca no nome ("Nova Açores Leite Meio Gordo"): sem a tirar, o produto seria "Nova"
     const m = (await marcaDeterministica(pool, p.nome).catch(() => null))?.marca;
-    if (m && norm(p.nome).startsWith(`${norm(m)} `)) { p.marca = m; p.nome = nomeSemMarca(p.nome, m); }
+    if (m && marcaNoInicio(p.nome, m)) { p.marca = m; p.nome = nomeSemMarca(p.nome, m); }
 }
 
 // Entra no ETag da lista: folheto novo (ou dia novo) → o telemóvel volta a pedir a lista.

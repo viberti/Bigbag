@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { promoServe, melhorPromo, promocoesDaCasa } from '../src/normaliza/promocoesLista.js';
+import { promoServe, melhorPromo, promocoesDaCasa, marcaNoInicio } from '../src/normaliza/promocoesLista.js';
 import { promoTxt } from '../../frontend/src/listaFormato.js';
 
 const HOJE = '2026-12-16';
@@ -57,4 +57,10 @@ test('página inicial: uma linha por tipo de produto e loja, a mais barata por l
   const vinho = (sku, ppb, x = {}) => P({ fonte: 'pingodoce', sku_fonte: sku, nome: `Vinho Tinto Quinta ${sku}`, formato: '0.75L', unidade_base: 'L', preco: ppb * 0.75, preco_normal: ppb, preco_por_base: ppb, condicao: null, ...x });
   const r = promocoesDaCasa([{ nome: 'Vinho Tinto', grupo: 'bebidas', idas: 1, ppb: 8, unidade_base: 'L' }], [vinho('a', 6), vinho('b', 4), vinho('c', 5), vinho('d', 3, { fonte: 'aldi' })], HOJE);
   assert.deepEqual(r.map((x) => [x.loja, x.por_base, x.mais]).sort(), [['Aldi', 3, 0], ['Pingo Doce', 4, 2]]);
+});
+
+test('a palavra do produto não é marca: "Laranja Nacional" continua laranja', () => {
+  assert.equal(marcaNoInicio('Laranja Nacional', 'Laranja'), false);
+  assert.equal(marcaNoInicio('Nova Açores Leite Meio Gordo', 'Nova Açores'), true);
+  assert.equal(marcaNoInicio('Maçã Fuji Nacional', 'Fuji'), false);
 });
