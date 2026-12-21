@@ -1,8 +1,9 @@
 {
-  "revisto_em": "2026-12-16",
+  "revisto_em": "2026-12-21",
   "dono": "Gustavo",
   "nota": "Lidl PT, pesquisa do próprio site. Categoria = dois níveis de wonCategoryPrimary, sem a raiz. É comida o que está nestes ramos; o campo `category` do site não serve (marca ração e cosmética como Food).",
   "api": "https://www.lidl.pt/q/api/search?assortment=PT&locale=pt_PT&version=2.1.0",
+  "accept": "application/mindshift.search+json;version=2",
   "base": "https://www.lidl.pt",
   "comida": ["Alimentos e quase alimentos", "Vinho, cerveja e bebidas espirituosas"],
   "comida_exceto": ["Produtos para a casa", "Cosmética e higiene pessoal", "Flores e plantas", "Artigos para animais de estimação"]

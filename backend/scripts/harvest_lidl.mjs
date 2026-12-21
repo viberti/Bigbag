@@ -16,8 +16,11 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 async function pagina(offset) {
   for (let t = 0; ; t++) {
     try {
-      const r = await fetch(`${cfg.api}&fetchsize=48&offset=${offset}`, { headers: { 'User-Agent': UA, Accept: 'application/json' }, signal: AbortSignal.timeout(30000) });
-      if (!r.ok) { const e = new Error(`HTTP ${r.status}`); e.recusa = [401, 403, 429].includes(r.status); throw e; }
+      const r = await fetch(`${cfg.api}&fetchsize=48&offset=${offset}`, { headers: { 'User-Agent': UA, Accept: cfg.accept }, signal: AbortSignal.timeout(30000) });
+      if (!r.ok) {
+        const quer = r.headers.get('accept'); // o site diz o formato que aceita: se mudar, vê-se no log
+        const e = new Error(`HTTP ${r.status}${quer && quer !== cfg.accept ? ` (o site pede Accept: ${quer}; rever fontes_lidl.json)` : ''}`); e.recusa = [401, 403, 429].includes(r.status); throw e;
+      }
       return await r.json();
     } catch (e) { if (e.recusa || t >= 2) throw e; await espera(3000 * (t + 1)); }
   }
