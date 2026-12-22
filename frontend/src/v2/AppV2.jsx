@@ -29,7 +29,7 @@ import { t } from '../i18n.js';
 import { posicionarTaloes, semCabecalho } from './talaoPosicao.js';
 import { fichaLocal, sincronizarFichasBulk, registarHitLocal } from '../baseLocal.js';
 import { sincronizarCompras, refazerCompras, buscarCompras, sugestoesCompras, normBusca } from '../compras.js';
-import { limparMarca, nomeTalao, nomeItem, formatoProduto, agregarItensTalao } from '../produtoDisplay.js';
+import { limparMarca, nomeTalao, nomeItem, nomeCurto, formatoProduto, agregarItensTalao } from '../produtoDisplay.js';
 import { setMoeda as setMoedaLista, agruparSec, fmtMedida, fmtTamanho, qtdTxt, precoLista, SEM_PRECO, promoPartes, cupomCurto, cupomQuando } from '../listaFormato.js';
 import { lerLista, lerMudancas, marcarMudanca, comOid, mudar, juntar as juntarFila, despachar, repor } from './listaFila.js';
 import { lerMercado, gravarMercado } from './mercadoDoDia.js';
@@ -396,7 +396,7 @@ function Home({ go, user, abrirConta }) {
             {n > 0 && !figuras && aVista.map((it) => <span className="pr-l" key={it.id}><em aria-hidden="true" />{nomeItem(it.nome)}</span>)}
             {!figuras && n > aVista.length && <span className="pr-l pr-mais">{t('inicio.listaMais', { n: n - aVista.length })}</span>}
             {n > 0 && figuras && <span className="pr-quadros">
-              {aVista.map((it) => <span className="pq" key={it.id} style={{ background: corDaSecao(it.grupo) }}><Desenho nome={nomeTalao(it.nome)} grupo={it.grupo} /><b>{nomeItem(it.nome)}</b></span>)}
+              {aVista.map((it) => <span className="pq" key={it.id} style={{ background: corDaSecao(it.grupo) }}><Desenho nome={nomeTalao(it.nome)} grupo={it.grupo} /><b className={longa(nomeItem(it.nome))}>{nomeItem(it.nome)}</b></span>)}
               {n > aVista.length && <span className="pq pq-mais"><b>{t('inicio.listaMais', { n: n - aVista.length })}</b></span>}
             </span>}
           </span>
@@ -728,6 +728,8 @@ function ItemLista({ it, cor, onApanhar, onRemover, onAbrir, riscaCor, destaque,
   );
 }
 
+// "Semidesnatado" não cabe num terço de telefone: letra menor, para não partir a palavra
+const longa = (nome) => (nome.split(' ').some((w) => w.length > 11) ? 'longa' : undefined);
 // O mesmo item na visão "figuras": tocar no quadro APANHA, "⋯" abre os detalhes (é lá que se apaga). Por baixo do nome,
 // UMA informação: não há neste mercado > promoção em vigor > cupom > preço. Quem pediu lê-se nos detalhes.
 function ItemFigura({ it, onApanhar, onAbrir, riscaCor, destaque, innerRef }) {
@@ -738,7 +740,7 @@ function ItemFigura({ it, onApanhar, onAbrir, riscaCor, destaque, innerRef }) {
     <div className={`fq ${riscaCor ? 'risca' : ''} ${destaque ? 'novo' : ''}`} ref={innerRef} style={{ background: riscaCor || corDaSecao(it.grupo) }}>
       <button className="fq-a" onClick={() => { if (!riscaCor && !it._otimista) onApanhar(it, true); }}>
         {riscaCor ? <Ico name="check" size={42} stroke={3} color="#fff" /> : <Desenho nome={nomeTalao(it.nome)} grupo={it.grupo} />}
-        <b>{nome}</b>
+        <b className={longa(nome)}>{nome}</b>
         {it.la === null ? <small>{t('lista.nuncaLa')}</small> : promo ? <small className="promo"><LojaLogo nome={promo.loja} size={16} />{precoPromo(it, promo)}</small>
           : cupom ? <small className="promo">{cupomCurto(cupom)}</small> : preco && <small>{preco}</small>}
       </button>
@@ -2160,11 +2162,11 @@ function Recibo({ go, back, id }) {
               const temFicha = !!p.ean || !!p.tem_dados || p.tipo_alimento === 'fresco';
               const identificar = () => go('scanner', { somente: ['codigo', 'produto'], itemId: p.id, nomeItem: p.produto }); // identifica a linha do talão (liga o EAN)
               if (figuras) {
-                const nome = nomeItem(p.produto), desc = Number(p.desconto_direto) || 0;
+                const inteiro = p.nome_casa || p.produto, nome = nomeCurto(inteiro), desc = Number(p.desconto_direto) || 0;
                 return (
                   <div className={`fq ${p.duvidoso ? 'duv' : ''}`} key={i} style={{ background: corDaSecao(p.grupo) }}>
                     <button className="fq-a" onClick={() => (temFicha ? go('ficha', { ean: p.ean, sku_id: p.sku_id, nome: p.produto }) : identificar())}>
-                      <Desenho nome={nomeTalao(p.produto)} grupo={p.grupo} /><b>{nome}</b>
+                      <Desenho nome={nomeTalao(inteiro)} grupo={p.grupo} /><b className={longa(nome)}>{nome}</b>
                       <small className={linha === 0 || desc > 0 || p.is_clearance ? 'promo so' : ''}>{linha === 0 ? t('talao.gratis') : eur(linha)}{linha > 0 && desc > 0 && <s>{eur(linha + desc)}</s>}</small>
                     </button>
                     {qtd !== 1 && <span className="fq-q">{String(Math.round(qtd * 1000) / 1000).replace('.', ',')}×</span>}

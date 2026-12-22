@@ -96,3 +96,31 @@ function encurtar(nome) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 export const nomeLista = (nome) => { const n = String(nome || '').normalize('NFC'); return encurtar(semDetalheNaLista(frescoGeral(limparFormaGeral(n) || n))); };
+
+// O NOME NO QUADRO DO TALÃO: ainda mais curto do que na lista (dono, 2026-12-22). Ali a compra já está feita e o nome completo
+// abre-se com um toque; na lista "muçarela para pizza" ainda ajuda a escolher. SÓ para mostrar: nunca para comparar nem procurar.
+// Fica o produto; sai para que serve, com que vem, a percentagem, o corte e a gama. Tabelas de juízo humano. Revisão: dono, 2026-12-22.
+const LIGA = /^(com|sem|para|em|a|ao|e|ou|\+)$/;
+const NAO_CORTA = /^(cafe|mistura|mix|preparado|conjunto|creme|locao|placa|mascara|suporte|far|sacos?|lima)\b/; // sem o resto não se percebe o que é
+const GAMA = new Set(`natural naturais tradicional tradicionais inteiro inteira inteiros cozido compacto fatiado fatiada fatias laminado laminada ripada
+  picado picada picados moido moida congelado congelada congelados congeladas pasteurizada liquido liquida ligeiro light magro bio biologico biologica
+  original classico classica premium extra mini regular sortidos sortidas industrializado cremoso picante torrado selecionado selecao`.split(/\s+/));
+const PREFIXO = /^(?:miolo de |bolachas? (?=(?:cream cracker|cookies?)\b)|tablete de |mistura de (?=(?:brocolos|tomate)\b))/;
+// aqui a palavra é o produto, não a gama: leite magro, carne picada, sabonete líquido
+const E_O_PRODUTO = /^(leite (magro|inteiro|meio gordo)|carne (picada|moida)|sabonete liquido|ovos? liquidos?)$/;
+const FIM_SOLTO = /^(de|do|da|dos|das|fps|no\.?)$/;
+export function nomeQuadro(nome) {
+  let s = nomeLista(nome); const pre = PREFIXO.exec(semAcento(s)); if (pre) s = s.slice(pre[0].length);
+  let toks = s.replace(/ (?:do campo|da avo|da avó)\b.*$/i, '').split(/\s+/); const t = () => toks.map(semAcento);
+  const num = toks.findIndex((w, i) => i > 0 && /^[a-z]?\d/i.test(w)); if (num > 0) toks = toks.slice(0, num);
+  if (!NAO_CORTA.test(semAcento(s))) {
+    const i = t().findIndex((w, k) => k > 0 && LIGA.test(w));
+    // "pão com nozes", "água com gás", "manteiga sem sal": numa palavra só, a primeira coisa que traz é que diz qual é
+    const diz = i === 1 && /^(com|sem)$/.test(t()[1]) && !/^(aroma|cobertura|reducao|recheio)$/.test(t()[2] || '');
+    if (i > 0 && !(t()[i] === 'em' && t()[i + 1] === 'po')) toks = toks.slice(0, diz ? 3 : i);
+  }
+  const v = toks.findIndex((w) => w.endsWith(',')); if (v >= 0) toks = [...toks.slice(0, v), toks[v].slice(0, -1)];
+  while (toks.length > 1 && !E_O_PRODUTO.test(t().join(' ')) && (GAMA.has(t().at(-1)) || FIM_SOLTO.test(t().at(-1)))) toks = toks.slice(0, -1);
+  s = nomeLista(toks.join(' '));
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}

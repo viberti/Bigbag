@@ -1,3 +1,4 @@
+import { nomeQuadro } from '../src/normaliza/nomeLista.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { limparFormaGeral as f, frescoGeral } from '../src/nomeGeral.js';
@@ -36,4 +37,11 @@ test('nome curto na lista: sai o detalhe, fica o que é outro produto', async ()
   for (const n of ['Hambúrguer de Frango', 'Pão para Hambúrguer', 'Manteiga sem Sal', 'Carne moída de porco', 'Sal Grosso', 'Leite Meio Gordo', 'Leite Magro', 'Queijo de Cabra', 'Queijo Fresco', 'Massa de Alho', 'Farinha de Aveia', 'Água com Gás', 'Azeite Biológico',
     'Detergente para Roupa', 'Iogurte Grego', 'Arroz Basmati', 'Peito de Peru', 'Mozzarella de búfala', 'Queijo para o café da manhã', 'Chocolate 85% culinário', 'Açúcar de Coco'])
     assert.equal(nomeLista(n), n);
+});
+
+test('nomeQuadro: no quadro do talão fica só o produto, sem perder o que ele é', () => {
+  for (const [a, b] of [['Queijo Ralado para Pizza Light', 'Queijo Ralado'], ['Pão com Nozes de Trigo Sarraceno', 'Pão com Nozes'], ['Miolo de Amêndoa Laminada', 'Amêndoa'],
+    ['Sobremesa Láctea Natural + Proteínas', 'Sobremesa Láctea'], ['Chocolate Culinário 70%', 'Chocolate Culinário'], ['Coxas de Frango do Campo', 'Coxas de Frango'], ['Skyr Natural', 'Skyr']]) assert.equal(nomeQuadro(a), b);
+  for (const n of ['Leite Magro', 'Peito Familiar', 'Leite Meio Gordo', 'Carne Picada', 'Saco para Lixo', 'Lima para Unhas', 'Sabonete Líquido', 'Água com Gás', 'Manteiga sem Sal', 'Café em Cápsulas', 'Cebola em Pó', 'Bolacha Maria', 'Feijão Preto', 'Queijo de Cabra'])
+    assert.equal(nomeQuadro(n), n);
 });

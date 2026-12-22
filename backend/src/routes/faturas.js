@@ -251,6 +251,7 @@ faturasRouter.get('/:id', requireAuth, async (req, res) => {
               COALESCE((SELECT pe1.nome FROM produto_ean pe1
                           WHERE pe1.ean = COALESCE(i.ean, ident.ean) AND pe1.nome IS NOT NULL AND pe1.nome <> ''
                           ORDER BY pe1.id LIMIT 1), s.nome_canonico, i.descricao_original) AS produto,
+              s.nome_canonico AS nome_casa, -- o nosso nome (sem marca): é o que os quadros do talão encurtam
               i.quantidade, i.preco_liquido AS preco, s.unidade_base, i.preco_por_base,
               s.grupo,
               COALESCE(i.ean, ident.ean) AS ean,

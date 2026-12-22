@@ -348,6 +348,7 @@
 .v2 .fq-a small.promo{padding:1px 6px 1px 3px;border-radius:4px 9px 9px 4px;background:#f7e7ae;color:#8a3517;font-weight:800}
 .v2 .fq-a small.so{padding-left:6px;border-radius:9px}.v2 .fq-a small s{font-weight:600;opacity:.75}
 .v2 .fqs.rec .fq-a{height:100%;min-height:124px}.v2 .fqs.rec .fq-a b{-webkit-line-clamp:3}
+.v2 .fq-a b.longa,.v2 .pq b.longa{font-size:12px;letter-spacing:-.01em}
 .v2 .fq.duv{box-shadow:0 0 0 4px var(--amber)}
 .v2 .fq-d{position:absolute;top:0;right:0;width:44px;height:38px;display:grid;place-items:start end;padding:6px 8px;border:0;background:none;cursor:pointer}
 .v2 .folha .fq-d svg{opacity:.7}
