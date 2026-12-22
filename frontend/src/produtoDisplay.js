@@ -52,19 +52,26 @@ export function formatoProduto(it) {
   if (!tam && cont) { const b = desc.match(/\b(\d{2,3})\b/); if (b) tam = `${b[1]} cl`; } // bebida: nº ≈ cl
   return [tam, cont].filter(Boolean).join(' · ') || null;
 }
-// agrega linhas IGUAIS do talão (mesmo nome+marca+EAN+preço unitário) somando qtd/total
-export function agregarItensTalao(itens) {
+// Junta as linhas do MESMO PRODUTO (dono, 2026-12-22), somando quantidade e valor: duas embalagens de frango com pesos diferentes são
+// um item só. O produto é o SKU; códigos de barras diferentes não se juntam. `valores` = o que cada linha custou, quando não é igual.
+// `separar`: leitura por conferir → uma linha por linha do papel (só junta as idênticas). Devoluções (valor negativo) ficam à parte.
+export function agregarItensTalao(itens, { separar = false } = {}) {
   if (!Array.isArray(itens)) return [];
-  const mapa = new Map(); const out = [];
+  const out = [];
   for (const it of itens) {
     const qtd = (Number(it.quantidade) || 1) * (Number(it.pecas) || 1); // pack de 6 leites = 6
-    const linha = Number(it.preco) || 0;
-    const unit = qtd ? linha / qtd : linha;
-    const key = [it.produto, it.ean || '', limparMarca(it.marca) || '', Math.round(unit * 100)].join('|');
-    const ex = mapa.get(key);
-    const desc = Number(it.desconto_direto) || 0;
-    if (ex) { ex.quantidade += qtd; ex.preco += linha; ex.desconto_direto += desc; ex.is_clearance = ex.is_clearance || !!it.is_clearance; ex.duvidoso = ex.duvidoso || it.duvidoso; }
-    else { mapa.set(key, { ...it, quantidade: qtd, preco: linha, desconto_direto: desc, is_clearance: !!it.is_clearance }); out.push(mapa.get(key)); }
+    const linha = Number(it.preco) || 0, desc = Number(it.desconto_direto) || 0, unit = Math.round((linha / qtd) * 100);
+    const ex = out.find((o) => {
+      const identica = o.produto === it.produto && (o.ean || '') === (it.ean || '') && limparMarca(o.marca) === limparMarca(it.marca) && o.unit === unit;
+      if (separar || linha < 0 || o.preco < 0 || !it.sku_id) return identica;
+      return o.sku_id === it.sku_id && (!o.ean || !it.ean || o.ean === it.ean);
+    });
+    if (!ex) { out.push({ ...it, quantidade: qtd, preco: linha, desconto_direto: desc, is_clearance: !!it.is_clearance, unit, valores: [linha] }); continue; }
+    if (ex.unit !== unit) ex.unit = null; // preços diferentes: "2 × média" seria inventado
+    ex.valores.push(linha); ex.quantidade += qtd; ex.preco = Math.round((ex.preco + linha) * 100) / 100; ex.desconto_direto = Math.round((ex.desconto_direto + desc) * 100) / 100;
+    ex.is_clearance = ex.is_clearance || !!it.is_clearance; ex.duvidoso = ex.duvidoso || it.duvidoso;
+    if (!ex.ean && it.ean) Object.assign(ex, { ean: it.ean, produto: it.produto, marca: ex.marca || it.marca });
+    ex.tem_dados = ex.tem_dados || it.tem_dados;
   }
   return out;
 }

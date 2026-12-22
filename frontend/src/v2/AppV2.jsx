@@ -2132,7 +2132,7 @@ function Recibo({ go, back, id }) {
   useEffect(() => { detalhesNota(id).then(setD).catch(() => setD({ erro: true })); }, [id]);
   const [feito, setFeito] = useState(false);
   const nota = d?.nota; const duvidosas = nota?.duvida?.linhas || [];
-  const itens = agregarItensTalao((d?.itens || []).map((x) => (duvidosas.includes(x.id) ? { ...x, duvidoso: true } : x)));
+  const itens = agregarItensTalao((d?.itens || []).map((x) => (duvidosas.includes(x.id) ? { ...x, duvidoso: true } : x)), { separar: !!nota?.duvida });
   // figuras: seções (cores) juntas, como na Lista; leitura duvidosa fica na ordem do papel, para comparar
   const comSecao = figuras ? itens.map((p) => ({ ...p, grupo: p.grupo && p.grupo !== 'outros' ? p.grupo : grupoDeNome(p.produto) })) : itens;
   const mostrados = figuras && !nota?.duvida ? agruparSec(comSecao).flatMap((g) => g.itens) : comSecao;
@@ -2150,7 +2150,7 @@ function Recibo({ go, back, id }) {
         {d == null ? <p className="empty">…</p> : d.erro ? <p className="empty">Não foi possível carregar.</p> : (
           <>
             <div className="rec-band"><LojaLogo nome={nota?.loja || nota?.mercado} size={46} />
-              <div><div style={{ font: '800 16px var(--disp)', color: 'var(--ink)' }}>{nota?.loja || nota?.mercado || 'Compra'}</div><div style={{ font: '600 12.5px var(--font)', color: 'var(--ink-2)' }}>{dataCurta(nota?.data)} · {itens.length} {itens.length === 1 ? 'item' : 'itens'}</div></div>
+              <div><div style={{ font: '800 16px var(--disp)', color: 'var(--ink)' }}>{nota?.loja || nota?.mercado || 'Compra'}</div><div style={{ font: '600 12.5px var(--font)', color: 'var(--ink-2)' }}>{dataCurta(nota?.data)} · {d.itens.length} {d.itens.length === 1 ? 'item' : 'itens'}</div></div>
               <span className="rec-tot">{eur(nota?.total)}</span></div>
             {aConcluir && <p className="empty" style={{ padding: '10px 0' }}>{t('talao.aConcluir')}</p>}
             {nota?.duvida && <ConferirTalao nota={nota} onFeito={() => { setFeito(true); detalhesNota(id).then(setD).catch(() => {}); }} />}
@@ -2158,7 +2158,7 @@ function Recibo({ go, back, id }) {
             <div className={figuras ? 'fqs rec' : undefined}>{mostrados.map((p, i) => {
               const qtd = Number(p.quantidade) || 1; const linha = Number(p.preco) || 0; const unit = qtd ? linha / qtd : linha;
               const marca = limparMarca(p.marca); const fmt = formatoProduto(p);
-              const sub = [fmt, qtd !== 1 ? `${qtd} × ${eur(unit)}` : null].filter(Boolean).join(' · ');
+              const sub = [fmt, p.unit == null ? p.valores.map(eur).join(' + ') : qtd !== 1 ? `${qtd} × ${eur(unit)}` : null].filter(Boolean).join(' · ');
               // identificado = tem EAN (mesmo sem nutrição) OU é fresco OU já tem ficha;
               // só pede câmara quem NÃO tem EAN e não é fresco (ex.: "PEITO FAMILIAR").
               const temFicha = !!p.ean || !!p.tem_dados || p.tipo_alimento === 'fresco';
