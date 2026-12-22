@@ -254,7 +254,21 @@ impressas pela posição; `ingest/talaoPdf.js` lê Pingo Doce, Continente e Merc
   diferente; 22 nomes melhores ("EXTRA 120G" → "FIAMBRE P EXTRA 120G", "PĂO" → "PÃO") e as promoções do Pingo Doce no produto certo
   (em 4 talões a IA tratou-as como desconto da nota e o produto ficou com o preço sem promoção).
 - **Tempo:** gravado em <0,1 s (a IA levava vários segundos). O código único do talão (ATCUD) também fica guardado.
-- **Por fazer:** Lidl (os PDFs que havia perderam-se com o servidor antigo). Cadeia nova = um leitor + um caso em `test/talaoPdf.test.mjs`.
+- **Lidl:** partilha o talão como imagem, não PDF → §4.12. Cadeia nova = um leitor + um caso em `test/talaoPdf.test.mjs`.
+
+### 4.12 Talão digital do Lidl sem IA (2026-12-22)
+
+O Lidl Plus partilha o talão como JPEG: imagem limpa, sempre com a mesma letra de largura fixa. `ingest/letras.js` corta a imagem numa grelha
+e compara cada casa com a média das letras já vistas (`letrasLidl.json`, 77 letras tiradas de 22 talões; só o desenho das letras, sem dados);
+`lidlSite.js` percebe as linhas (as mesmas do site do Lidl); `talaoImagem.js` decide se aceita.
+
+- **As contas protegem os preços, não os nomes.** Por isso cada letra traz a folga para a segunda mais parecida, e uma só letra duvidosa num nome
+  manda o talão para a IA. Gémeas (O/0, I/l/1, S/5) decidem-se pela palavra. Também têm de fechar: cada linha, total, pagamento, IVA por taxa, as duas datas.
+- **Medido (cada talão lido sem usar as suas próprias letras):** 17 de 22 aceites, 0 erros; os 5 que faltam têm menos de ~7 px por letra, letra rara
+  ou estão cortados. Com uma letra manchada (50 posições): 30 nomes certos, 20 para a IA, 0 errados. Limiares em `REGRAS`; mexer só com nova medição.
+- **O telefone encolhia estas imagens para 3000 px de altura**, o que tirava definição aos talões compridos. Agora vão no tamanho original (`v2/talaoFoto.js`,
+  proporção > 2,3); para a IA continuam a ir com a altura de antes (`imagem.js`). Falta confirmar com o primeiro talão real no tamanho original.
+- **Tempo:** gravado em ~0,7 s. **IA grátis foi ponderada e não adotada** (limites diários, privacidade do NIF, erros de valores).
 
 ## 5. Subsistema B — Consulta por nota de voz (o foco)
 

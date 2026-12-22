@@ -1931,7 +1931,7 @@ function TabelaQualidade({ titulo, linhas }) {
 }
 
 // Rótulos legíveis do método de extração (e lembra que método = tipo de input).
-const ROTULO_METODO = { vlm: 'VLM (imagem)', ocr_llm: 'OCR+LLM (PDF)' };
+const ROTULO_METODO = { vlm: 'VLM (imagem)', ocr_llm: 'Texto (PDF, talão digital)' };
 const rotularMetodo = (linhas = []) =>
   linhas.map((l) => ({ ...l, chave: ROTULO_METODO[l.chave] || l.chave }));
 

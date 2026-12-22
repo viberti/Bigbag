@@ -104,7 +104,7 @@ export async function redimensionarImagem(file, { maxLargura = 1200, maxAltura =
 export async function enviarFatura(file, origem, qr, envio) {
   const fd = new FormData();
   // a v2 já traz a foto recortada e reduzida (qr definido, mesmo null): aqui só se trava um original grande
-  const limites = qr === undefined ? { maxLargura: 1100, qualidade: 0.72 } : { maxLargura: 1600, maxAltura: 3000, qualidade: 0.8 };
+  const limites = qr === undefined ? { maxLargura: 1100, qualidade: 0.72 } : { maxLargura: 1600, maxAltura: 12000, qualidade: 0.8 }; // a altura já vem tratada; os talões digitais vão inteiros
   const leve = qr !== undefined && file.size < 1_500_000;
   fd.append('fatura', leve ? file : await redimensionarImagem(file, limites));
   if (origem) fd.append('origem', origem);

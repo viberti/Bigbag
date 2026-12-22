@@ -5,9 +5,8 @@
 // quantidade nessa nota perdem-se (o operador está a re-ler de propósito). Os
 // aliases (incl. manuais) são preservados: os itens novos re-resolvem pela cache.
 import { readFile } from 'node:fs/promises';
-import { extrairFatura, leitorDePdf } from './extract.js';
+import { leitorDeImagem, leitorDePdf } from './extract.js';
 import { eanValido } from './produto.js';
-import { preProcessarImagem } from './imagem.js';
 import { distribuirDesconto, validarLinhas, pistaCirurgica, problemasLeitura } from './reconcile.js';
 import { talaoSemValores } from './talaoValores.js';
 import { config } from '../config.js';
@@ -124,18 +123,11 @@ export async function reprocessarFatura(pool, faturaId) {
   );
   if (!f?.ficheiro_original) throw new Error('Nota sem ficheiro guardado');
   const buf = await readFile(f.ficheiro_original);
-  const ehPdf = f.metodo_extracao === 'ocr_llm' || /\.pdf$/i.test(f.ficheiro_original);
+  const ehPdf = buf.subarray(0, 5).toString('latin1') === '%PDF-' || /\.pdf$/i.test(f.ficheiro_original);
 
   // Extração COM loop de auto-correção (igual à ingestão): re-alimenta a
   // discrepância do total E as inconsistências por linha, fica com o melhor.
-  let reextrair;
-  if (ehPdf) {
-    reextrair = (await leitorDePdf(buf)).ler;
-  } else {
-    const img = await preProcessarImagem(buf);
-    const imageBase64 = img.buffer.toString('base64');
-    reextrair = (correcao) => extrairFatura({ imageBase64, mime: img.mime, correcao });
-  }
+  const reextrair = (await (ehPdf ? leitorDePdf(buf) : leitorDeImagem(buf))).ler;
   const reconciliar = (d) =>
     distribuirDesconto(d.itens, { descontoGlobal: num(d.desconto_global) || 0, totalImpresso: d.total_impresso, iva: num(d.iva) || 0 });
   const hintLinhas = (linhas) => {

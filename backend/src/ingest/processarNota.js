@@ -5,8 +5,7 @@
 // extração (VLM/PDF) com auto-correção → reconciliação → persistência → as camadas
 // de normalização/verificação/lista. Devolve um RESUMO (não escreve no HTTP).
 import { config } from '../config.js';
-import { extrairFatura, leitorDePdf } from './extract.js';
-import { preProcessarImagem } from './imagem.js';
+import { leitorDeImagem, leitorDePdf } from './extract.js';
 import { distribuirDesconto, pistaCirurgica, validarLinhas, problemasLeitura } from './reconcile.js';
 import { persistirFatura, duplicadaPeloCabecalho, duplicadaPeloQr } from './persist.js';
 import { aplicarQr } from '../normaliza/qrFiscal.js';
@@ -49,10 +48,11 @@ export async function processarNotaDeFicheiro(
     modelo = pdf.porRegras ? 'regras-pdf' : config.openrouter.model;
     reextrair = pdf.ler;
   } else {
-    const img = await preProcessarImagem(buffer);
-    const imageBase64 = img.buffer.toString('base64');
-    metodo = 'vlm';
-    reextrair = (correcao, aoCab) => extrairFatura({ imageBase64, mime: img.mime, correcao, aoCabecalho: aoCab });
+    const img = await leitorDeImagem(buffer);
+    // 'vlm' = lido de uma imagem pela IA: só esses passam pela verificação dos nomes e pela suspeita de data antiga
+    metodo = img.porRegras ? 'ocr_llm' : 'vlm';
+    if (img.porRegras) modelo = 'regras-imagem';
+    reextrair = img.ler;
   }
   const reconciliar = (d) =>
     distribuirDesconto(d.itens, {

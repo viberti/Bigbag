@@ -11,6 +11,8 @@ const LARGURA_ENVIO = 1100;   // talão recortado
 const LARGURA_INTEIRA = 1600; // foto sem recorte: mais larga, para o talão dentro dela ficar legível
 const LARGURA_CAPTURA = 1500; // abaixo disto é captura de ecrã ou imagem já tratada: não se corta
 const ALTURA_ENVIO = 3000;   // talões compridos: com 2600 perdiam largura
+const PROPORCAO_DIGITAL = 2.3; // mais comprida do que qualquer foto: talão digital partilhado (Lidl Plus). Vai no
+                               // tamanho original, porque o servidor lê-o letra a letra, sem IA (talaoImagem.js)
 const LARGURA_QR = 2400;     // o QR lê-se na resolução da câmara, não na reduzida
 const MS_QR = 2500;
 
@@ -65,7 +67,8 @@ export async function prepararFoto(file) {
     bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
     const { width: W, height: H } = bitmap;
     const mini = desenhar(bitmap, 0, 0, W, H, LARGURA_MINI, (LARGURA_MINI * H) / W);
-    const a = W < LARGURA_CAPTURA ? null : localizarTalao(mini.getContext('2d').getImageData(0, 0, mini.width, mini.height).data, mini.width, mini.height);
+    const digital = H / W > PROPORCAO_DIGITAL;
+    const a = digital || W < LARGURA_CAPTURA ? null : localizarTalao(mini.getContext('2d').getImageData(0, 0, mini.width, mini.height).data, mini.width, mini.height);
     const cortou = !!a && a.w < 1;
     const r = { x: cortou ? a.x * W : 0, y: 0, w: cortou ? a.w * W : W, h: H };
 
@@ -73,12 +76,12 @@ export async function prepararFoto(file) {
     const grande = desenhar(bitmap, r.x, r.y, r.w, r.h, r.w * eq, r.h * eq);
     const qr = await comPrazo(lerQr(grande), MS_QR);
 
-    const e = Math.min(1, (cortou ? LARGURA_ENVIO : LARGURA_INTEIRA) / r.w, ALTURA_ENVIO / r.h);
+    const e = Math.min(1, (cortou ? LARGURA_ENVIO : LARGURA_INTEIRA) / r.w, digital ? 1 : ALTURA_ENVIO / r.h);
     const final = e === eq ? grande : desenhar(bitmap, r.x, r.y, r.w, r.h, r.w * e, r.h * e);
     const blob = await new Promise((ok) => { final.toBlob(ok, 'image/jpeg', 0.8); });
     const nome = `${String(file.name || 'talao').replace(/\.\w+$/, '')}.jpg`;
     // sem recorte e sem ganho de tamanho (ex.: imagem do Lidl Plus já pequena) → fica o original
-    const usar = blob && (cortou || blob.size < file.size);
+    const usar = blob && (cortou || (digital && e === 1 && file.size < 1_500_000 ? false : blob.size < file.size));
     return {
       file: usar ? new File([blob], nome, { type: 'image/jpeg' }) : file,
       qr,

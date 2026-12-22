@@ -8,11 +8,12 @@
 // re-extração); isto é só para a chamada ao modelo. Em erro, devolve o original.
 import sharp from 'sharp';
 
-export async function preProcessarImagem(buffer, { largura = 1400, cinza = false, pb = false, limiar = 128 } = {}) {
+export async function preProcessarImagem(buffer, { largura = 1400, altura = 3000, cinza = false, pb = false, limiar = 128 } = {}) {
   try {
     const base = sharp(buffer)
       .rotate() // aplica a orientação EXIF (foto de telemóvel)
-      .resize({ width: largura, withoutEnlargement: true });
+      // a altura só conta nos talões digitais, que chegam no tamanho original (até ~10 000 px) para as regras os lerem
+      .resize({ width: largura, height: altura, fit: 'inside', withoutEnlargement: true });
     if (pb) {
       // preto e branco puro (binarização): cinza → contraste → threshold.
       // PNG (sem perdas) para não criar artefactos JPEG nas arestas do texto.
