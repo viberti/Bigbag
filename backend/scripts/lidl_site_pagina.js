@@ -25,7 +25,7 @@ for (let pagina = 1, ha = true; ha && pagina <= 6; pagina++) {
     });
     // "PAO C/NOZES TRIGO SA  2,39 x 2": com quantidade o nome vem cortado → usa o nome inteiro do artigo
     const linhas = [...porLinha].map(([id, t]) => {
-      const x = t.replace(/\s+/g, ' ').trim(), m = /^(.+?) (\d+,\d\d x \d+ \d+,\d\d [ABC])$/.exec(x), n = nome.get(id);
+      const x = t.replace(/\s+/g, ' ').trim(), m = /^(.+?) (\d+,\d\d x \d+ \d+,\d\d [ABCDF])$/.exec(x), n = nome.get(id);
       return m && n?.startsWith(m[1]) ? `${n} ${m[2]}` : x;
     }).filter(Boolean);
     novos.push({ instante: ticket.date.slice(0, 19), numero: qr?.[2], atcud: qr?.[3], total, linhas });

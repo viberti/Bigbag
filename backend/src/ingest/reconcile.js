@@ -40,6 +40,8 @@ export function separarCupao(linhas) {
   const comPromo = [];
   for (const l of comDesc) {
     if (iguais.has(l.i)) { proprios[l.i] = 0; cupao += l.d; continue; }
+    // a caixa pode arredondar uma linha uns cêntimos para baixo (5,99 € levou 3,13 em vez de 3,17): é cupão na mesma
+    if (l.d < taxa * l.v && taxa * l.v - l.d <= 0.01 * l.v) { proprios[l.i] = 0; cupao += l.d; continue; }
     if (l.d < taxa * l.v) continue; // abaixo da taxa: não levou o cupão, o desconto é só dela
     // promoção primeiro, cupão sobre o que sobra: d = p + taxa × (v − p)
     const p = cent((l.d - taxa * l.v) / (1 - taxa));

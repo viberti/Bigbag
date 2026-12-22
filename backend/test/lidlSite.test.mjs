@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { talaoDoSite } from '../src/ingest/lidlSite.js';
-import { distribuirDesconto } from '../src/ingest/reconcile.js';
+import { distribuirDesconto, separarCupao } from '../src/ingest/reconcile.js';
 
 const base = { instante: '2026-01-05T10:20:44', numero: 'FS 000000001/000123', atcud: 'ABCDEFGH-000123' };
 const linhas = ['            EUR', 'MACA TESTE            1,00 B', '  0,500 kg x 2,00   EUR/kg', '   Promoção Lidl Plus      -0,20', '   Promoção     -0,10',
@@ -31,4 +31,17 @@ test('cupom que paga quase a compra toda é desconto da compra: os produtos fica
   assert.deepEqual(r.itens.map((i) => i.preco_liquido), [10, 5, 1, 5]);
   assert.equal(r.descontoGlobal, 20.58);
   assert.ok(r.extracaoBate);
+});
+
+test('talões de 2021-2024: IVA zero (D), "x24" sem espaço, ATCUD ainda sem código', () => {
+  const d = talaoDoSite({ ...base, atcud: '0', total: 20.05, linhas: ['LEITE TESTE 0,78 x24 18,72 D', 'PAO TESTE 0,78 D', 'SACO REUTILIZAVEL 0,55 A'] });
+  assert.deepEqual(d.itens.map((i) => [i.quantidade, i.taxa_iva, i.is_non_product]), [[24, 0, false], [1, 0, false], [1, 0.23, true]]);
+  assert.equal(d.atcud, null);
+});
+
+test('linha que levou uns cêntimos a menos do cupão não vira promoção do produto', () => {
+  const ls = [[9.84, 5.21], [5.99, 3.13], [4.99, 2.64], [4.69, 2.48], [3.79, 2.01], [3.19, 1.69], [2.99, 1.58]];
+  const r = separarCupao(ls.map(([valor, desconto]) => ({ valor, desconto })));
+  assert.deepEqual(r.proprios, [0, 0, 0, 0, 0, 0, 0]);
+  assert.equal(r.cupao, 18.74);
 });

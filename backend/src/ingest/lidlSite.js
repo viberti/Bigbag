@@ -2,7 +2,7 @@
 // Entrada, tirada da página por scripts/lidl_site_pagina.js (sem NIF do comprador nem cartão):
 //   { instante:'2026-12-16T10:20:44', numero:'FS …', atcud:'…', total:30.7, linhas:['BANANA 1,26 B', '1,136 kg x 1,11 EUR/kg', …] }
 // Uma linha que não se reconhece LANÇA: melhor não gravar do que gravar um talão incompleto.
-const IVA = { A: 0.23, B: 0.06, C: 0.13, F: 0 }; // F = depósito (não sujeito)
+const IVA = { A: 0.23, B: 0.06, C: 0.13, D: 0, F: 0 }; // D = cabaz com IVA zero (2023-04 a 2024-01); F = depósito (não sujeito)
 const num = (s) => Number(s.replace(',', '.'));
 const cent = (v) => Math.round(v * 100) / 100;
 
@@ -19,11 +19,11 @@ export function itensDasLinhas(linhas) {
     else if ((m = /^(.*\D) ?-(\d+,\d\d)$/.exec(l.replace('%', '% '))) && ult) {
       ult.desconto_direto = cent(ult.desconto_direto + num(m[2]));
       if (/^DESCONTO \d+ ?%/i.test(l)) ult.is_clearance = true; // etiqueta de fim de validade
-    } else if ((m = /^(.+?) (?:(\d+,\d\d) x (\d+) )?(\d+,\d\d) ([ABCF])$/.exec(l))) {
+    } else if ((m = /^(.+?) (?:(\d+,\d\d) x ?(\d+) )?(\d+,\d\d) ([ABCDF])$/.exec(l))) {
       itens.push({
         descricao_original: m[1], linha_peso: null, quantidade: m[3] ? Number(m[3]) : 1, preco_unitario: m[2] ? num(m[2]) : null,
         valor: num(m[4]), taxa_iva: IVA[m[5]], desconto_direto: 0, is_clearance: false,
-        is_non_product: m[5] === 'F' || /^(saco de (papel|pl[aá]stico)|dep[oó]sito\b)/i.test(m[1]),
+        is_non_product: m[5] === 'F' || /^(saco (de (papel|pl[aá]stico)|reutiliz[aá]vel)|dep[oó]sito\b)/i.test(m[1]),
       });
     } else throw new Error(`linha não reconhecida: ${l}`);
   }
@@ -39,6 +39,6 @@ export function talaoDoSite(t) {
   if (!itens.length || Math.abs(soma - t.total) > 0.005) throw new Error(`a soma (${soma}) não bate com o total (${t.total})`);
   return {
     loja: { cadeia: 'Lidl', nome: 'Lidl', nif: '503340855' }, data_compra: t.instante, numero_fatura: t.numero,
-    atcud: t.atcud || null, total_impresso: t.total, desconto_global: 0, iva: 0, itens,
+    atcud: /^[A-Z0-9]{8}-\d+$/.test(t.atcud || '') ? t.atcud : null, total_impresso: t.total, desconto_global: 0, iva: 0, itens,
   };
 }
