@@ -30,6 +30,16 @@ export function itensDasLinhas(linhas) {
   return itens;
 }
 
+// Cupom que paga quase a compra toda: o Lidl reparte-o por TODAS as linhas (leite a 0,02 €/L). Não é o preço do produto:
+// se todas as linhas têm ≥ 50% de desconto, ele passa a desconto da compra e os itens ficam com o preço de prateleira.
+const CUPOM_COMPRA = 0.5; // revisto 2026-12-22, dono Gustavo; os cupons de 5–10% continuam nas linhas, como impressos
+export function separarCupomDaCompra(itens) {
+  if (itens.length < 3 || !itens.every((i) => i.desconto_direto >= i.valor * CUPOM_COMPRA)) return 0;
+  const total = cent(itens.reduce((s, i) => s + i.desconto_direto, 0));
+  for (const i of itens) i.desconto_direto = 0;
+  return total;
+}
+
 export function talaoDoSite(t) {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(t?.instante || '') || !/^F[STR] \S+\/\d+$/.test(t?.numero || '') || !(t.total > 0)) {
     throw new Error('cabeçalho incompleto');
@@ -37,8 +47,9 @@ export function talaoDoSite(t) {
   const itens = itensDasLinhas(t.linhas);
   const soma = cent(itens.reduce((s, i) => s + i.valor - i.desconto_direto, 0));
   if (!itens.length || Math.abs(soma - t.total) > 0.005) throw new Error(`a soma (${soma}) não bate com o total (${t.total})`);
+  const desconto_global = separarCupomDaCompra(itens);
   return {
     loja: { cadeia: 'Lidl', nome: 'Lidl', nif: '503340855' }, data_compra: t.instante, numero_fatura: t.numero,
-    atcud: t.atcud || null, total_impresso: t.total, desconto_global: 0, iva: 0, itens,
+    atcud: t.atcud || null, total_impresso: t.total, desconto_global, iva: 0, itens,
   };
 }

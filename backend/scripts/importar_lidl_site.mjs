@@ -23,7 +23,7 @@ if (process.argv.includes('--ultimos')) {
     const rotulo = `${t.instante} ${t.total}`;
     try {
       const d = talaoDoSite(t);
-      const rec = distribuirDesconto(d.itens, { descontoGlobal: 0, totalImpresso: d.total_impresso });
+      const rec = distribuirDesconto(d.itens, { descontoGlobal: d.desconto_global, totalImpresso: d.total_impresso });
       const inc = validarLinhas(d.itens);
       if (!rec.extracaoBate || inc.length) throw new Error('não reconcilia');
       const ja = await duplicadaPeloQr(pool, { nif: d.loja.nif, dia: d.data_compra.slice(0, 10), numero: d.numero_fatura, atcud: d.atcud, total: d.total_impresso });

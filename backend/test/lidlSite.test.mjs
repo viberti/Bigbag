@@ -22,3 +22,13 @@ test('talão do site: soma errada, linha estranha, anulação ou cabeçalho em f
   assert.throws(() => talaoDoSite({ ...base, total: 1, linhas: ['PAO 1,00 A', 'PAO -1,00 A'] }), /não reconhecida/);
   assert.throws(() => talaoDoSite({ ...base, numero: null, total: 1, linhas: ['PAO 1,00 A'] }), /cabeçalho/);
 });
+
+test('cupom que paga quase a compra toda é desconto da compra; os de 10% ficam nas linhas', () => {
+  const t = (linhas, total) => talaoDoSite({ instante: '2024-01-02T10:00:00', numero: 'FS 1/2', total, linhas });
+  const g = t(['LEITE 10,00 B', 'Desconto Lidl Plus -9,80', 'ARROZ 5,00 B', 'Desconto Lidl Plus -4,90', 'MILHO 1,00 A', 'Desconto Lidl Plus -0,98'], 0.32);
+  assert.equal(g.desconto_global, 15.68);
+  assert.deepEqual(g.itens.map((i) => i.desconto_direto), [0, 0, 0]);
+  const p = t(['LEITE 10,00 B', 'Desconto Lidl Plus -1,00', 'ARROZ 5,00 B', 'Desconto Lidl Plus -0,50', 'MILHO 1,00 A', 'Desconto Lidl Plus -0,10'], 14.4);
+  assert.equal(p.desconto_global, 0);
+  assert.equal(p.itens[0].desconto_direto, 1);
+});
