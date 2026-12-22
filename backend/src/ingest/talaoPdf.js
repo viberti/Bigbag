@@ -137,6 +137,7 @@ function continente(ls) {
     if (/^Nao sujeito ou nao tributado$/.test(l) && itens.at(-1)?.codigo === 'IS') continue;
     // saldo ganho para a próxima compra: não mexe no preço desta nem entra no total de poupanças
     if (re(`ACUMULA EM CARTAO ${VAL}`).test(l) && itens.length) continue;
+    if (re(`L\\dP\\d .+ ${VAL}`).test(l) && itens.length) continue; // "leve 3, pague 2": o que se poupou, já descontado na linha de cima
     if (/^Aprox\. fim prazo validade$/.test(l)) { exigir(itens.length, 'validade sem produto'); itens.at(-1).is_clearance = true; continue; }
     exigir(/^\D+:$/.test(l), `linha desconhecida: ${l}`);
   }
