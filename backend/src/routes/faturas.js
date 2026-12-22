@@ -4,7 +4,7 @@
 import { Router } from 'express';
 import multer from 'multer';
 import { randomUUID } from 'node:crypto';
-import { writeFile, mkdir, access } from 'node:fs/promises';
+import { writeFile, mkdir, access, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { requireAuth } from '../auth.js';
 import { config } from '../config.js';
@@ -12,7 +12,8 @@ import { getPool, parseJsonCol } from '../db.js';
 import { duvidaTalao, diaCorrigido } from '../normaliza/duvidaTalao.js';
 import { hojeEm } from '../normaliza/dia.js';
 import { pecasDaLinha } from '../normaliza/formato.js';
-import { criarJob, processarJob, repetirJob } from '../ingest/filaNotas.js';
+import { criarJob, jobDoEnvio, processarJob, repetirJob } from '../ingest/filaNotas.js';
+import { opValida } from '../listaOp.js';
 import { lerQrFiscal } from '../normaliza/qrFiscal.js';
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024 } });
@@ -29,6 +30,9 @@ faturasRouter.post('/', requireAuth, upload.single('fatura'), async (req, res) =
   // cartão "em análise" vira o talão lido sozinho. O utilizador nunca fica preso à espera.
   try {
     if (!req.file) return res.status(400).json({ erro: 'Falta o arquivo "fatura" (imagem ou PDF)' });
+    const envio = opValida(req.body?.envio);
+    const ja = await jobDoEnvio(getPool(), req.user.id, envio);
+    if (ja) return res.status(202).json({ job_id: ja, estado: 'em_analise', repetido: true });
     const origemCaptura = (String(req.body?.origem || '').trim() || null)?.slice(0, 16) || null;
     const mime = req.file.mimetype || 'application/octet-stream';
     const ehPdf = mime === 'application/pdf' || /\.pdf$/i.test(req.file.originalname || '');
@@ -36,10 +40,19 @@ faturasRouter.post('/', requireAuth, upload.single('fatura'), async (req, res) =
     const ext = ehPdf ? 'pdf' : (mime.split('/')[1] || 'jpg').replace('jpeg', 'jpg');
     const ficheiro = path.join(config.uploads.faturas, `${randomUUID()}.${ext}`);
     await writeFile(ficheiro, req.file.buffer, { mode: 0o600 });
-    const jobId = await criarJob(getPool(), {
-      ficheiro, mime, metodo: ehPdf ? 'ocr_llm' : 'vlm', origemCaptura, userId: req.user.id,
-      qr: lerQrFiscal(req.body?.qr), // QR fiscal lido no telefone (opcional)
-    });
+    let jobId;
+    try {
+      jobId = await criarJob(getPool(), {
+        ficheiro, mime, metodo: ehPdf ? 'ocr_llm' : 'vlm', origemCaptura, userId: req.user.id, envio,
+        qr: lerQrFiscal(req.body?.qr), // QR fiscal lido no telefone (opcional)
+      });
+    } catch (e) {
+      await unlink(ficheiro).catch(() => {}); // a foto acabada de gravar não fica sem dono
+      // o mesmo envio duas vezes ao mesmo tempo: vale o job do outro
+      const outro = e.code === 'ER_DUP_ENTRY' ? await jobDoEnvio(getPool(), req.user.id, envio) : null;
+      if (!outro) throw e;
+      return res.status(202).json({ job_id: outro, estado: 'em_analise', repetido: true });
+    }
     // dispara o processamento sem o esperar; a varredura (server.js) é a rede de segurança
     processarJob(getPool(), jobId).catch((e) => console.error('[faturas] job', jobId, e.message));
     res.status(202).json({ job_id: jobId, estado: 'em_analise' });

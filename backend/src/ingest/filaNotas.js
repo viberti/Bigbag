@@ -12,15 +12,22 @@ const MAX_TENT = 3;
 const LEASE_MIN = 4;          // lease mais velho que isto = worker morreu → outro pode pegar
 const RENOVA_MS = 60_000;     // enquanto processa, renova o lease (talão denso pode passar dos 4 min)
 
+// O envio já cá chegou (reenvio por a resposta se ter perdido)? → o id do job, ou null
+export async function jobDoEnvio(pool, userId, envio) {
+  if (!userId || !envio) return null;
+  const [[j]] = await pool.query('SELECT id FROM fatura_job WHERE usuario_id = ? AND envio = ?', [userId, envio]);
+  return j?.id || null;
+}
+
 // Cria o job 'em_analise' (a imagem já foi gravada no disco pelo chamador). Devolve o id.
 // Com o QR fiscal (`lerQrFiscal`) a loja, o dia e o total sabem-se já: o talão nasce na sua posição.
-export async function criarJob(pool, { ficheiro, mime, metodo = 'vlm', origemCaptura = null, userId = null, qr = null }) {
+export async function criarJob(pool, { ficheiro, mime, metodo = 'vlm', origemCaptura = null, userId = null, qr = null, envio = null }) {
   const loja = qr ? await lojaDoNif(pool, qr.nif).catch(() => null) : null;
   const [r] = await pool.query(
-    `INSERT INTO fatura_job (usuario_id, ficheiro_original, mime, qr, metodo, origem_captura, loja_nome, total, data_compra, estado)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'em_analise')`,
+    `INSERT INTO fatura_job (usuario_id, ficheiro_original, mime, qr, metodo, origem_captura, loja_nome, total, data_compra, envio, estado)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'em_analise')`,
     [userId || null, ficheiro, mime || null, qr?.texto || null, metodo, origemCaptura,
-      loja ? loja.slice(0, 120) : null, loja ? qr.total : null, loja ? qr.dia : null],
+      loja ? loja.slice(0, 120) : null, loja ? qr.total : null, loja ? qr.dia : null, envio],
   );
   return r.insertId;
 }

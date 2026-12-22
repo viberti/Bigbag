@@ -482,6 +482,10 @@
 .v2 .jobcard.falhou{background:#fff1ef;border:2px solid #ffd9d2}
 .v2 .jobcard.repetido{background:var(--leaf-soft);border:2px solid #fff}
 .v2 .jobcard.conferir{background:var(--amber-soft);border:2px solid #fff}
+/* foto por enviar: dois botões não cabem ao lado do texto num telefone → passam para baixo */
+.v2 .jobcard.local{flex-wrap:wrap;justify-content:flex-end}
+.v2 .jobcard.local .jc-b{flex:1 1 calc(100% - 42px)}
+.v2 .jobcard.local .jc-retry{min-height:40px}
 .v2 .jobcard.conferir .jc-dup{color:var(--amber-d)}
 .v2 .jc-dup{width:30px;height:30px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;background:#fff;color:var(--leaf-d)}
 .v2 .jc-retry.jc-ver{background:var(--leaf-d)}

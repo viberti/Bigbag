@@ -100,7 +100,8 @@ export async function redimensionarImagem(file, { maxLargura = 1200, maxAltura =
 }
 
 // `qr`: texto do QR fiscal lido no telefone, ou null se não o leu (v2/talaoFoto.js). Ausente = v1.
-export async function enviarFatura(file, origem, qr) {
+// `envio`: id igual nos reenvios da mesma foto, para o servidor não a ler duas vezes.
+export async function enviarFatura(file, origem, qr, envio) {
   const fd = new FormData();
   // a v2 já traz a foto recortada e reduzida (qr definido, mesmo null): aqui só se trava um original grande
   const limites = qr === undefined ? { maxLargura: 1100, qualidade: 0.72 } : { maxLargura: 1600, maxAltura: 3000, qualidade: 0.8 };
@@ -108,7 +109,10 @@ export async function enviarFatura(file, origem, qr) {
   fd.append('fatura', leve ? file : await redimensionarImagem(file, limites));
   if (origem) fd.append('origem', origem);
   if (qr) fd.append('qr', qr);
-  const r = await call('/api/faturas', { method: 'POST', body: fd });
+  if (envio) fd.append('envio', envio);
+  // rede presa: ao fim de 2 min desiste-se, e a foto (guardada no telefone) volta a ser enviada
+  const r = await call('/api/faturas', { method: 'POST', body: fd, ...(envio && AbortSignal.timeout ? { signal: AbortSignal.timeout(120000) } : {}) });
+  if (!r.ok && envio) throw Object.assign(new Error(`talao ${r.status}`), { status: r.status });
   return r.json();
 }
 

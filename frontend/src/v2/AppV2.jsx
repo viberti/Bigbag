@@ -31,7 +31,7 @@ import { setMoeda as setMoedaLista, agruparSec, fmtMedida, fmtTamanho, qtdTxt, p
 import { lerLista, lerMudancas, marcarMudanca, comOid, mudar, juntar as juntarFila, despachar, repor } from './listaFila.js';
 import { lerMercado, gravarMercado } from './mercadoDoDia.js';
 import { partes, lerProduto, lerTexto } from './listaTexto.js';
-import { enviarTalao, repetirTalao, descartarTalao, taloesPorEnviar } from './talaoEnvio.js';
+import { enviarTalao, repetirTalao, descartarTalao, taloesPorEnviar, reenvioAutomatico, aoMudarEnvio } from './talaoEnvio.js';
 import { comprasRecentes } from './comprasRecentes.js';
 import { notasGuardadas, atualizarNotas, talaoGuardado, esquecerNotas } from './taloesLocais.js';
 import { prepararFoto } from './talaoFoto.js';
@@ -297,6 +297,8 @@ function Shell({ nome, onSair, pais }) {
   useEffect(() => { sincronizarFichasBulk(); }, []);
   // BUSCA LOCAL: replica o histórico de itens comprados no telefone (pesquisa offline). F&F.
   useEffect(() => { sincronizarCompras(); }, []);
+  // fotos de talão que não chegaram ao servidor: vão sozinhas quando a internet voltar, em qualquer tela
+  useEffect(() => reenvioAutomatico('v2'), []);
   const go = useCallback((id, p = {}, opts = {}) => {
     if (TABS.has(id)) setCmp([]); // aba principal → a comparação recomeça limpa
     setView((cur) => {
@@ -1747,7 +1749,7 @@ function Notas({ go, back, partilhado, enviarNasCompras }) {
     const locais = await taloesPorEnviar();
     setJobs((js) => [...locais, ...(doServidor || js.filter((j) => !j.local))]);
   }, []);
-  useEffect(() => { carregar(); carregarJobs(); }, [carregar, carregarJobs]);
+  useEffect(() => { carregar(); carregarJobs(); return aoMudarEnvio(() => { carregarJobs(); carregar(); }); }, [carregar, carregarJobs]);
   // Enquanto houver leitura 'em_analise', faz polling dos jobs (o resultado vem ter com o utilizador).
   useEffect(() => {
     if (!jobs.some((j) => j.estado === 'em_analise' || j.a_concluir)) return undefined;
@@ -1857,7 +1859,7 @@ function Notas({ go, back, partilhado, enviarNasCompras }) {
         )}
         {/* primeiros segundos, falhas e talões repetidos; o resto já está na lista, na sua data */}
         {[...repetidos, ...topo].filter((j) => !(j.duplicada && vistos.includes(j.id))).map((j) => (
-          <div className={`jobcard ${j.duplicada ? 'repetido' : j.estado}`} key={j.id}>
+          <div className={`jobcard ${j.duplicada ? 'repetido' : j.local && j.estado === 'falhou' && !j.recusado ? 'conferir' : j.estado} ${j.local && j.estado === 'falhou' ? 'local' : ''}`} key={j.id}>
             {j.duplicada ? (
               <>
                 <span className="jc-dup"><Ico name="check" size={17} stroke={2.6} /></span>
@@ -1872,10 +1874,10 @@ function Notas({ go, back, partilhado, enviarNasCompras }) {
               </>
             ) : (
               <>
-                <span className="jc-fail"><Ico name="close" size={17} stroke={2.6} /></span>
-                <div className="jc-b"><div className="jc-t">{j.local ? 'Talão não enviado' : 'Não consegui ler'}</div><div className="jc-s">{j.local ? 'a foto está guardada no celular — repita quando tiver internet' : (j.erro || 'tente outra foto ou repita')}</div></div>
-                {j.local && <button className="jc-retry jc-sec" onClick={() => descartarTalao(j.id).then(carregarJobs)}>Descartar</button>}
-                <button className="jc-retry" onClick={() => repetir(j.id, j.local)}>Repetir</button>
+                {j.local && !j.recusado ? <span className="jc-dup"><Ico name="camera" size={17} stroke={2.4} /></span> : <span className="jc-fail"><Ico name="close" size={17} stroke={2.6} /></span>}
+                <div className="jc-b"><div className="jc-t">{j.local ? t(j.recusado ? 'talao.recusado' : 'talao.porEnviar') : 'Não consegui ler'}</div><div className="jc-s">{j.local ? t(j.recusado ? 'talao.recusadoSub' : 'talao.porEnviarSub') : (j.erro || 'tente outra foto ou repita')}</div></div>
+                {j.local && <button className="jc-retry jc-sec" onClick={() => descartarTalao(j.id).then(carregarJobs)}>{t('talao.descartarCurto')}</button>}
+                {!j.recusado && <button className={`jc-retry ${j.local ? 'jc-ver' : ''}`} onClick={() => repetir(j.id, j.local)}>{t(j.local ? 'talao.enviarAgora' : 'talao.repetir')}</button>}
               </>
             )}
           </div>
