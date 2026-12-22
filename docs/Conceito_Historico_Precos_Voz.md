@@ -189,6 +189,7 @@ Nomes: em 457 linhas, o `low` diverge da maioria das leituras Gemini tanto como 
 | leitura de talões e fotos | `google/gemini-3.8-flash` (`low`; correção em `medium`) | `gemini-3.5-flash` |
 | 2.º voto da tradução | `openai/gpt-4o-mini` | `gpt-6-luna` |
 | verificação de nomes | `anthropic/claude-sonnet-5` | `claude-sonnet-5.5` |
+| conferência do produto escolhido (sem raciocínio) | `anthropic/claude-haiku-5.5` | `claude-haiku-4.5` |
 
 O extrator mudou porque o `3.7-flash` tem fim marcado para 2027-01-28; o 3.8 empata com ele (tabela do §4.6).
 

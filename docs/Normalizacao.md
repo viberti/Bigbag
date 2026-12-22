@@ -536,7 +536,7 @@ importa (`MARCA_INDIFERENTE`): uma forma só.
 **Agora** (`src/normaliza/produtosDaCasa.js`, limiares em `REGRAS`):
 1. mesmo nome, só muda o tamanho ou a pontuação → mesmo produto, sem IA (alias `regra`). Não se aplica se os tamanhos diferem mais de 1,5× (feijão 500 g seco ≠ 260 g cozido) nem se a casa já ligou esse nome a dois produtos;
 2. 12 candidatos por semelhança com todos os nomes de talão já ligados (o certo está nos 15 primeiros em 99% dos casos; sabor/teor/dieta em conflito ficam fora);
-3. a IA escolhe um ou "nenhum". Se o nome escolhido é diferente do que leu, o `modelVerificacao` (outra família) responde à mesma pergunta, às cegas; desacordo → produto novo. Sozinho, o modelo barato juntava demais (sal grosso → sal fino);
+3. a IA escolhe um ou "nenhum". Se o nome escolhido é diferente do que leu, o `modelConfirma` (outra família) responde à mesma pergunta, às cegas; desacordo → produto novo. Sozinho, o modelo barato juntava demais (sal grosso → sal fino);
 4. IA em falha → regra antiga (marca + unidade).
 
 **Medido** (`scripts/avaliar_reconhecimento.mjs`: esconde um nome e pergunta de novo; não grava produtos). Caminho completo em 160 nomes não usados antes:
@@ -550,6 +550,28 @@ importa (`MARCA_INDIFERENTE`): uma forma só.
 
 O segundo grupo favorece o método antigo (o "certo" foi ele que o deu, nunca confirmado) e parte dos 7 são repetidos já existentes (Gorgonzola Picante / Queijo Gorgonzola Picante). **Limite conhecido:** variedades ("Café Brasil" → Café Moído) ainda podem juntar-se ao genérico.
 **Saldo baixo no OpenRouter:** sem `max_tokens` cada chamada reserva o custo da resposta máxima e várias ao mesmo tempo dão 402; `chatCompletion` aceita `maxTokens`.
+
+### Menos IA por talão (2026-12-22)
+Perguntar os nomes novos era ~70% do custo de um talão, quase tudo na 2.ª opinião do `claude-sonnet-5`.
+- **2.ª opinião = `claude-haiku-5.5` sem raciocínio** (`modelConfirma` / `esforcoConfirma`), também na ligação ao catálogo. O sonnet-5
+  continua só a reler nomes na FOTO (`modelVerificacao`). A pensar, os modelos baratos rejeitam produtos certos: não ligar o raciocínio.
+- **Nomes lidos em lotes de 12** (`canonicalizarLote`): as regras do pedido pagam-se uma vez. Cada resposta repete a descrição que leu e só
+  conta se bater com a linha; o que faltar ou falhar pergunta-se sozinho. A escolha entre produtos da casa continua uma a uma (quase todo o
+  pedido são os candidatos: juntar poupava pouco).
+
+2.ª opinião, 320 nomes, mesma 1.ª escolha para todos:
+
+| | certo | repetido | errado | por pergunta |
+|---|---|---|---|---|
+| sonnet-5 (antes) | 279 | 27 | 13 | $0,0025 |
+| **haiku-5.5 sem raciocínio** | 285 | 27 | 8 | ~$0,0001 |
+| haiku-5.5 a pensar | 266 | 49 | 4 | $0,0002 |
+| gpt-6-luna sem raciocínio | 280 | 33 | 7 | ~$0,0001 |
+| mistral-small-2603 | 286 | 22 | 12 | $0,0001 |
+
+Leitura dos nomes, 300 nomes com as pistas reais, caminho completo: um a um 269 e 266 certos, 13 e 13 errados (duas passagens);
+em lotes de 12, 269 e 270 certos, 12 e 13 errados, por ~$0,0002 em vez de $0,00045 por nome. Lotes de 25 poupam pouco mais e demoram o dobro.
+Ligação ao catálogo (`ligar_catalogo.mjs --avaliar`, 181 nomes): sonnet-5 109/111, haiku-5.5 107/109; os 2 erros são os mesmos.
 
 ### Geral na lista, detalhe na compra (dono, 2026-12-20)
 Na lista escreve-se "ovos", "papel higiênico", "chocolate", "café"; na compra guarda-se o que muda o preço.

@@ -39,6 +39,11 @@ export const config = {
     // família que o extrator (mesma regra dos votos cross-família). Escolha por banco de
     // provas em talões reais (Conceito §4.5).
     modelVerificacao: process.env.OPENROUTER_MODEL_VERIFICACAO || 'anthropic/claude-sonnet-5',
+    // CONFERÊNCIA do produto escolhido (produtosDaCasa.js e ligarCatalogo.js): escolha numa lista curta, só
+    // texto, também de outra família que o gemini. SEM raciocínio: a pensar, rejeita produtos certos. Medido
+    // em 2026-12-22 (Normalizacao.md): acerta tanto como o sonnet-5 por ~1/20 do preço.
+    modelConfirma: process.env.OPENROUTER_MODEL_CONFIRMA || 'anthropic/claude-haiku-5.5',
+    esforcoConfirma: process.env.OPENROUTER_ESFORCO_CONFIRMA ?? 'none',
     timeoutMs: Number(process.env.OPENROUTER_TIMEOUT_MS) || 20000,
     // EXTRAÇÃO de talão (VLM/PDF) tem timeout PRÓPRIO e generoso: corre no worker em FUNDO
     // (ninguém está à espera — a app já respondeu 202) e um talão denso leva 20-60 s. Com os

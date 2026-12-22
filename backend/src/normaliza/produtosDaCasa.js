@@ -83,11 +83,11 @@ export function candidatosDaCasa(indice, desc, nomeCanonico = '') {
 }
 
 // O rótulo da lista é a posição (1..n), não o id: a IA não pode devolver um produto que não viu.
-export async function escolherDaCasa({ desc, cadeia, nomeCanonico, candidatos }, { model, timeoutMs } = {}) {
+export async function escolherDaCasa({ desc, cadeia, nomeCanonico, candidatos }, { model, timeoutMs, esforco, contexto = 'escolher_produto' } = {}) {
   if (!candidatos.length) return null;
   const lista = candidatos.map((c, i) => `${i + 1}. ${c.nome}${c.exemplos.length ? ` — no talão: ${c.exemplos.join(' · ')}` : ''}`).join('\n');
   const txt = await chatCompletion({
-    model, timeoutMs, maxTokens: 1000, responseFormat: { type: 'json_object' }, contexto: 'escolher_produto',
+    model, timeoutMs, esforco, maxTokens: 1000, responseFormat: { type: 'json_object' }, contexto,
     messages: [{ role: 'user', content: `Uma família agrupa as compras por TIPO de produto, para comparar preços entre marcas, lojas e tamanhos.
 Linha nova do talão${cadeia ? ` (${cadeia})` : ''}: "${desc}"${nomeCanonico ? `\nLeitura provável (pode estar errada): ${nomeCanonico}` : ''}
 
@@ -114,7 +114,7 @@ export async function carregarIndice(db) {
 // Decisão completa. → { sku_id, confianca } · { sku_id: null } = nenhum serve, é produto novo · LANÇA se a IA falhar.
 // O modelo barato acha o produto mas junta demais quando ele é mesmo novo; por isso, se escolher um nome
 // DIFERENTE do que leu, um modelo de outra família responde à mesma pergunta, sem saber da 1.ª resposta.
-export async function reconhecerNaCasa({ indice, desc, cadeia, nomeCanonico }, { escolher = escolherDaCasa, model, modelConfirma = config.openrouter.modelVerificacao } = {}) {
+export async function reconhecerNaCasa({ indice, desc, cadeia, nomeCanonico }, { escolher = escolherDaCasa, model, modelConfirma = config.openrouter.modelConfirma, esforcoConfirma = config.openrouter.esforcoConfirma } = {}) {
   const candidatos = candidatosDaCasa(indice, desc, nomeCanonico);
   const chave = candidatos.map((c) => c.id).sort((a, b) => a - b).join(',');
   if (!candidatos.length) return { sku_id: null, chave };
@@ -122,6 +122,6 @@ export async function reconhecerNaCasa({ indice, desc, cadeia, nomeCanonico }, {
   const sku_id = await escolher(pergunta, { model });
   if (!sku_id) return { sku_id: null, chave };
   if (normalizarNome(indice.skus.get(sku_id).nome) === normalizarNome(nomeCanonico)) return { sku_id, confianca: 90, chave };
-  const segundo = await escolher(pergunta, { model: modelConfirma, timeoutMs: 30000 });
+  const segundo = await escolher(pergunta, { model: modelConfirma, esforco: esforcoConfirma, timeoutMs: 30000 });
   return segundo === sku_id ? { sku_id, confianca: 80, chave } : { sku_id: null, chave };
 }

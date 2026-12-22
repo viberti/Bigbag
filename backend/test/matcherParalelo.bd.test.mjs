@@ -35,3 +35,19 @@ test('4 nomes novos do mesmo produto: perguntas em simultâneo, UM só SKU; falh
   assert.equal(new Set(r.filter((x) => /^MANT/.test(x.d)).map((x) => x.sku_id)).size, 1);
   assert.equal(new Set(r.map((x) => x.sku_id)).size, 2);
 });
+
+test('lote: um pedido para o talão; a linha sem resposta e o lote que falha são perguntados um a um', async () => {
+  const c = (nome) => ({ nome_canonico: nome, marca: 'ZZLOTEMARCA', categoria: 'X', unidade_base: 'un', confianca: 0.9 });
+  const novos = async (ds) => {
+    for (const d of ds) await conn.query('INSERT INTO item (fatura_id, descricao_original, quantidade, preco_unitario, preco_liquido) VALUES (?, ?, 1, 1, 1)', [fid, d]); };
+  await novos(['ZZLOTE ALFA', 'ZZLOTE BETA', 'ZZLOTE GAMA']);
+  let lotes = 0; const sos = [];
+  const canonicalizar = async (d) => { sos.push(d); return c(`Zzso ${d.slice(-4)}`); };
+  await normalizarItensFatura(conn, fid, { reconhecer: null, canonicalizar, canonicalizarLote: async (its) => { lotes++; return its.map((i) => (/BETA/.test(i.descricao) ? null : c(`Zzlote ${i.descricao.slice(-4)}`))); } });
+  const nomes = async () => new Map((await conn.query("SELECT i.descricao_original d, s.nome_canonico n FROM item i JOIN sku_normalizado s ON s.id = i.sku_id WHERE i.fatura_id = ? AND i.descricao_original LIKE 'ZZLOTE%'", [fid]))[0].map((x) => [x.d, x.n]));
+  assert.equal(lotes, 1); assert.deepEqual(sos, ['ZZLOTE BETA']);
+  const n = await nomes(); assert.equal(n.get('ZZLOTE ALFA'), 'Zzlote ALFA'); assert.equal(n.get('ZZLOTE BETA'), 'Zzso BETA'); assert.equal(n.get('ZZLOTE GAMA'), 'Zzlote GAMA');
+  await novos(['ZZLOTE DELT', 'ZZLOTE EPSI']); sos.length = 0;
+  await normalizarItensFatura(conn, fid, { reconhecer: null, canonicalizar, canonicalizarLote: async () => { throw new Error('402'); } });
+  assert.deepEqual(sos.sort(), ['ZZLOTE DELT', 'ZZLOTE EPSI']); assert.equal((await nomes()).get('ZZLOTE EPSI'), 'Zzso EPSI');
+});

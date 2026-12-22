@@ -1,7 +1,7 @@
 // Modelos de IA: RESERVA automática + vigia de retirada.
 // Porquê: o google/gemini-2.5-flash foi retirado pelo fornecedor e a voz, as perguntas e as
 // traduções ficaram paradas sem ninguém dar por isso (2026-12).
-// Tabela curada — revisão: 2026-12-15 · dono: Gustavo.
+// Tabela curada — revisão: 2026-12-22 · dono: Gustavo.
 import { config } from './config.js';
 
 // Reserva = MESMA família do titular (o verificador e o 2.º voto têm de continuar de outra
@@ -11,6 +11,7 @@ export const RESERVAS = {
   'google/gemini-3.8-flash': 'google/gemini-3.5-flash',
   'google/gemini-3.7-flash': 'google/gemini-3.8-flash',
   'anthropic/claude-sonnet-5': 'anthropic/claude-sonnet-5.5',
+  'anthropic/claude-haiku-5.5': 'anthropic/claude-haiku-4.5',
   'openai/gpt-4o-mini': 'openai/gpt-6-luna',
 };
 
@@ -32,7 +33,7 @@ export function registrarModeloServido(pedido, servido) {
 
 export function modelosEmUso() {
   const o = config.openrouter;
-  return [...new Set([o.model, o.modelConsulta, o.modelExtracao, o.modelTraducaoAlt, o.modelVerificacao, o.sttModel,
+  return [...new Set([o.model, o.modelConsulta, o.modelExtracao, o.modelTraducaoAlt, o.modelVerificacao, o.modelConfirma, o.sttModel,
     process.env.OPENROUTER_MODEL_MESTRE].filter(Boolean))];
 }
 

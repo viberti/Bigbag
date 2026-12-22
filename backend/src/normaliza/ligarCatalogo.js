@@ -97,12 +97,12 @@ export const precoCompativel = (precosLinha, precosProduto) =>
   precosLinha.some((a) => precosProduto.some((b) => distPreco(a, b) < REGRAS.precoLinha));
 
 // A IA escolhe às cegas: lista por ordem alfabética, sem dizer qual a regra preferiu. → ean | null · LANÇA se falhar.
-export async function escolherNoCatalogo({ desc, cadeia, precos, cands }, { model = config.openrouter.modelVerificacao } = {}) {
+export async function escolherNoCatalogo({ desc, cadeia, precos, cands }, { model = config.openrouter.modelConfirma, esforco = config.openrouter.esforcoConfirma } = {}) {
   const l = cands.slice(0, REGRAS.candidatosIA).sort((a, b) => a.nome.localeCompare(b.nome) || a.ean.localeCompare(b.ean));
   if (!l.length) return null;
   const eur = (v) => `${Number(v).toFixed(2).replace('.', ',')} €`;
   const txt = await chatCompletion({
-    model, timeoutMs: 45000, maxTokens: 2000, responseFormat: { type: 'json_object' }, contexto: 'ligar_catalogo',
+    model, esforco, timeoutMs: 45000, maxTokens: 2000, responseFormat: { type: 'json_object' }, contexto: 'ligar_catalogo',
     messages: [{ role: 'user', content: `Linha de um talão do supermercado ${cadeia} (nome abreviado e às vezes com letras trocadas pela leitura): "${desc}"
 Preço pago: ${[...new Set(precos)].map(eur).join(' ou ')}
 

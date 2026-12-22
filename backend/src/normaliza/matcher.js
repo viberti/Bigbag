@@ -15,7 +15,7 @@
 // `canonicalizar` e `confirmar` são injetados (testes usam stubs).
 import { extrairFormato, comparaPorUnidade } from './formato.js';
 import { recomputarPpbFatura, recomputarPpbSku } from './ppb.js';
-import { canonicalizar as canonicalizarLLM, confirmarMesmoProduto } from './canonical.js';
+import { canonicalizar as canonicalizarLLM, canonicalizarLote as canonicalizarLoteLLM, confirmarMesmoProduto } from './canonical.js';
 import { melhorCandidato, normalizarNome } from './similaridade.js';
 import { limparDescricao } from './mestre.js';
 import { buscarCatalogo } from './resolverProduto.js';
@@ -50,9 +50,8 @@ export function decidirUnidadeBase(c, fmt, descRaw = '') {
   return c?.unidade_base || fmt?.unidade_base || 'un';
 }
 
-// Parte LENTA e independente de resolverSku (catálogo + marca + LLM): não lê nem cria SKUs, por
-// isso pode correr em paralelo para vários itens do mesmo talão.
-export async function prepararCanonico(db, descRaw, { canonicalizar = canonicalizarLLM, cadeia } = {}) {
+// O que se sabe do nome ANTES de perguntar à IA: produto provável no catálogo e marca.
+async function recolherPistas(db, descRaw, cadeia) {
   const desc = limparDescricao(descRaw) || descRaw;
   // pista do motor de busca interno: o produto real provável no catálogo — ancora o LLM
   let pistaCatalogo = null;
@@ -66,12 +65,22 @@ export async function prepararCanonico(db, descRaw, { canonicalizar = canonicali
   // quando bate, ganha ao palpite — e a proveniência fica registada (marca_origem).
   let marcaDet = null;
   try { marcaDet = await marcaDeterministica(db, descRaw); } catch { /* segue p/ LLM */ }
-  const c = await canonicalizar(desc, { cadeia, pistaCatalogo, marcaDetetada: marcaDet?.marca });
+  return { desc, pistaCatalogo, marcaDet };
+}
+
+function fecharCanonico(c, { desc, marcaDet }) {
   if (marcaDet && marcaFalsa(marcaDet.marca)) marcaDet = null;
   if (c && marcaDet) c.marca = marcaDet.marca;
   if (c?.marca && marcaFalsa(c.marca)) c.marca = null;
   if (c) c.nome_canonico = comDetalhe(c.nome_canonico, desc); // classe do ovo, folhas do papel, % de cacau
   return { c, marcaDet };
+}
+
+// Parte LENTA e independente de resolverSku (catálogo + marca + LLM): não lê nem cria SKUs, por
+// isso pode correr em paralelo para vários itens do mesmo talão.
+export async function prepararCanonico(db, descRaw, { canonicalizar = canonicalizarLLM, cadeia } = {}) {
+  const p = await recolherPistas(db, descRaw, cadeia);
+  return fecharCanonico(await canonicalizar(p.desc, { cadeia, pistaCatalogo: p.pistaCatalogo, marcaDetetada: p.marcaDet?.marca }), p);
 }
 
 const gravarAlias = (db, desc, sku_id, origem, confianca) => db.query(
@@ -194,10 +203,15 @@ export async function resolverSku(
 // Resolve o sku_id de todos os itens (ainda sem SKU) de UMA fatura. Corre FORA
 // de qualquer transação — faz chamadas ao LLM (lentas) — e é best-effort: usa-se
 // na ingestão para já gravar o produto canónico; o script de lote é a rede de
-// segurança para o que falhar. Duas fases: as perguntas ao LLM dos nomes novos correm em
-// PARALELO (eram ~1 s cada, em fila); a DECISÃO (procurar/criar SKU) continua sequencial de
+// segurança para o que falhar. Duas fases: os nomes novos perguntam-se ao LLM em LOTES (as regras do pedido
+// pagam-se uma vez por lote e não por nome) e em PARALELO; a DECISÃO (procurar/criar SKU) continua sequencial de
 // propósito — em corrida, duas descrições novas do mesmo produto criavam SKUs duplicados.
 const PARALELO_LLM = 6;
+const NOMES_POR_LOTE = 12; // com 25 poupa pouco mais e a resposta demora o dobro (medido 2026-12-22)
+async function emParalelo(lista, fn) {
+  const fila = [...lista];
+  await Promise.all(Array.from({ length: Math.min(PARALELO_LLM, fila.length) }, async () => { while (fila.length) await fn(fila.shift()); }));
+}
 async function prepararNomesNovos(db, descricoes, opts) {
   const feitos = new Map(); // descrição LIMPA → preparado (duas linhas do mesmo produto = 1 pergunta)
   const chave = (d) => { const r = String(d || '').trim(); return limparDescricao(r) || r; };
@@ -210,20 +224,30 @@ async function prepararNomesNovos(db, descricoes, opts) {
     const k = chave(d);
     if (!ja.has(normalizarNome(k)) && !porFazer.has(k)) porFazer.set(k, String(d).trim());
   }
-  const { reconhecer = reconhecerNaCasa, cadeia } = opts;
+  const { reconhecer = reconhecerNaCasa, cadeia, canonicalizar = canonicalizarLLM } = opts;
+  // quem traz o seu `canonicalizar` (testes) e não traz lote continua a ser perguntado nome a nome
+  const lote = opts.canonicalizarLote || (opts.canonicalizar ? null : canonicalizarLoteLLM);
   const indice = reconhecer && porFazer.size ? await carregarIndice(db) : null;
   if (indice) for (const k of porFazer.keys()) if (reconhecerSemTamanho(indice, k)) porFazer.delete(k);
-  const fila = [...porFazer];
-  await Promise.all(Array.from({ length: Math.min(PARALELO_LLM, fila.length) }, async () => {
-    for (let n = fila.shift(); n; n = fila.shift()) {
-      // falhou → sem preparado: resolverSku volta a perguntar, sozinho, na fase sequencial
+  const nomes = [];
+  // falhou em qualquer passo → sem preparado: resolverSku volta a perguntar, sozinho, na fase sequencial
+  await emParalelo(porFazer, async ([k, raw]) => { try { nomes.push({ k, p: await recolherPistas(db, raw, cadeia) }); } catch { /* ver acima */ } });
+  if (lote && nomes.length > 1) {
+    const lotes = Array.from({ length: Math.ceil(nomes.length / NOMES_POR_LOTE) }, (_, i) => nomes.slice(i * NOMES_POR_LOTE, (i + 1) * NOMES_POR_LOTE));
+    await emParalelo(lotes, async (l) => {
       try {
-        const p = await prepararCanonico(db, n[1], opts);
-        if (indice && p.c) p.casa = await reconhecer({ indice, desc: n[0], cadeia, nomeCanonico: p.c.nome_canonico }).catch(() => null);
-        feitos.set(n[0], p);
-      } catch { /* ver acima */ }
-    }
-  }));
+        const cs = await lote(l.map(({ p }) => ({ descricao: p.desc, pistaCatalogo: p.pistaCatalogo, marcaDetetada: p.marcaDet?.marca })), { cadeia });
+        l.forEach((n, i) => { n.c = cs[i]; });
+      } catch (e) { console.warn('[matcher] lote de nomes falhou, pergunta um a um:', e.message); }
+    });
+  }
+  await emParalelo(nomes, async ({ k, p, c }) => {
+    try {
+      const pronto = fecharCanonico(c || await canonicalizar(p.desc, { cadeia, pistaCatalogo: p.pistaCatalogo, marcaDetetada: p.marcaDet?.marca }), p);
+      if (indice && pronto.c) pronto.casa = await reconhecer({ indice, desc: k, cadeia, nomeCanonico: pronto.c.nome_canonico }).catch(() => null);
+      feitos.set(k, pronto);
+    } catch { /* ver acima */ }
+  });
   return (d) => feitos.get(chave(d));
 }
 

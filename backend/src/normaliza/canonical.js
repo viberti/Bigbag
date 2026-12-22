@@ -106,10 +106,12 @@ export async function confirmarMesmoProduto(nomeA, nomeB, { model, timeoutMs } =
   }
 }
 
-export async function canonicalizar(descricao, { model, timeoutMs, cadeia, pistaCatalogo, marcaDetetada } = {}) {
-  // Contexto da loja: o modelo desambigua muito melhor abreviaturas/marcas quando
-  // sabe que cadeia gerou o talão (ex.: insígnias e estilos próprios do Lidl vs Continente).
-  const ctx = cadeia ? `\nContexto: este item vem de um talão do(a) ${cadeia} — usa as abreviaturas e marcas próprias dessa cadeia para desambiguar.` : '';
+// Contexto da loja: o modelo desambigua muito melhor abreviaturas/marcas quando
+// sabe que cadeia gerou o talão (ex.: insígnias e estilos próprios do Lidl vs Continente).
+const contextoCadeia = (cadeia, oque) => (cadeia
+  ? `\nContexto: ${oque} de um talão do(a) ${cadeia} — usa as abreviaturas e marcas próprias dessa cadeia para desambiguar.` : '');
+
+function pistasDe(descricao, { pistaCatalogo, marcaDetetada } = {}) {
   // Pistas DIRIGIDAS do dicionário de abreviaturas (curadas + minadas dos pares
   // validados): só as presentes NESTA descrição — ancoram o LLM e reduzem variantes.
   const exps = expansoesPara(descricao);
@@ -124,6 +126,23 @@ export async function canonicalizar(descricao, { model, timeoutMs, cadeia, pista
   if (marcaDetetada) {
     pistas += `\nMarca DETETADA deterministicamente no nome do talão: "${marcaDetetada}" — usa exatamente esta no campo "marca" (e não a incluas no nome_canonico).`;
   }
+  return pistas;
+}
+
+function arrumar(c, descricao) {
+  if (!c || !c.nome_canonico) throw new Error('Canonicalização sem nome_canonico');
+  return {
+    nome_canonico: semRotuloDeSeccao(String(c.nome_canonico).trim(), descricao),
+    marca: c.marca ? String(c.marca).trim() : null,
+    categoria: c.categoria ? String(c.categoria).trim() : null,
+    unidade_base: ['un', 'kg', 'L'].includes(c.unidade_base) ? c.unidade_base : 'un',
+    confianca: typeof c.confianca === 'number' ? c.confianca : 0.5,
+  };
+}
+
+export async function canonicalizar(descricao, { model, timeoutMs, cadeia, pistaCatalogo, marcaDetetada } = {}) {
+  const ctx = contextoCadeia(cadeia, 'este item vem');
+  const pistas = pistasDe(descricao, { pistaCatalogo, marcaDetetada });
   const pedir = () =>
     chatCompletion({
       messages: [{ role: 'user', content: `${PROMPT}${ctx}${pistas}\n\nDescrição: ${descricao}` }],
@@ -138,12 +157,30 @@ export async function canonicalizar(descricao, { model, timeoutMs, cadeia, pista
   } catch {
     c = parseJson(await pedir()); // uma nova tentativa em caso de JSON malformado
   }
-  if (!c || !c.nome_canonico) throw new Error('Canonicalização sem nome_canonico');
-  return {
-    nome_canonico: semRotuloDeSeccao(String(c.nome_canonico).trim(), descricao),
-    marca: c.marca ? String(c.marca).trim() : null,
-    categoria: c.categoria ? String(c.categoria).trim() : null,
-    unidade_base: ['un', 'kg', 'L'].includes(c.unidade_base) ? c.unidade_base : 'un',
-    confianca: typeof c.confianca === 'number' ? c.confianca : 0.5,
-  };
+  return arrumar(c, descricao);
+}
+
+// Vários nomes do mesmo talão num pedido só: as regras (~1300 tokens) pagam-se uma vez e não por nome.
+// Cada resposta repete a descrição que leu e só conta se for mesmo a dessa linha: um modelo que salte ou
+// troque linhas dava o produto de um item ao vizinho. Devolve um array alinhado com `itens`; null = perguntar
+// esse sozinho.
+export async function canonicalizarLote(itens, { model, timeoutMs = 40000, cadeia, pedir = chatCompletion, contexto = 'canonicalizar' } = {}) {
+  const lista = itens.map((it, i) => `Item ${i + 1} — Descrição: ${it.descricao}${pistasDe(it.descricao, it)}`).join('\n\n');
+  const txt = await pedir({
+    messages: [{ role: 'user', content: `${PROMPT}${contextoCadeia(cadeia, 'estes itens vêm')}
+
+São ${itens.length} itens INDEPENDENTES: trata cada um como se fosse o único; as pistas de um não valem para os outros.
+Não encurtes os nomes por serem muitos: a variedade, o sabor, a cor e a forma de uso que a descrição diz (spray, cápsulas, mini, light) ficam no nome_canonico.
+Devolve SÓ {"itens":[…]}, um objeto por item, pela mesma ordem, cada um com os campos acima e ainda, no início, "n" (número do item) e "descricao" (a descrição copiada tal e qual).
+
+${lista}` }],
+    model, timeoutMs, responseFormat: { type: 'json_object' }, contexto,
+  });
+  const igual = (t) => semAcento(t).replace(/[^a-z0-9]/g, '');
+  const porN = new Map((parseJson(txt).itens || []).map((r) => [Number(r?.n), r]));
+  return itens.map((it, i) => {
+    const r = porN.get(i + 1);
+    if (!r || igual(r.descricao) !== igual(it.descricao)) return null;
+    try { return arrumar(r, it.descricao); } catch { return null; }
+  });
 }
