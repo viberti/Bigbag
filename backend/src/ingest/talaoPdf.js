@@ -23,7 +23,7 @@ const RE = {
   // vale de doação, fora do IVA: "IS VALE BANCO ALIMENTAR 1 EURO 1,00" (sem parênteses)
   coVale: re(String.raw`(IS) (VALE .+?) ${VAL}`),
   coIvaIs: re(String.raw`IS ${VAL} 0,00 ${VAL}`),
-  coDesc: re(String.raw`(?:POUPANCA|DESCONTO DIRETO) ${VAL}`),
+  coDesc: re(String.raw`(?:POUPANCA|DESCONTO DIRETO|L\dP\d .+) ${VAL}`), // L3P2 = "leve 3, pague 2": o que se poupou, já descontado na linha de cima
   coIva: re(String.raw`\(([A-Z])\) (\d+),\d{2}% ${VAL} ${VAL} ${VAL}`),
   // Mercadona: "3 HAMBÚRGUER 4,00 12,00 B" · "1 LARANJA" e "0,566 kg 1,85 €/kg 1,05 B" na linha de baixo
   meItem: re(String.raw`(\d+) (.+?)(?: ${VAL})? ${VAL} ([A-Z])`),
@@ -137,7 +137,6 @@ function continente(ls) {
     if (/^Nao sujeito ou nao tributado$/.test(l) && itens.at(-1)?.codigo === 'IS') continue;
     // saldo ganho para a próxima compra: não mexe no preço desta nem entra no total de poupanças
     if (re(`ACUMULA EM CARTAO ${VAL}`).test(l) && itens.length) continue;
-    if (re(`L\\dP\\d .+ ${VAL}`).test(l) && itens.length) continue; // "leve 3, pague 2": o que se poupou, já descontado na linha de cima
     if (/^Aprox\. fim prazo validade$/.test(l)) { exigir(itens.length, 'validade sem produto'); itens.at(-1).is_clearance = true; continue; }
     exigir(/^\D+:$/.test(l), `linha desconhecida: ${l}`);
   }

@@ -150,6 +150,7 @@ Cartao Credito 3,25
 IS 1,00 0,00 1,00
 (A) 6,00% 1,51 0,09 1,60
 (C) 23,00% 0,53 0,12 0,65
+Total de descontos e poupancas 0,25
 ATCUD:JABCDEF2-000012`);
   assert.equal(d.loja.nif, '502011475'); assert.equal(d.nif_comprador, '999999990');
   assert.deepEqual(d.itens.map((i) => [i.valor, i.peso_kg, i.is_non_product]), [[0.65, null, false], [1.6, 0.4, false], [1, null, true]]);
