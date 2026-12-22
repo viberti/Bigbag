@@ -7,6 +7,7 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { iconeDaLista } from './iconesLista.js';
 import { SVG } from './iconesSvg.js';
+import { escolherVisao, useVisao } from './visao.js';
 import { createPortal } from 'react-dom';
 import { norm as normCat, singularizar, grupoDeNome, seccaoLista } from '../../../backend/src/normaliza/categoria.js';
 import { parseDia } from '../../../backend/src/normaliza/dia.js';
@@ -253,7 +254,7 @@ async function lerTalaoPartilhado() {
 // persiste (/api/me/pais) e RECARREGA a app — re-busca tudo na nova moeda/locale.
 const PAISES = [['PT', '🇵🇹', 'Portugal', '€'], ['BR', '🇧🇷', 'Brasil', 'R$']];
 function MenuConta({ user, pais, onFechar, onPerfil, onSair }) {
-  const [aMudar, setAMudar] = useState(null);
+  const [aMudar, setAMudar] = useState(null); const visao = useVisao();
   const mudar = async (p) => {
     if (p === pais || aMudar) return; setAMudar(p);
     try { await definirPais(p); window.location.reload(); } catch { setAMudar(null); }
@@ -263,6 +264,15 @@ function MenuConta({ user, pais, onFechar, onPerfil, onSair }) {
       <div className="conta" onClick={(e) => e.stopPropagation()}>
         <div className="conta-h"><span className="conta-av">{inicial(user)}</span><b>{user}</b></div>
         <button className="conta-pais" onClick={onPerfil}><Ico name="leaf" size={19} color="var(--leaf-d)" /><span className="conta-pn">{t('mais.saude')}</span><Ico name="chevron" size={15} color="var(--ink-3)" /></button>
+        <div className="conta-cap">{t('visao.titulo')}</div>
+        <div className="conta-paises">
+          {[['nomes', 'list'], ['figuras', 'cart']].map(([v, ic]) => (
+            <button key={v} className={`conta-pais ${v === visao ? 'on' : ''}`} aria-pressed={v === visao} onClick={() => escolherVisao(v)}>
+              <Ico name={ic} size={19} color="var(--leaf-d)" /><span className="conta-pn">{t(`visao.${v}`)}<span className="conta-mo"> · {t(`visao.${v}Sub`)}</span></span>
+              {v === visao && <Ico name="check" size={17} color="var(--leaf-d)" />}
+            </button>
+          ))}
+        </div>
         <div className="conta-cap">País</div>
         <div className="conta-paises">
           {PAISES.map(([p, fl, nm, mo]) => (
@@ -344,10 +354,10 @@ function Shell({ nome, onSair, pais }) {
 }
 
 /* ── INÍCIO ──────────────────────────────────────────────────────────────── */
-// Um item da lista no Início: desenho + nome (dono, 2026-12-22). A página da Lista continua em linhas.
-function QuadroItem({ nome, grupo }) {
+// Visão "figuras": cada item da lista é um quadro com desenho e nome (Início e Lista).
+function Desenho({ nome, grupo }) {
   const [lado, corpo] = SVG[iconeDaLista(nome, grupo)];
-  return <span className="pq"><svg viewBox={`0 0 ${lado} ${lado}`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: corpo }} /><b>{nome}</b></span>;
+  return <svg viewBox={`0 0 ${lado} ${lado}`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: corpo }} />;
 }
 let _promos = []; let _paradas = []; // última resposta: o cartão não pisca ao voltar ao Início
 // Cada parte do Início tem a forma do que é (dono, 2026-12-17: "são todos cards, fica monótono"):
@@ -363,9 +373,11 @@ function Home({ go, user, abrirConta }) {
     promocoesCasa().then((d) => { _promos = d.promocoes; _paradas = d.paradas; setPromos(_promos); setParadas(_paradas); }).catch(() => {});
   }, []);
   const n = itens?.length;
-  // a lista fica com a altura que sobra do resto do Início (~430px): 3 quadros por fila de 90px
-  const cabem = 3 * Math.max(2, Math.min(5, Math.floor((window.innerHeight - 430) / 90)));
-  const aVista = n > cabem ? itens.slice(0, cabem - 1) : itens || []; // o último quadro diz quantos faltam
+  const figuras = useVisao() === 'figuras';
+  // a lista fica com a altura que sobra do resto do Início (~430px): linhas de 32px, ou filas de 3 quadros de 90px
+  const sobra = window.innerHeight - 430;
+  const cabem = figuras ? 3 * Math.max(2, Math.min(5, Math.floor(sobra / 90))) : Math.max(6, Math.min(14, Math.floor(sobra / 32)));
+  const aVista = n > cabem ? itens.slice(0, cabem - 1) : itens || []; // o último lugar diz quantos faltam
   // uma etiqueta por tipo de produto, só o que já vale hoje
   const etiquetas = promos.filter((p, i) => !p.comeca_depois && promos.findIndex((x) => !x.comeca_depois && x.compramos === p.compramos) === i).slice(0, 8);
   const verPromos = () => go('promocoes', { promos, paradas });
@@ -377,11 +389,13 @@ function Home({ go, user, abrirConta }) {
         <button className="prancheta" onClick={() => go('lista')}>
           <span className="pr-mola" aria-hidden="true" />
           <span className="pr-topo"><b>{t('inicio.lista')}</b>{n > 0 && <i>{n}</i>}</span>
-          <span className="pr-papel">
+          <span className={`pr-papel ${figuras ? 'figs' : ''}`}>
             {n === 0 && <span className="pr-vazia">{t('inicio.listaVazia')}</span>}
             {itens == null && <span className="pr-vazia">…</span>}
-            {n > 0 && <span className="pr-quadros">
-              {aVista.map((it) => <QuadroItem key={it.id} nome={nomeItem(it.nome)} grupo={it.grupo} />)}
+            {n > 0 && !figuras && aVista.map((it) => <span className="pr-l" key={it.id}><em aria-hidden="true" />{nomeItem(it.nome)}</span>)}
+            {!figuras && n > aVista.length && <span className="pr-l pr-mais">{t('inicio.listaMais', { n: n - aVista.length })}</span>}
+            {n > 0 && figuras && <span className="pr-quadros">
+              {aVista.map((it) => <span className="pq" key={it.id}><Desenho nome={nomeItem(it.nome)} grupo={it.grupo} /><b>{nomeItem(it.nome)}</b></span>)}
               {n > aVista.length && <span className="pq pq-mais"><b>{t('inicio.listaMais', { n: n - aVista.length })}</b></span>}
             </span>}
           </span>
@@ -713,6 +727,27 @@ function ItemLista({ it, cor, onApanhar, onRemover, onAbrir, riscaCor, destaque,
   );
 }
 
+// O mesmo item na visão "figuras": tocar no quadro APANHA, "⋯" abre os detalhes (é lá que se apaga). Por baixo do nome,
+// UMA informação: não há neste mercado > promoção em vigor > cupom > preço.
+function ItemFigura({ it, cor, onApanhar, onAbrir, riscaCor, destaque, innerRef }) {
+  const nome = nomeItem(it.nome), q = qtdLinha(it), preco = precoOuNada(it);
+  const promo = it.promo && !it.promo.comeca_depois ? it.promo : null;
+  const cupom = it.cupons?.find((c) => !c.comeca_depois);
+  return (
+    <div className={`fq ${riscaCor ? 'risca' : ''} ${destaque ? 'novo' : ''}`} ref={innerRef} style={riscaCor ? { background: riscaCor } : undefined}>
+      <button className="fq-a" onClick={() => { if (!riscaCor && !it._otimista) onApanhar(it, true); }}>
+        {riscaCor ? <Ico name="check" size={42} stroke={3} color="#fff" /> : <Desenho nome={nome} grupo={it.grupo} />}
+        <b>{nome}</b>
+        {it.la === null ? <small>{t('lista.nuncaLa')}</small> : promo ? <small className="promo"><LojaLogo nome={promo.loja} size={16} />{precoPromo(it, promo)}</small>
+          : cupom ? <small className="promo">{cupomCurto(cupom)}</small> : preco && <small>{preco}</small>}
+      </button>
+      {q && <span className="fq-q">{q}</span>}
+      <button className="fq-d" disabled={!!riscaCor || it._otimista} aria-label={t('lista.detalhes', { nome })} onClick={() => onAbrir(it)}><Ico name="more" size={19} stroke={2.6} color="#fff" /></button>
+      <i className="fq-cor" style={{ background: cor }} />
+    </div>
+  );
+}
+
 // DETALHES de um produto da lista: tudo o que antes ocupava a linha.
 function ItemSheet({ it, mercado, onFechar, onDelta, onDeltaMedida, onLevar, onFormas, onRemover }) {
   const p = it.promo && promoPartes(it.promo);
@@ -760,6 +795,7 @@ function ItemCarrinho({ it, cor, riscoCor, onApanhar, onRemover }) {
 
 const LISTA_POLL_MS = 4000; // com a lista aberta: o que a outra pessoa risca ou junta aparece aqui
 function Lista({ go, back, destaque, destaqueNome }) {
+  const figuras = useVisao() === 'figuras';
   const [itens, setItens] = useState(null);
   const [gravando, setGravando] = useState(false);
   const [proc, setProc] = useState(false);          // a processar a voz
@@ -992,7 +1028,8 @@ function Lista({ go, back, destaque, destaqueNome }) {
   }
   const carrinho = (itens || []).filter((i) => i.estado === 'carrinho');
   const itemAberto = aberto != null && ativos.find((x) => x.id === aberto);
-  const grupos = agruparSec(ativos);
+  // nas figuras não há títulos (um produto por corredor dava uma fila quase vazia), mas fica a ordem dos corredores
+  const porSec = agruparSec(ativos), grupos = figuras && ativos.length ? [{ s: '', itens: porSec.flatMap((g) => g.itens) }] : porSec;
   // "Será que você precisa de…": a CADÊNCIA (running low) primeiro + as TOP 6 habituais da casa,
   // sem repetir o que já está na lista nem entre si. Recalcula ao mudar a lista → o chip do item
   // que se junta desaparece sozinho.
@@ -1010,25 +1047,30 @@ function Lista({ go, back, destaque, destaqueNome }) {
       <Ctop title={t('lista.minha')} back onBack={back} action={itens && <OndeIr itens={ativos} mercado={mercado} onMercado={escolherMercado} />} />
       <div className="scrollarea">
         {itens == null ? <p className="empty">…</p> : ativos.length === 0 && carrinho.length === 0 ? <EstadoVazioHabituais onAdd={addNome} onTodos={addTodosHabituais} />
-          : (<div className="folha">
+          : (<div className={`folha ${figuras ? 'figs' : ''}`}>
             {grupos.map((g) => (
               <React.Fragment key={g.s}>
-                <div className="sec">{g.s}</div>
+                {g.s && <div className="sec">{g.s}</div>}
                 {/* quadradinho = cor de QUEM ADICIONOU. Tocar no nome APANHA; "⋯" abre os detalhes;
                     ARRASTAR para a direita apaga (também há "Apagar da lista" nos detalhes). */}
-                {g.itens.map((it) => (
-                  <ItemLista key={it.id} it={it} cor={corDe(it.adicionado_por)}
+                <div className={figuras ? 'fqs' : undefined}>{g.itens.map((it) => {
+                  const Item = figuras ? ItemFigura : ItemLista;
+                  return (<Item key={it.id} it={it} cor={corDe(it.adicionado_por)}
                     riscaCor={picando[it.id] ? corDe(picando[it.id]) : null}
                     destaque={it.id === destaqueId} innerRef={it.id === destaqueId ? destRef : null}
-                    onApanhar={apanhar} onRemover={remover} onAbrir={(x) => setAberto(x.id)} />
-                ))}
+                    onApanhar={apanhar} onRemover={remover} onAbrir={(x) => setAberto(x.id)} />);
+                })}</div>
               </React.Fragment>
             ))}
             {ativos.length > 0 && <div className="folha-tot"><span>{t('lista.nProdutos', { n: ativos.length })}{total > 0 && ` · ${t('lista.total')}`}</span>{total > 0 && <b>{eur(total)}</b>}</div>}
             {mercado && semPrecoLa > 0 && <div className="folha-nota">{t('lista.semPrecoLa', { n: semPrecoLa })}</div>}
             {carrinho.length > 0 && (<>
               <div className="sec boughtsec"><span>{t('lista.noCarrinho', { n: carrinho.length })}</span><button onClick={tirarRiscados}>{t('lista.tirarRiscados')}</button></div>
-              {carrinho.map((it) => (
+              {figuras ? <div className="fqs">{carrinho.map((it) => (
+                <button className="fq fq-a feito" key={it.id} onClick={() => apanhar(it, false)}>
+                  <Desenho nome={nomeItem(it.nome)} grupo={it.grupo} /><b>{nomeItem(it.nome)}</b>
+                  <span className="fq-ok" style={{ background: corDe(it.marcado_por) }}><Ico name="check" size={14} stroke={3.4} color="#fff" /></span>
+                </button>))}</div> : carrinho.map((it) => (
                 <ItemCarrinho key={it.id} it={it} cor={corDe(it.adicionado_por)} riscoCor={corDe(it.marcado_por)}
                   onApanhar={apanhar} onRemover={remover} />
               ))}

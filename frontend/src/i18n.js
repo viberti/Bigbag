@@ -275,6 +275,11 @@ const STRINGS = {
     'menu.mais': 'Mais opções',
     'conta.title': 'Minha conta',
     'conta.sair': 'Sair',
+    'visao.titulo': 'Como ver a lista',
+    'visao.nomes': 'Nomes',
+    'visao.nomesSub': 'em linhas',
+    'visao.figuras': 'Figuras',
+    'visao.figurasSub': 'em quadros',
     'menu.notas': 'Minhas compras',
     // menu (⋯)
     'menu.perfil': 'Perfil nutricional',
