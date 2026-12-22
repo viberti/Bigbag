@@ -8,6 +8,9 @@
 #   sem apagar cópias antigas:  SEM_LIMPEZA=1 bash …/backup_db.sh
 #   restaurar (runbook): gunzip < FICHEIRO | mysql -u$DB_USER -p... app_bigbag
 set -euo pipefail
+# o cron só procura em /usr/bin:/bin, e o mysqldump deste servidor (wrapper do docker) está em /usr/local/bin:
+# à mão funcionava e às 04:10 não (21 e 22-12-2026)
+export PATH="/usr/local/bin:$PATH"
 cd /   # o cwd herdado do sudo pode ser ilegível p/ o dev (matou a 1.ª corrida no find)
 ENV=/home/dev/bigbag/backend/.env
 DIR=/home/dev/backups/bigbag
