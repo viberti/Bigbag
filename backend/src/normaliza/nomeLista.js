@@ -91,7 +91,7 @@ function encurtar(nome) {
   let s = nome; const b = () => semAcento(s); // semAcento não muda o comprimento de texto já composto (NFC)
   for (const re of REPETE) { const m = re.exec(b()); if (m) s = s.slice(m[0].length); }
   if (s !== nome && /^m(?:ozz?arella|ucarela|ussarela)/.test(b())) s = s.replace(/\b(fatiad|ralad|magr)o\b/gi, '$1a'); // o queijo fatiado, a muçarela fatiada
-  const m = ATE_AQUI.exec(b()); if (m) s = s.slice(0, m[0].length);
+  const m = ATE_AQUI.exec(b()); if (m && !/^ para /.test(b().slice(m[0].length))) s = s.slice(0, m[0].length);
   const f = SOBRA.exec(b()); if (f && f.index) s = s.slice(0, f.index);
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
@@ -122,5 +122,21 @@ export function nomeQuadro(nome) {
   const v = toks.findIndex((w) => w.endsWith(',')); if (v >= 0) toks = [...toks.slice(0, v), toks[v].slice(0, -1)];
   while (toks.length > 1 && !E_O_PRODUTO.test(t().join(' ')) && (GAMA.has(t().at(-1)) || FIM_SOLTO.test(t().at(-1)))) toks = toks.slice(0, -1);
   s = nomeLista(toks.join(' '));
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+// O NOME QUE SE LÊ NA LISTA (dono, 2026-12-22: "simplifica os nomes na lista também"). Corta menos do que o quadro do talão, porque
+// aqui ainda se vai comprar e há nomes escritos à mão: "sabão para máquina de lavar roupa", "papel para forno", "arroz e feijão",
+// "sem lactose", "light", "congelado" ficam. SÓ para mostrar; quem compara itens usa `nomeLista`. Revisão: dono, 2026-12-22.
+const GAMA_LISTA = new Set(`natural naturais tradicional tradicionais inteiro inteira compacto pasteurizada pasteurizado liquida liquido original classico classica
+  premium extra regular sortidos sortidas industrializado selecionado selecao finos`.split(/\s+/));
+export function nomeNaLista(nome) {
+  const base = nomeLista(nome); let s = base; const b = () => semAcento(s);
+  const pre = PREFIXO.exec(b()); if (pre && !/ moido$/.test(b())) s = s.slice(pre[0].length);
+  s = s.replace(/ UHT\b/, '').replace(/ \+ .*$/, '').replace(/ do campo$/i, '');
+  for (const re of [/ para (?:barrar|cozinhar|culinaria|bater|assar|cozer)\b.*$/, /(?<=^\S+ \S+.*) com .*$/, /(?<=^\S+ de \S+.*) e .*$/]) { const m = re.exec(b()); if (m && !/ sem /.test(m[0]) && !/^chocolate para/.test(b())) s = s.slice(0, m.index); }
+  const toks = s.split(' ');
+  while (toks.length > 1 && !/^(sabao|sabonete|detergente|ovos?|leite)$/.test(semAcento(toks[0])) && semAcento(toks.at(-2)) !== 'ao' && GAMA_LISTA.has(semAcento(toks.at(-1)))) toks.pop();
+  s = nomeLista(toks.join(' ')) || base;
   return s.charAt(0).toUpperCase() + s.slice(1);
 }

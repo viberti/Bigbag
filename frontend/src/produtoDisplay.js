@@ -2,8 +2,9 @@
 // para a v2 reutilizar SEM tocar na v1 (marca limpa/capitalizada, tamanho/formato,
 // agregação de linhas iguais do talão). Se mudar, mudar nos dois (ou, mais tarde,
 // a v1 importa daqui = fonte única).
+import { nomeSemMarca } from '../../backend/src/normaliza/categoria.js';
 import { nomeBr } from '../../backend/src/normaliza/nomesBr.js';
-import { nomeLista, nomeQuadro } from '../../backend/src/normaliza/nomeLista.js';
+import { nomeLista, nomeNaLista, nomeQuadro } from '../../backend/src/normaliza/nomeLista.js';
 
 const MARCAS_HOLDING = new Set(['sonae', 'jerónimo martins', 'jeronimo martins', 'auchan holding', 'schwarz']);
 // 1.ª letra de cada palavra maiúscula, resto minúscula ("PINGO DOCE" → "Pingo Doce").
@@ -20,6 +21,14 @@ export const limparMarca = (s) => {
 export const nomeTalao = (s) => nomeBr(/[a-zà-ÿ]/.test(String(s || '')) ? String(s || '') : capMarca(s));
 // item da lista de compras: nome curto ("Hambúrguer da Vazia" → "Hambúrguer"); o detalhe vê-se ao abrir o item.
 export const nomeItem = (s) => nomeTalao(nomeLista(s));
+// Os nomes de uma lista inteira (id → nome): curtos e sem a marca. Se dois itens ficassem com o mesmo nome curto ("Queijo Fresco" e
+// "Queijo Fresco Light"), esses mostram o nome maior: na loja têm de se distinguir. Quem COMPARA itens usa `nomeItem`.
+export function nomesDaLista(itens) {
+  const curto = (it) => nomeTalao(nomeNaLista(nomeSemMarca(it.nome, it.marca)));
+  const vezes = new Map();
+  for (const it of itens || []) { const k = curto(it).toLowerCase(); vezes.set(k, (vezes.get(k) || 0) + 1); }
+  return new Map((itens || []).map((it) => { const c = curto(it); return [it.id, vezes.get(c.toLowerCase()) > 1 ? nomeItem(it.nome) : c]; }));
+}
 // quadro do talão: só o produto ("Queijo Ralado para Pizza Light" → "Queijo Ralado")
 export const nomeCurto = (s) => nomeTalao(nomeQuadro(s));
 

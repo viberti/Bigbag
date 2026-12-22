@@ -11,7 +11,7 @@ import {
 import { enfileirar, aplicar, novaMedida, marcarTentada } from './estado.js';
 import { resolverId } from '../listaOutbox.js';
 import { agruparSec, setMoeda, fmtTamanho, precoLista, promoTxt, cupomTxt, qtdTxt } from '../listaFormato.js';
-import { limparMarca, nomeItem, nomeTalao } from '../produtoDisplay.js';
+import { limparMarca, nomeItem, nomesDaLista, nomeTalao } from '../produtoDisplay.js';
 import { lerCodigoBarras } from '../leitorCodigo.js';
 import { t, detetarLocale } from '../i18n.js';
 import './lista.css';
@@ -182,7 +182,7 @@ function useDeslizarApagar(onApagar) {
   return { dx, aArrastar, handlers: { onPointerDown, onPointerMove, onPointerUp: fim, onPointerCancel: fim, onClickCapture: engolirClique } };
 }
 
-function Item({ it, onMarcar, onMais, onMenos, onApagar, corDe }) {
+function Item({ it, nome, onMarcar, onMais, onMenos, onApagar, corDe }) {
   const noCarrinho = it.estado === 'carrinho';
   const { dx, aArrastar, handlers } = useDeslizarApagar(() => onApagar(it));
   const sub = noCarrinho ? null : [it.marca && limparMarca(it.marca), fmtTamanho(it.tamanho), precoLista(it)].filter(Boolean).join(' · ');
@@ -194,7 +194,7 @@ function Item({ it, onMarcar, onMais, onMenos, onApagar, corDe }) {
       <button className="ls-item-corpo" onClick={() => onMarcar(it, !noCarrinho)} aria-pressed={noCarrinho}>
         <span className={`ls-check ${noCarrinho ? 'on' : ''}`} aria-hidden="true">{noCarrinho && <Ico d={ICO.check} size={14} />}</span>
         <span className="ls-item-txt">
-          <span className="ls-nome">{nomeItem(it.nome)}</span>
+          <span className="ls-nome">{nome}</span>
           {sub && <span className="ls-sub">{sub}</span>}
           {!noCarrinho && it.promo && <span className="ls-promo">{promoTxt(it)}</span>}
           {!noCarrinho && it.cupons?.map((c) => <span className="ls-promo" key={c.loja + c.cartao + c.texto}>{cupomTxt(c)}</span>)}
@@ -450,6 +450,7 @@ function Lista({ sessao, onSair }) {
   const ativos = itens.filter((x) => x.estado !== 'carrinho');
   const carrinho = itens.filter((x) => x.estado === 'carrinho');
   const grupos = useMemo(() => agruparSec(ativos), [ativos]);
+  const nomes = nomesDaLista([...ativos, ...carrinho]);
   const talvez = useMemo(() => {
     const k = (n) => nomeItem(String(n || '')).toLowerCase();
     const naLista = new Set(itens.map((x) => k(x.nome)));
@@ -515,13 +516,13 @@ function Lista({ sessao, onSair }) {
         {grupos.map((g) => (
           <section key={g.s} className="ls-seccao">
             <h2>{g.s}</h2>
-            <ul>{g.itens.map((it) => <Item key={it.id} it={it} onMarcar={marcar} onMais={mais} onMenos={menos} onApagar={removerItem} corDe={corDe} />)}</ul>
+            <ul>{g.itens.map((it) => <Item key={it.id} it={it} nome={nomes.get(it.id)} onMarcar={marcar} onMais={mais} onMenos={menos} onApagar={removerItem} corDe={corDe} />)}</ul>
           </section>
         ))}
         {carrinho.length > 0 && (
           <section className="ls-seccao ls-carrinho">
             <h2>{t('lista.carrinho', { n: carrinho.length })}</h2>
-            <ul>{carrinho.map((it) => <Item key={it.id} it={it} onMarcar={marcar} onMais={mais} onMenos={menos} onApagar={removerItem} corDe={corDe} />)}</ul>
+            <ul>{carrinho.map((it) => <Item key={it.id} it={it} nome={nomes.get(it.id)} onMarcar={marcar} onMais={mais} onMenos={menos} onApagar={removerItem} corDe={corDe} />)}</ul>
           </section>
         )}
       </main>

@@ -1,4 +1,5 @@
-import { nomeQuadro } from '../src/normaliza/nomeLista.js';
+import { nomeNaLista, nomeQuadro } from '../src/normaliza/nomeLista.js';
+import { nomesDaLista } from '../../frontend/src/produtoDisplay.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { limparFormaGeral as f, frescoGeral } from '../src/nomeGeral.js';
@@ -44,4 +45,18 @@ test('nomeQuadro: no quadro do talão fica só o produto, sem perder o que ele �
     ['Sobremesa Láctea Natural + Proteínas', 'Sobremesa Láctea'], ['Chocolate Culinário 70%', 'Chocolate Culinário'], ['Coxas de Frango do Campo', 'Coxas de Frango'], ['Skyr Natural', 'Skyr']]) assert.equal(nomeQuadro(a), b);
   for (const n of ['Leite Magro', 'Peito Familiar', 'Leite Meio Gordo', 'Carne Picada', 'Saco para Lixo', 'Lima para Unhas', 'Sabonete Líquido', 'Água com Gás', 'Manteiga sem Sal', 'Café em Cápsulas', 'Cebola em Pó', 'Bolacha Maria', 'Feijão Preto', 'Queijo de Cabra'])
     assert.equal(nomeQuadro(n), n);
+});
+
+test('nomeNaLista: tira o enfeite, nunca o que é preciso saber para comprar nem o que se escreveu à mão', () => {
+  for (const [a, b] of [['Natas para Culinária', 'Natas'], ['Palmito Natural Inteiro', 'Palmito'], ['Leite Magro com Proteínas', 'Leite Magro'], ['Muesli de Fruta e Sementes', 'Muesli de Fruta'],
+    ['Leite UHT Meio Gordo', 'Leite Meio Gordo'], ['Queijo Fresco para Barrar Light', 'Queijo Fresco']]) assert.equal(nomeNaLista(a), b);
+  for (const n of ['Sabão para máquina de lavar louça', 'Sabão para máquina de lavar roupa', 'Papel para forno', 'Fermento para bolo', 'Pasta de dente para Gabriel', 'Arroz e feijão', 'Mozzarella Light', 'Legumes congelados',
+    'Queijo sem Lactose', 'Leite Magro com Proteína sem Lactose', 'Leite com proteína', 'Atum em Azeite', 'Atum ao Natural', 'Leite Inteiro', 'Sabonete Líquido', 'Chocolate para Culinária', 'Pão de Queijo'])
+    assert.equal(nomeNaLista(n), n);
+});
+test('nomesDaLista: sem a marca; dois itens que ficariam iguais mostram o nome maior', () => {
+  const m = nomesDaLista([{ id: 1, nome: 'Massa Penne Rigate Barilla', marca: 'Barilla' }, { id: 2, nome: 'Queijo Fresco' }, { id: 3, nome: 'Queijo Fresco para Saladas com Ervas' }, { id: 4, nome: 'Leite Magro' }, { id: 5, nome: 'Leite Magro com Proteínas' }]);
+  assert.equal(m.get(1), 'Penne Rigate');
+  assert.equal(m.get(4), 'Leite Desnatado'); assert.equal(m.get(5), 'Leite Desnatado com Proteínas');
+  assert.notEqual(m.get(2), m.get(3));
 });
