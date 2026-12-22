@@ -8,7 +8,7 @@ import {
   verificarSessao, login, obterLista, adicionar, adicionarLote, atualizar, remover, limpar, restaurar, concluir,
   setToken, sair, sugestoes as sugestoesCadencia, habituais, listarPerfis, membroGuardado, guardarMembro, autocompleteProduto, consultarProdutoEan, vozParaLista,
 } from './api.js';
-import { enfileirar, aplicar, novaMedida } from './estado.js';
+import { enfileirar, aplicar, novaMedida, marcarTentada } from './estado.js';
 import { resolverId } from '../listaOutbox.js';
 import { agruparSec, setMoeda, fmtTamanho, precoLista, promoTxt, cupomTxt, qtdTxt } from '../listaFormato.js';
 import { limparMarca, nomeTalao } from '../produtoDisplay.js';
@@ -277,12 +277,14 @@ function Lista({ sessao, onSair }) {
     try {
       const remap = remapRef.current;
       while (filaRef.current.length) {
+        filaRef.current = marcarTentada(filaRef.current); setFila(filaRef.current);
+        gravar(K_FILA, filaRef.current); // já: se a app fechar a meio, o reenvio leva o mesmo id
         const op = filaRef.current[0];
         const id = resolverId(op.id, remap);
         aEnviarRef.current = true;
         try {
           if (op.op === 'add') {
-            const r = await adicionar({ nome: op.nome, quantidade: op.quantidade, ean: op.ean });
+            const r = await adicionar({ nome: op.nome, quantidade: op.quantidade, ean: op.ean, op: op.oid });
             remap[op.tmp] = r.id; gravar(K_REMAP, remap);
             // o item no ecrã passa já a ter o id real → as próximas mudanças nele não ficam presas
             setItens((xs) => xs.map((x) => (String(x.id) === String(op.tmp) ? { ...x, id: r.id, pendente: false } : x)));
@@ -290,7 +292,7 @@ function Lista({ sessao, onSair }) {
           // FIFO: o add deste tmp já correu antes; se o id continua tmp é porque o add foi
           // rejeitado → esta operação não tem alvo, descarta-se (não pode prender a fila).
           else if (ehTmp(id)) { /* descarta */ }
-          else if (op.op === 'inc') await atualizar(id, { inc: op.inc });
+          else if (op.op === 'inc') await atualizar(id, { inc: op.inc, op: op.oid });
           else if (op.op === 'qtd') await atualizar(id, { quantidade: op.quantidade });
           else if (op.op === 'medida') await atualizar(id, { qtd_medida: op.qtd_medida, unidade: op.unidade });
           else if (op.op === 'marcar') await atualizar(id, { marcado: op.marcado });

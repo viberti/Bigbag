@@ -34,8 +34,8 @@ export async function obterLista(etag) {
   const data = await ok(r, 'lista');
   return { ...data, etag: r.headers.get('ETag') };
 }
-export async function adicionar({ nome, quantidade, ean }) {
-  return ok(await call('/api/lista', comLista({ method: 'POST', ...json({ nome, quantidade, ean }) })), 'adicionar');
+export async function adicionar({ nome, quantidade, ean, op }) {
+  return ok(await call('/api/lista', comLista({ method: 'POST', ...json({ nome, quantidade, ean, op }) })), 'adicionar');
 }
 export async function adicionarLote(produtos) {
   return ok(await call('/api/lista/lote', comLista({ method: 'POST', ...json({ produtos }) })), 'lote');

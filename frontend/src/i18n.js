@@ -461,6 +461,7 @@ const STRINGS = {
     'lista.tirarRiscados': 'Tirar os riscados',
     'lista.esvaziar': 'Esvaziar lista',
     'lista.esvaziada': 'Lista esvaziada.',
+    'ficha.porNaLista': 'Adicionar à lista',
     'lista.removido': '{nome} saiu da lista.',
     'lista.desfazer': 'Desfazer',
     'lista.offline': 'Sem internet — as mudanças são enviadas quando ela voltar.',

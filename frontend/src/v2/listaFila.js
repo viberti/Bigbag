@@ -1,7 +1,7 @@
 // Fila offline da lista na v2: cada mudança entra na fila (localStorage) e segue por ordem; sem rede
 // fica guardada e é enviada na próxima vez. Mesmas regras da app "Lista" (lista/estado.js).
 import { adicionarListaItem, atualizarListaItem, removerListaItem, obterLista, concluirLista, restaurarLista } from '../api.js';
-import { enfileirar, aplicar } from '../lista/estado.js';
+import { enfileirar, aplicar, marcarTentada, novoOid } from '../lista/estado.js';
 import { resolverId } from '../listaOutbox.js';
 
 const K_FILA = 'bb_v2_lista_fila', K_CACHE = 'bb_v2_lista_cache', K_MERCADO = 'bb_v2_lista_cache_mercado';
@@ -12,12 +12,14 @@ let fila = ler(K_FILA);
 let remap = {};            // tmp → id do servidor (nesta sessão)
 let aEnviar = false;       // a 1.ª operação está a caminho
 let emCurso = null;        // despacho em curso (um de cada vez)
+let mudancas = 0;          // sobe a cada mudança feita aqui: uma leitura pedida antes dela já não vale
+let vista = null;          // última lista lida: { mercado, etag, mudancas }
 
 const ehTmp = (id) => String(id).startsWith('tmp');
 export const novoTmp = () => `tmp${Date.now()}${Math.random().toString(36).slice(2, 6)}`;
 
 function enviarOp(op) {
-  if (op.op === 'add') return adicionarListaItem({ nome: op.nome, quantidade: op.quantidade, ean: op.ean || undefined });
+  if (op.op === 'add') return adicionarListaItem({ nome: op.nome, quantidade: op.quantidade, ean: op.ean || undefined, op: op.oid });
   if (op.op === 'concluir') return concluirLista();
   if (op.op === 'restaurar') {
     const itens = op.itens.map((x) => ({ id: resolverId(x.id, remap), estado: x.estado })).filter((x) => !ehTmp(x.id));
@@ -26,7 +28,7 @@ function enviarOp(op) {
   const id = resolverId(op.id, remap);
   if (ehTmp(id)) return null; // o 'add' foi recusado → não há alvo
   if (op.op === 'remover') return removerListaItem(id);
-  if (op.op === 'inc') return atualizarListaItem(id, { inc: op.inc });
+  if (op.op === 'inc') return atualizarListaItem(id, { inc: op.inc, op: op.oid });
   if (op.op === 'qtd') return atualizarListaItem(id, { quantidade: op.quantidade });
   if (op.op === 'medida') return atualizarListaItem(id, { qtd_medida: op.qtd_medida, unidade: op.unidade });
   if (op.op === 'marcar') return atualizarListaItem(id, { marcado: op.marcado });
@@ -36,6 +38,8 @@ function enviarOp(op) {
 
 async function esvaziarFila() {
   while (fila.length) {
+    fila = marcarTentada(fila);
+    gravar(K_FILA, fila); // antes de enviar: se a app fechar a meio, o reenvio leva o mesmo id
     const op = fila[0];
     aEnviar = true;
     try {
@@ -45,6 +49,7 @@ async function esvaziarFila() {
       // pedido recusado (4xx) → descarta; 401 (sessão), rede e 5xx → mantém para depois
       if (!/\s4\d\d$/.test(e?.message || '')) return false;
     } finally { aEnviar = false; }
+    mudancas += 1;
     fila = fila.slice(1).map((x) => (x.id != null ? { ...x, id: resolverId(x.id, remap) } : x));
     gravar(K_FILA, fila);
   }
@@ -62,14 +67,18 @@ export function despachar() {
 export function mudar(op) {
   const o = op.id != null ? { ...op, id: resolverId(op.id, remap) } : { ...op };
   fila = enfileirar(fila, o, aEnviar);
+  mudancas += 1;
   gravar(K_FILA, fila);
   return despachar();
 }
 
 export const juntar = (produtos) => {
   for (const p of produtos) {
-    fila = enfileirar(fila, { op: 'add', tmp: novoTmp(), nome: p.nome, quantidade: p.quantidade || 1, ean: p.ean || null }, aEnviar);
+    // com `oid` já se tentou enviar pelo /lote e pode ter ficado gravado: segue como tentada
+    const ja = p.oid ? { oid: p.oid, tentada: true } : {};
+    fila = enfileirar(fila, { op: 'add', tmp: novoTmp(), nome: p.nome, quantidade: p.quantidade || 1, ean: p.ean || null, ...ja }, aEnviar);
   }
+  mudancas += 1;
   gravar(K_FILA, fila);
   return despachar();
 };
@@ -90,8 +99,10 @@ const comPendentes = (itens) => fila.reduce((xs, op) => aplicar(xs, op), itens);
 const semPrecos = (it) => ({ ...it, melhor_preco: null, melhor_loja: null, preco_mercado: null, preco_pago: null, preco_ref: null, preco_outro: null, promo: null, la: undefined });
 export async function lerLista(mercado = null) {
   await despachar();
+  const antes = mudancas;
   try {
     const d = await obterLista(mercado || undefined, undefined, !!mercado);
+    vista = { mercado, etag: d.etag, mudancas: antes };
     gravar(K_CACHE, d.itens || []); gravar(K_MERCADO, { loja: mercado });
     return { itens: comPendentes(d.itens || []), offline: false };
   } catch {
@@ -99,3 +110,22 @@ export async function lerLista(mercado = null) {
     return { itens: comPendentes((ler(K_MERCADO).loja || null) === mercado ? guardada : guardada.map(semPrecos)), offline: true };
   }
 }
+
+// Mudanças feitas por OUTRA pessoa, com a lista aberta (pergunta-se de poucos em poucos segundos; sem
+// novidade o servidor responde 304 e não calcula nada). Devolve { itens } só quando há lista nova para
+// mostrar; {} = nada de novo, ou mexeu-se aqui entretanto (fica para a próxima); offline = sem servidor.
+export async function lerMudancas(mercado = null) {
+  if (!(await despachar())) return { offline: true };
+  const antes = mudancas;
+  const etag = vista?.mercado === mercado && vista.mudancas === antes ? vista.etag : undefined;
+  try {
+    const d = await obterLista(mercado || undefined, etag, !!mercado);
+    if (d.naoMudou || mudancas !== antes || fila.length) return { offline: false };
+    vista = { mercado, etag: d.etag, mudancas: antes };
+    gravar(K_CACHE, d.itens || []); gravar(K_MERCADO, { loja: mercado });
+    return { itens: d.itens || [], offline: false };
+  } catch { return { offline: true }; }
+}
+// Adicionar fora da fila (/lote): também invalida as leituras pedidas antes.
+export const marcarMudanca = () => { mudancas += 1; };
+export const comOid = (produtos) => produtos.map((p) => ({ ...p, oid: novoOid() }));

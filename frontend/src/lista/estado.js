@@ -11,8 +11,11 @@ import { grupoDeNome } from '../../../backend/src/normaliza/categoria.js';
 
 // `aEnviar`: a 1.ª operação da fila está a caminho do servidor → é intocável (já seguiu com o valor
 // que tinha). Juntar-lhe um toque novo perdia-o, porque ela sai da fila assim que o servidor responde.
+// Uma operação já TENTADA (`tentada`: a resposta pode ter-se perdido) fica igual até ser confirmada: o
+// servidor reconhece-a pelo `oid` e, se já a fez, ignoraria o que se lhe tivesse juntado entretanto.
 export function enfileirar(fila, op, aEnviar = false) {
-  if (aEnviar && fila.length) {
+  if (op.op === 'remover' && fila.some((x) => x.op === 'add' && x.tentada && mesmo(x.tmp, op.id))) return [...fila, { ...op }];
+  if ((aEnviar || fila[0]?.tentada) && fila.length) {
     const [primeira, ...resto] = fila;
     const nova = enfileirar(resto, op);
     // apagar um item cujo 'add' já vai a caminho: ele vai existir no servidor → é preciso apagá-lo lá
@@ -43,6 +46,13 @@ export function enfileirar(fila, op, aEnviar = false) {
 
 const mesmo = (a, b) => String(a) === String(b);
 const chave = (n) => String(n || '').trim().toLowerCase();
+
+// Chamar ANTES de enviar: marca a 1.ª operação como tentada e dá-lhe o id que vai em todos os reenvios.
+export const novoOid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12).padEnd(10, '0')}`;
+export function marcarTentada(fila, gerar = novoOid) {
+  if (!fila.length || (fila[0].tentada && fila[0].oid)) return fila;
+  return [{ ...fila[0], tentada: true, oid: fila[0].oid || gerar() }, ...fila.slice(1)];
+}
 
 // Aplica UMA operação à lista do ecrã (devolve uma lista nova). `quem` = nome de quem risca.
 export function aplicar(itens, op, quem = null) {

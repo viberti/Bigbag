@@ -3,6 +3,7 @@
 // updates otimistas. Cada item guarda quem o adicionou e quem o riscou (cor do
 // membro na UI). Preços: melhor preço unitário das ÚLTIMAS 3 compras do produto
 // (e onde), + último preço no mercado selecionado (?mercado=) quando existe.
+import { umaVez } from '../listaOp.js';
 import { agruparFormas, chaveMarca, marcaIndiferente, marcarCompras } from '../marcaCompra.js';
 import { precosComparaveis } from '../precoVariantes.js';
 import { formaGeral, formaLista, frescoGeral, pedeHabitual, semDetalheNaLista } from '../nomeGeral.js';
@@ -1132,7 +1133,7 @@ listaRouter.post('/', async (req, res) => {
     if (!nomeValido(nome)) return res.status(400).json({ erro: 'nome inválido' });
     const categoria = String(req.body?.categoria || '').trim().slice(0, 80) || null;
     const membro = await membroDoPedido(getPool(), req);
-    const r = await adicionarConsolidado(getPool(), { nome, quantidade: req.body?.quantidade, categoria, ean: req.body?.ean, user: req.user.id, membro, lista: listaDe(req) });
+    const r = await umaVez(getPool(), req.body?.op, (c) => adicionarConsolidado(c, { nome, quantidade: req.body?.quantidade, categoria, ean: req.body?.ean, user: req.user.id, membro, lista: listaDe(req) }));
     res.json({ ok: true, id: r.id, existia: r.consolidado, consolidado: r.consolidado });
   } catch (e) {
     console.error('[lista POST] erro:', e.message);
@@ -1153,7 +1154,7 @@ listaRouter.post('/lote', async (req, res) => {
     for (const p of pedidos) {
       const nome = String(p?.nome || '').trim().slice(0, 160);
       if (!nomeValido(nome)) continue;
-      const r = await adicionarConsolidado(pool, { nome, quantidade: p?.quantidade, categoria: null, ean: p?.ean, user: req.user.id, membro, lista });
+      const r = await umaVez(pool, p?.op, (c) => adicionarConsolidado(c, { nome, quantidade: p?.quantidade, categoria: null, ean: p?.ean, user: req.user.id, membro, lista }));
       adicionados.push({ id: r.id, nome, quantidade: Math.max(1, Math.min(99, Number(p?.quantidade) || 1)), consolidado: r.consolidado });
     }
     const mercado = String(req.body?.mercado || '').trim() || null;
@@ -1205,7 +1206,10 @@ listaRouter.patch('/:id', async (req, res) => {
     }
     if (!sets.length) return res.status(400).json({ erro: 'nada para atualizar' });
     vals.push(id, listaDe(req));
-    await getPool().query(`UPDATE lista_item SET ${sets.join(', ')} WHERE id = ? AND lista = ? AND estado IN ('ativo','carrinho')`, vals);
+    await umaVez(getPool(), 'inc' in req.body ? req.body.op : null, async (c) => {
+      await c.query(`UPDATE lista_item SET ${sets.join(', ')} WHERE id = ? AND lista = ? AND estado IN ('ativo','carrinho')`, vals);
+      return { id };
+    });
     res.json({ ok: true });
   } catch (e) {
     console.error('[lista PATCH] erro:', e.message);

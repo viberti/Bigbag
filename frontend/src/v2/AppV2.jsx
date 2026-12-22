@@ -28,7 +28,7 @@ import { fichaLocal, sincronizarFichasBulk, registarHitLocal } from '../baseLoca
 import { sincronizarCompras, buscarCompras, sugestoesCompras, normBusca } from '../compras.js';
 import { limparMarca, nomeTalao, formatoProduto, agregarItensTalao } from '../produtoDisplay.js';
 import { setMoeda as setMoedaLista, agruparSec, fmtMedida, fmtTamanho, qtdTxt, precoLista, SEM_PRECO, promoPartes, cupomCurto, cupomQuando } from '../listaFormato.js';
-import { lerLista, mudar, juntar as juntarFila, despachar, repor } from './listaFila.js';
+import { lerLista, lerMudancas, marcarMudanca, comOid, mudar, juntar as juntarFila, despachar, repor } from './listaFila.js';
 import { lerMercado, gravarMercado } from './mercadoDoDia.js';
 import { partes, lerProduto, lerTexto } from './listaTexto.js';
 import { enviarTalao, repetirTalao, descartarTalao, taloesPorEnviar } from './talaoEnvio.js';
@@ -747,7 +747,8 @@ function ItemCarrinho({ it, cor, riscoCor, onApanhar, onRemover }) {
   );
 }
 
-function Lista({ go, back, destaque }) {
+const LISTA_POLL_MS = 4000; // com a lista aberta: o que a outra pessoa risca ou junta aparece aqui
+function Lista({ go, back, destaque, destaqueNome }) {
   const [itens, setItens] = useState(null);
   const [gravando, setGravando] = useState(false);
   const [proc, setProc] = useState(false);          // a processar a voz
@@ -769,20 +770,33 @@ function Lista({ go, back, destaque }) {
   const [variantesItem, setVariantesItem] = useState(null); // item cujo seletor de variantes está aberto
   // DESTAQUE do item recém-incluído: o scan passa o EAN pela navegação (destaque prop); os adds na
   // tela marcam por nome. Ao carregar, achamos o item, fazemos scroll e damos um realce que esmaece.
-  const [destaqueAlvo, setDestaqueAlvo] = useState(destaque ? { ean: String(destaque) } : null);
+  const [destaqueAlvo, setDestaqueAlvo] = useState(destaque || destaqueNome ? { ean: destaque ? String(destaque) : null, nome: destaqueNome ? nomeTalao(destaqueNome).toLowerCase() : null } : null);
   const [destaqueId, setDestaqueId] = useState(null);
   const destRef = useRef(null);
   // sem rede mostra a última lista conhecida + o que falta enviar (listaFila.js), nunca uma lista vazia
   const [semRede, setSemRede] = useState(false);
   const [mercado, setMercado] = useState(() => lerMercado()); // só hoje e só neste telefone (mercadoDoDia.js)
   const mercadoRef = useRef(mercado);
+  const vendo = useRef(false);   // uma pergunta ao servidor de cada vez
+  const ocupado = useRef(0);     // a adicionar: os itens novos ainda só existem no ecrã
   // trocou de mercado com uma resposta a caminho: a antiga não vale
   const carregar = useCallback(() => { const m = mercadoRef.current; return lerLista(m).then((d) => { if (m !== mercadoRef.current) return; setItens(d.itens); setSemRede(d.offline); }); }, []);
   const escolherMercado = (loja) => { mercadoRef.current = loja; setMercado(loja); gravarMercado(loja); carregar(); };
   useEffect(() => {
     carregar();
-    window.addEventListener('online', carregar);
-    return () => window.removeEventListener('online', carregar);
+    const ver = async () => {
+      if (document.visibilityState !== 'visible' || vendo.current || ocupado.current) return;
+      vendo.current = true;
+      try {
+        const m = mercadoRef.current; const d = await lerMudancas(m);
+        if (m !== mercadoRef.current) return;
+        setSemRede(!!d.offline);
+        if (d.itens && !ocupado.current) setItens(d.itens);
+      } finally { vendo.current = false; }
+    };
+    const h = setInterval(ver, LISTA_POLL_MS);
+    window.addEventListener('online', carregar); document.addEventListener('visibilitychange', ver);
+    return () => { clearInterval(h); window.removeEventListener('online', carregar); document.removeEventListener('visibilitychange', ver); };
   }, [carregar]);
   // descoberta carrega ao abrir a tela; não bloqueia a lista
   const carregarDescoberta = useCallback(() => {
@@ -816,12 +830,16 @@ function Lista({ go, back, destaque }) {
   const semPrecoLa = ativos.filter((i) => !i._otimista && !precoOuNada(i)).length;
   // Adicionar: numa só ida quando há rede e nada pendente (o /lote devolve a lista já com preços);
   // senão entra na fila offline e aparece na mesma.
-  async function juntarNaLista(produtos) {
+  async function juntarNaLista(lista) {
+    ocupado.current += 1; marcarMudanca();
+    try { await juntarJa(comOid(lista)); } finally { ocupado.current -= 1; marcarMudanca(); }
+  }
+  async function juntarJa(produtos) {
     if (await despachar()) {
       try { const m = mercado; const r = await adicionarListaLote(produtos, m || undefined, !!m); if (r?.itens && m === mercadoRef.current) { setItens(r.itens); return; } }
-      catch (e) { if (/\s4\d\d$/.test(e?.message || '')) { setAviso(t('lista.falhaAdicionar')); carregar(); return; } await juntarFila(produtos); }
-    } else await juntarFila(produtos);
-    carregar();
+      catch (e) { if (/\s4\d\d$/.test(e?.message || '')) { setAviso(t('lista.falhaAdicionar')); await carregar(); return; } await juntarFila(produtos); }
+    } else await juntarFila(produtos.map(({ oid, ...p }) => p)); // nunca se tentou enviar
+    await carregar();
   }
   async function delta(it, d) {
     setItens((xs) => xs.map((x) => (x.id === it.id ? { ...x, quantidade: Math.max(1, (x.quantidade || 1) + d) } : x)));
@@ -1490,7 +1508,14 @@ function Ficha({ go, back, ean, sku_id, nome }) {
       alternativasProduto(q).then((r) => setAlt(r?.alternativas?.length ? r : null)).catch(() => {});
     } catch { setAdotando(false); } // falhou → mantém a sugestão p/ tentar outra vez
   };
-  const action = <button className="hist-cmp" title="Adicionar à lista" onClick={() => go('lista')}><span style={{ color: 'var(--leaf-d)' }}><Ico name="plus" size={20} stroke={2.4} /></span></button>;
+  // o nome que vai para a lista é o da ficha (já traduzido), com o código: preço e marca saem do produto exato
+  const nomeLista = info?.nome || info?.base?.nome || nome || null;
+  const porNaLista = () => {
+    const cod = info?.ean || ean || null;
+    juntarFila([{ nome: nomeLista, ean: cod }]); // sem esperar: sem rede fica na fila
+    go('lista', { destaque: cod, destaqueNome: nomeLista });
+  };
+  const action = nomeLista && <button className="hist-cmp" title={t('ficha.porNaLista')} aria-label={t('ficha.porNaLista')} onClick={porNaLista}><span style={{ color: 'var(--leaf-d)' }}><Ico name="plus" size={20} stroke={2.4} /></span></button>;
   return (
     <>
       <Ctop title="Informação do produto" back onBack={back} action={action} />

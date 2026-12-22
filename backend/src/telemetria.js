@@ -46,6 +46,7 @@ export function telemetriaApi(req, res, next) {
   res.on('finish', () => {
     try {
       if (!req.route) return; // não casou rota (404) → ignora
+      if (res.statusCode === 304) return; // lista aberta a perguntar "mudou?" de 4 em 4 s: não é uso
       const padrao = (req.baseUrl || '') + (req.route.path && req.route.path !== '/' ? req.route.path : '');
       const nome = padrao || req.path;
       if (!nome.startsWith('/api')) return;

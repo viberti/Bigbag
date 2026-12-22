@@ -426,11 +426,11 @@ export async function obterLista(mercado, etag, so = false) {
   const data = await r.json();
   return { ...data, etag: r.headers.get('ETag') }; // { itens, lojas, mercado, etag }
 }
-export async function adicionarListaItem({ nome, quantidade, categoria, somar, ean }) {
+export async function adicionarListaItem({ nome, quantidade, categoria, somar, ean, op }) { // op: id igual nos reenvios (o servidor não soma duas vezes)
   const r = await call('/api/lista', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ nome, quantidade, categoria, somar, ean }),
+    body: JSON.stringify({ nome, quantidade, categoria, somar, ean, op }),
   });
   if (!r.ok) throw new Error(`lista add ${r.status}`);
   return r.json();
@@ -582,7 +582,7 @@ export async function adicionarListaLote(produtos, mercado, so) {
   const r = await call('/api/lista/lote', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ produtos, mercado, so }),
+    body: JSON.stringify({ produtos: produtos.map(({ oid, ...p }) => (oid ? { ...p, op: oid } : p)), mercado, so }),
   });
   if (!r.ok) throw new Error(`lista lote ${r.status}`);
   return r.json(); // { itens, lojas, mercado, adicionados }

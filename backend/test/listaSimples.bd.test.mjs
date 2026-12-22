@@ -11,6 +11,7 @@ import { assinarToken } from '../src/auth.js';
 const BASE = process.env.TESTE_BASE || 'http://127.0.0.1:4200';
 const pool = getPool();
 const criados = [];
+const OPS = ['a', 'b', 'c'].map((x) => `zzteste-${process.pid}-${Date.now()}-${x}`);
 const token = await assinarToken({ email: 'teste-lista@bigbag.test', nome: 'Teste Lista' });
 
 async function api(caminho, { metodo = 'GET', corpo, lista = 'simples' } = {}) {
@@ -28,6 +29,7 @@ const antes = await fotoBigbag();
 
 after(async () => {
   if (criados.length) await pool.query('DELETE FROM lista_item WHERE id IN (?)', [criados]);
+  await pool.query('DELETE FROM lista_op WHERE op IN (?)', [OPS]);
   const depois = await fotoBigbag();
   assert.deepEqual(depois, antes, 'a lista do BigBag NÃO pode mudar com o teste');
   await closePool();
@@ -89,6 +91,19 @@ test('lote, esvaziar e desfazer tocam só na lista "simples"', async () => {
   assert.equal(Number(fora.n), 0, 'esvaziar não pode tocar noutra lista');
   const rest = await api('/api/lista/restaurar', { metodo: 'POST', corpo: { itens: limpo.dados.limpos } });
   assert.equal(rest.dados.restaurados, ids.length);
+});
+
+test('reenvio com o mesmo op não soma: adicionar, + e lote (também em simultâneo)', async () => {
+  const add = () => api('/api/lista', { metodo: 'POST', corpo: { nome: 'ZZ Teste Lista Reenvio', quantidade: 2, op: OPS[0] } });
+  const [a, b] = await Promise.all([add(), add()]);
+  assert.equal(a.status, 200); assert.equal(b.status, 200);
+  const id = a.dados.id; criados.push(id);
+  assert.equal(b.dados.id, id);
+  assert.equal((await estadoDe(id)).quantidade, 2);
+  for (let i = 0; i < 2; i++) assert.equal((await api(`/api/lista/${id}`, { metodo: 'PATCH', corpo: { inc: 1, op: OPS[1] } })).status, 200);
+  assert.equal((await estadoDe(id)).quantidade, 3);
+  for (let i = 0; i < 2; i++) await api('/api/lista/lote', { metodo: 'POST', corpo: { produtos: [{ nome: 'ZZ Teste Lista Reenvio', op: OPS[2] }] } });
+  assert.equal((await estadoDe(id)).quantidade, 4);
 });
 
 test('sugestões respondem na lista "simples"', async () => {
