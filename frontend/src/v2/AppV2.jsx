@@ -376,7 +376,7 @@ function Home({ go, user, abrirConta }) {
   const figuras = useVisao() === 'figuras';
   // a lista fica com a altura que sobra do resto do Início (~430px): linhas de 32px, ou filas de 3 quadros de 90px
   const sobra = window.innerHeight - 430;
-  const cabem = figuras ? 3 * Math.max(2, Math.min(5, Math.floor(sobra / 90))) : Math.max(6, Math.min(14, Math.floor(sobra / 32)));
+  const cabem = figuras ? 3 * Math.max(2, Math.min(5, Math.floor(sobra / 99))) : Math.max(6, Math.min(14, Math.floor(sobra / 32)));
   const ordenados = figuras ? agruparSec(itens || []).flatMap((g) => g.itens) : itens || []; // seções (cores) juntas, como na Lista
   const aVista = n > cabem ? ordenados.slice(0, cabem - 1) : ordenados; // o último lugar diz quantos faltam
   // uma etiqueta por tipo de produto, só o que já vale hoje
@@ -387,8 +387,8 @@ function Home({ go, user, abrirConta }) {
       <div className="scrollarea inicio">
         {/* sem faixa de título: o avatar da conta fica no topo da prancheta (dono, 2026-12-19) */}
         <div className="pr-casa">
-        <button className="prancheta" onClick={() => go('lista')}>
-          <span className="pr-mola" aria-hidden="true" />
+        <button className={`prancheta ${figuras ? 'solta' : ''}`} onClick={() => go('lista')}>
+          {!figuras && <span className="pr-mola" aria-hidden="true" />}
           <span className="pr-topo"><b>{t('inicio.lista')}</b>{n > 0 && <i>{n}</i>}</span>
           <span className={`pr-papel ${figuras ? 'figs' : ''}`}>
             {n === 0 && <span className="pr-vazia">{t('inicio.listaVazia')}</span>}

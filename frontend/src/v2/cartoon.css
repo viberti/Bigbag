@@ -238,6 +238,15 @@
 .v2 .pr-mais{padding-left:24px;color:var(--ink-2)}
 /* visão "figuras" (escolha em Minha conta) */
 .v2 .pr-papel.figs{padding:8px;background:#fffef8}
+/* figuras: sem moldura nem papel, os quadros já têm cor (dono, 2026-12-22) */
+.v2 .prancheta.solta{margin:0;padding:0;border-radius:12px;background:none;box-shadow:none}
+.v2 .solta .pr-topo{min-height:48px;padding:0 54px 0 2px;color:var(--ink)}
+.v2 .solta .pr-topo i{background:rgba(63,122,63,.16);color:var(--leaf-d)}
+.v2 .solta .pr-papel{margin-top:4px;min-height:0;padding:0;background:none}
+.v2 .solta .pr-quadros{gap:7px}
+.v2 .solta .pq{height:92px;border-radius:12px}
+.v2 .solta+.pr-av{top:0;right:-4px}
+.v2 .solta+.pr-av span{background:var(--leaf-d);color:#fff}
 .v2 .pr-quadros{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .v2 .pq{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:84px;min-width:0;padding:5px 4px;border-radius:10px;background:var(--leaf-d);color:#fff}
 .v2 .pq svg{width:38px;height:38px;flex:none}
