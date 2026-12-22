@@ -2,6 +2,7 @@
 // (autoritativo). Deriva o formato de descricao_original + linha_peso (peso de
 // balcão). Itens sem SKU caem para a unidade do formato (retrocompatível).
 import { extrairFormato, precoPorBase, contagemDoFormato, vendidoEmCaixa } from './formato.js';
+import { tamanhoDaLoja } from './tamanhosLoja.js';
 
 // Compra sem código de barras, mas com a MESMA descrição impressa, na mesma cadeia e a preço
 // semelhante (±50%) de outra já identificada → é a mesma embalagem. Só se as identificadas concordarem.
@@ -18,11 +19,12 @@ const IRMA = (col) => `(SELECT IF(COUNT(DISTINCT p2.conteudo_unidade, p2.conteud
                                                             AND i.preco_liquido / GREATEST(i.quantidade, 1) * 1.5)`;
 
 const COLS = `i.id, i.descricao_original, i.linha_peso, i.preco_liquido, i.quantidade, i.is_non_product, i.ppb_inferido, i.preco_por_base, i.peso_em_falta, i.taxa_iva, f.precos_com_iva, s.nome_canonico, s.unidade_base, s.formato_valor,
+  (SELECT l0.cadeia FROM loja l0 WHERE l0.id = f.loja_id) AS cadeia,
   COALESCE(pe.conteudo_valor, ${IRMA('valor')}) AS conteudo_valor,
   COALESCE(pe.conteudo_unidade, ${IRMA('unidade')}) AS conteudo_unidade,
   (SELECT COUNT(*) FROM item it WHERE it.sku_id = i.sku_id AND it.linha_peso IS NOT NULL AND it.linha_peso <> '') AS sku_pesado`;
 // A ficha do produto (por EAN) declara o conteúdo da embalagem — junta-se à cadeia
-// do ppb: linha_peso → CONTEÚDO-da-ficha-via-EAN → formato do SKU → peso_em_falta.
+// do ppb: linha_peso → CONTEÚDO-da-ficha-via-EAN → tabela tamanhosLoja → formato do SKU → peso_em_falta.
 const JOIN_FICHA = 'LEFT JOIN produto_ean pe ON pe.ean = i.ean';
 
 const round4 = (v) => Math.round(v * 10000) / 10000;
@@ -69,11 +71,15 @@ export function calcularPpb(r) {
     // Produto a peso/volume (kg/L) sem peso na nota → ppb incomputável (null).
     const alvoKgL = r.unidade_base === 'kg' || r.unidade_base === 'L';
     let pesoEmFalta = 0;
+    const daLoja = tamanhoDaLoja({ cadeia: r.cadeia, descricao: r.descricao_original, unidade: r.unidade_base,
+      precoEmbalagem: Number(r.preco_liquido) / embalagens });
     if (ppb == null && alvoKgL) {
       if (conteudo && r.conteudo_unidade === r.unidade_base) {
         // A ficha (EAN) declara o conteúdo da embalagem → €/base direto do produto.
         ppb = comIva(round4(Number(r.preco_liquido) / (conteudo * pecas * embalagens)));
-      } else if (pacoteFixoFiavel(r)) {
+      } else if (daLoja) {
+        ppb = comIva(round4(Number(r.preco_liquido) / (daLoja * embalagens)));
+      } else if (daLoja !== null && pacoteFixoFiavel(r)) {
         // Pacote fixo conhecido (ex.: mirtilo 500 g) → deriva €/base do tamanho.
         ppb = comIva(round4(Number(r.preco_liquido) / (Number(r.formato_valor) * embalagens)));
       } else {
@@ -87,6 +93,8 @@ export function calcularPpb(r) {
     if (r.unidade_base === 'un' && !contagemDoFormato(fmt)) {
       if (r.conteudo_unidade === 'un' && conteudo > 1) {
         ppb = comIva(round4(Number(r.preco_liquido) / (conteudo * embalagens)));
+      } else if (daLoja) {
+        ppb = comIva(round4(Number(r.preco_liquido) / (daLoja * embalagens)));
       } else if (embalagens < 4 && (Number(r.formato_valor) > 1 || vendidoEmCaixa(`${r.nome_canonico || ''} ${r.descricao_original || ''}`))) {
         // Caixa de N sem o N (cápsulas, ovos…): o preço da caixa não é o da unidade → não inventa.
         // (quantidade ≥ 4 = a contagem foi lida como quantidade: "24 OVOS" → 24.)

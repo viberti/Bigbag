@@ -625,3 +625,4 @@ barras e preço em todos os produtos. Corre a cada talão novo (`ligarCatalogoFa
   (o "Pão" de forma não leva o preço do pãozinho).
 
 - **Item pesado na balança (2026-12-22):** a linha "0,532 kg x 2,99 EUR/kg" passa à IA como pista e fixa a unidade em kg. Só pelo nome, "AMEIXA" tinha virado "Sumo de Ameixa".
+- **Tamanho que o talão não imprime (2026-12-22, `normaliza/tamanhosLoja.js`):** tabela por loja + descrição impressa, com a fonte de cada tamanho e uma faixa de preço (fora dela não se inventa). Entra depois do peso impresso e do código de barras, antes do formato do produto; `null` impede herdar o tamanho de outra loja. Só casos com fonte; os duvidosos perguntam-se em casa.
