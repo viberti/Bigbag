@@ -8,6 +8,7 @@
 // (peso absoluto de um item vendido a peso), que o outbox antigo não conhecia.
 import { coalescar } from '../listaOutbox.js';
 import { grupoDeNome } from '../../../backend/src/normaliza/categoria.js';
+import { nomeLista } from '../../../backend/src/normaliza/nomeLista.js';
 
 // `aEnviar`: a 1.ª operação da fila está a caminho do servidor → é intocável (já seguiu com o valor
 // que tinha). Juntar-lhe um toque novo perdia-o, porque ela sai da fila assim que o servidor responde.
@@ -45,7 +46,7 @@ export function enfileirar(fila, op, aEnviar = false) {
 }
 
 const mesmo = (a, b) => String(a) === String(b);
-const chave = (n) => String(n || '').trim().toLowerCase();
+const chave = (n) => nomeLista(n).trim().toLowerCase(); // o que se mostra igual é o mesmo item (como no servidor)
 
 // Chamar ANTES de enviar: marca a 1.ª operação como tentada e dá-lhe o id que vai em todos os reenvios.
 export const novoOid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12).padEnd(10, '0')}`;

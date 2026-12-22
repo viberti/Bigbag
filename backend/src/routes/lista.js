@@ -7,6 +7,7 @@ import { umaVez } from '../listaOp.js';
 import { agruparFormas, chaveMarca, marcaIndiferente, marcarCompras } from '../marcaCompra.js';
 import { precosComparaveis } from '../precoVariantes.js';
 import { formaGeral, formaLista, frescoGeral, pedeHabitual, semDetalheNaLista } from '../nomeGeral.js';
+import { nomeLista } from '../normaliza/nomeLista.js';
 import { Router } from 'express';
 import { createHash } from 'crypto';
 import { requireAuth } from '../auth.js';
@@ -847,7 +848,7 @@ async function sugestoesCadencia(pool, lista) {
     }
     // não sugerir o que JÁ está na lista (consolidação pela mesma chave)
     const [ativos] = await pool.query("SELECT nome FROM lista_item WHERE lista = ? AND estado IN ('ativo','carrinho')", [lista]);
-    const chavesAtivas = new Set(ativos.map((a) => chaveItemLista(a.nome)));
+    const chavesAtivas = new Set(ativos.map((a) => chaveItemLista(nomeLista(a.nome))));
     const gerais = await generalizar(pool, top, 'nome'); // forma geral, sem a marca (dono 2026-10-16)
     return gerais.filter((c) => !chavesAtivas.has(chaveItemLista(c.nome)))
       .map(({ urgencia, ids, ...resto }) => resto);
@@ -1112,10 +1113,10 @@ async function nomeMembroAtivo(pool) {
 async function adicionarConsolidado(pool, { nome, quantidade, categoria, ean, user, membro, lista }) {
   const qtd = Math.max(1, Math.min(99, Number(quantidade) || 1));
   const cod = String(ean || '').replace(/\D/g, '') || null;
-  const chave = chaveItemLista(nome);
+  const chave = chaveItemLista(nomeLista(nome)); // o que se mostra igual é o mesmo item
   const [ativos] = await pool.query(
     `SELECT id, nome, quantidade, estado FROM lista_item WHERE lista = ? AND estado IN ('ativo','carrinho')`, [lista]);
-  const ja = ativos.find((x) => chaveItemLista(x.nome) === chave);
+  const ja = ativos.find((x) => chaveItemLista(nomeLista(x.nome)) === chave);
   if (ja) {
     // consolida; se o item ainda não tinha EAN e este scan trouxe um, fixa-o.
     await pool.query(

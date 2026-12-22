@@ -27,3 +27,12 @@ test('fruta e legumes: a variedade sai, outro produto fica', () => {
     'Ameixa Desidratada sem Caroço', 'Batata Palitos Finos', 'Feijão Verde', 'Laranja', 'Chá Verde', 'Doce de Morango', 'Banana Chips'])
     assert.equal(frescoGeral(n), n);
 });
+test('nome curto na lista: sai o detalhe, fica o que é outro produto', async () => {
+  const { nomeLista } = await import('../src/normaliza/nomeLista.js');
+  for (const [a, b] of [['Hambúrguer da Vazia', 'Hambúrguer'], ['Pão de Forma Integral', 'Pão de Forma'], ['Peito de Frango do Campo', 'Peito de Frango'], ['Carne Picada Bovina', 'Carne Picada'],
+    ['Azeite Virgem Extra', 'Azeite'], ['Mel de Rosmaninho', 'Mel'], ['Iogurte Grego Natural', 'Iogurte Grego'], ['Fiambre de Perna', 'Fiambre'], ['Tomate Chucha', 'Tomate'], ['Ovos Classe M', 'Ovos'], ['Detergente concentrado', 'Detergente']])
+    assert.equal(nomeLista(a), b);
+  for (const n of ['Hambúrguer de Frango', 'Pão para Hambúrguer', 'Manteiga sem Sal', 'Carne moída de porco', 'Sal Grosso', 'Leite Meio Gordo', 'Leite Magro', 'Queijo Gouda Fatiado', 'Farinha de Aveia', 'Água com Gás', 'Azeite Biológico',
+    'Detergente para Roupa', 'Iogurte Grego', 'Arroz Basmati', 'Peito de Peru', 'Mozzarella de búfala', 'Queijo para o café da manhã', 'Chocolate 85% culinário', 'Açúcar de Coco'])
+    assert.equal(nomeLista(n), n);
+});

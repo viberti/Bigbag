@@ -28,7 +28,7 @@ import { t } from '../i18n.js';
 import { posicionarTaloes, semCabecalho } from './talaoPosicao.js';
 import { fichaLocal, sincronizarFichasBulk, registarHitLocal } from '../baseLocal.js';
 import { sincronizarCompras, refazerCompras, buscarCompras, sugestoesCompras, normBusca } from '../compras.js';
-import { limparMarca, nomeTalao, formatoProduto, agregarItensTalao } from '../produtoDisplay.js';
+import { limparMarca, nomeTalao, nomeItem, formatoProduto, agregarItensTalao } from '../produtoDisplay.js';
 import { setMoeda as setMoedaLista, agruparSec, fmtMedida, fmtTamanho, qtdTxt, precoLista, SEM_PRECO, promoPartes, cupomCurto, cupomQuando } from '../listaFormato.js';
 import { lerLista, lerMudancas, marcarMudanca, comOid, mudar, juntar as juntarFila, despachar, repor } from './listaFila.js';
 import { lerMercado, gravarMercado } from './mercadoDoDia.js';
@@ -381,7 +381,7 @@ function Home({ go, user, abrirConta }) {
             {n === 0 && <span className="pr-vazia">{t('inicio.listaVazia')}</span>}
             {itens == null && <span className="pr-vazia">…</span>}
             {n > 0 && <span className="pr-quadros">
-              {aVista.map((it) => <QuadroItem key={it.id} nome={nomeTalao(it.nome)} grupo={it.grupo} />)}
+              {aVista.map((it) => <QuadroItem key={it.id} nome={nomeItem(it.nome)} grupo={it.grupo} />)}
               {n > aVista.length && <span className="pq pq-mais"><b>{t('inicio.listaMais', { n: n - aVista.length })}</b></span>}
             </span>}
           </span>
@@ -480,7 +480,7 @@ function PromosParadas({ paradas }) {
 function Promocoes({ back, promos = [], paradas = [] }) {
   const [naLista, setNaLista] = useState(() => new Set());
   const [loja, setLoja] = useState(null);
-  const chave = (s) => normCat(s).trim();
+  const chave = (s) => normCat(nomeItem(s)).trim();
   useEffect(() => { lerLista().then(({ itens }) => setNaLista((s) => new Set([...s, ...itens.map((i) => chave(i.nome))]))); }, []);
   const juntar = (nome) => { setNaLista((s) => new Set(s).add(chave(nome))); juntarFila([{ nome }]); };
   const Linha = (p) => {
@@ -688,7 +688,7 @@ function produtoDeLa(it) {
 }
 function ItemLista({ it, cor, onApanhar, onRemover, onAbrir, riscaCor, destaque, innerRef }) {
   const { dx, g, touch } = useSwipeDelete(() => onRemover(it));
-  const nome = nomeTalao(it.nome), q = qtdLinha(it), preco = precoOuNada(it);
+  const nome = nomeItem(it.nome), q = qtdLinha(it), preco = precoOuNada(it);
   const promo = it.promo && !it.promo.comeca_depois ? it.promo : null;
   const cupom = it.cupons?.find((c) => !c.comeca_depois);
   const apanhar = () => { if (!g.current.horiz && !riscaCor && !it._otimista) onApanhar(it, true); };
@@ -751,7 +751,7 @@ function ItemCarrinho({ it, cor, riscoCor, onApanhar, onRemover }) {
       <button className="item lin done" style={{ transform: `translateX(${dx}px)`, transition: dx ? 'none' : 'transform .18s' }}
         {...touch} onClick={() => { if (g.current.horiz) return; onApanhar(it, false); }}>
         <span className="lquad ok" style={{ borderColor: cor, background: riscoCor }}><Ico name="check" size={14} stroke={3.4} color="#fff" /></span>
-        <span className="lin-n"><span className="iname" style={{ textDecorationColor: riscoCor }}>{nomeTalao(it.nome)}</span>{qtdLinha(it) && <b>{qtdLinha(it)}</b>}</span>
+        <span className="lin-n"><span className="iname" style={{ textDecorationColor: riscoCor }}>{nomeItem(it.nome)}</span>{qtdLinha(it) && <b>{qtdLinha(it)}</b>}</span>
         {it.marcado_por && <span className="lin-q">{it.marcado_por}</span>}
       </button>
     </div>
@@ -818,7 +818,7 @@ function Lista({ go, back, destaque, destaqueNome }) {
   useEffect(() => { // item recém-incluído chegou à lista → acha-o (por EAN ou nome), scroll + realce
     if (!destaqueAlvo || !itens?.length) return undefined;
     const alvo = itens.find((i) => (destaqueAlvo.ean && String(i.ean) === destaqueAlvo.ean)
-      || (destaqueAlvo.nome && nomeTalao(i.nome).toLowerCase() === destaqueAlvo.nome));
+      || (destaqueAlvo.nome && [nomeTalao(i.nome), nomeItem(i.nome)].some((n) => n.toLowerCase() === destaqueAlvo.nome)));
     if (!alvo) return undefined;
     setDestaqueAlvo(null); setDestaqueId(alvo.id);
     requestAnimationFrame(() => destRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
@@ -881,7 +881,7 @@ function Lista({ go, back, destaque, destaqueNome }) {
     setAberto(null);
     setItens((xs) => xs.filter((x) => x.id !== it.id));
     mudar({ op: 'remover', id: it.id });
-    setDesfazer({ txt: t('lista.removido', { nome: nomeTalao(it.nome) }), itens: [it] });
+    setDesfazer({ txt: t('lista.removido', { nome: nomeItem(it.nome) }), itens: [it] });
   }
   function tirarRiscados() { // acabou a compra: o que está no carrinho sai da lista como COMPRADO
     const fora = (itens || []).filter((x) => x.estado === 'carrinho');
@@ -997,7 +997,7 @@ function Lista({ go, back, destaque, destaqueNome }) {
   // sem repetir o que já está na lista nem entre si. Recalcula ao mudar a lista → o chip do item
   // que se junta desaparece sozinho.
   const recomendados = useMemo(() => {
-    const chave = (n) => nomeTalao(String(n || '')).toLowerCase();
+    const chave = (n) => nomeItem(String(n || '')).toLowerCase();
     const naLista = new Set((itens || []).map((i) => chave(i.nome)));
     const out = []; const vistos = new Set();
     for (const s of sugCad) { const k = chave(s.nome); if (!naLista.has(k) && !vistos.has(k)) { vistos.add(k); out.push({ nome: s.nome, quantidade: s.quantidade }); } }

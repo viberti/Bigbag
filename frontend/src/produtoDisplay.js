@@ -3,6 +3,7 @@
 // agregação de linhas iguais do talão). Se mudar, mudar nos dois (ou, mais tarde,
 // a v1 importa daqui = fonte única).
 import { nomeBr } from '../../backend/src/normaliza/nomesBr.js';
+import { nomeLista } from '../../backend/src/normaliza/nomeLista.js';
 
 const MARCAS_HOLDING = new Set(['sonae', 'jerónimo martins', 'jeronimo martins', 'auchan holding', 'schwarz']);
 // 1.ª letra de cada palavra maiúscula, resto minúscula ("PINGO DOCE" → "Pingo Doce").
@@ -17,6 +18,8 @@ export const limparMarca = (s) => {
 // FAMILIAR"), capitaliza; se já tiver minúsculas (nome canónico tratado), deixa.
 // É por aqui que o nome fica em PT-BR ("Curgete" → "Abobrinha"): só para MOSTRAR, nunca para guardar ou procurar.
 export const nomeTalao = (s) => nomeBr(/[a-zà-ÿ]/.test(String(s || '')) ? String(s || '') : capMarca(s));
+// item da lista de compras: nome curto ("Hambúrguer da Vazia" → "Hambúrguer"); o detalhe vê-se ao abrir o item.
+export const nomeItem = (s) => nomeTalao(nomeLista(s));
 
 function tamanhoTexto(s) {
   const m = String(s || '').match(/(\d+(?:[.,]\d+)?)\s*(cl|ml|lt|litros?|kg|gr|g|l)\b/i);

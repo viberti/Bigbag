@@ -11,7 +11,7 @@ import {
 import { enfileirar, aplicar, novaMedida, marcarTentada } from './estado.js';
 import { resolverId } from '../listaOutbox.js';
 import { agruparSec, setMoeda, fmtTamanho, precoLista, promoTxt, cupomTxt, qtdTxt } from '../listaFormato.js';
-import { limparMarca, nomeTalao } from '../produtoDisplay.js';
+import { limparMarca, nomeItem, nomeTalao } from '../produtoDisplay.js';
 import { lerCodigoBarras } from '../leitorCodigo.js';
 import { t, detetarLocale } from '../i18n.js';
 import './lista.css';
@@ -194,7 +194,7 @@ function Item({ it, onMarcar, onMais, onMenos, onApagar, corDe }) {
       <button className="ls-item-corpo" onClick={() => onMarcar(it, !noCarrinho)} aria-pressed={noCarrinho}>
         <span className={`ls-check ${noCarrinho ? 'on' : ''}`} aria-hidden="true">{noCarrinho && <Ico d={ICO.check} size={14} />}</span>
         <span className="ls-item-txt">
-          <span className="ls-nome">{nomeTalao(it.nome)}</span>
+          <span className="ls-nome">{nomeItem(it.nome)}</span>
           {sub && <span className="ls-sub">{sub}</span>}
           {!noCarrinho && it.promo && <span className="ls-promo">{promoTxt(it)}</span>}
           {!noCarrinho && it.cupons?.map((c) => <span className="ls-promo" key={c.loja + c.cartao + c.texto}>{cupomTxt(c)}</span>)}
@@ -374,7 +374,7 @@ function Lista({ sessao, onSair }) {
   // tirar da lista com Desfazer — usado pelo "−" no mínimo e pelo deslizar para apagar
   function removerItem(it) {
     fazer({ op: 'remover', id: it.id });
-    avisar(t('lista.removido', { nome: nomeTalao(it.nome) }), () => {
+    avisar(t('lista.removido', { nome: nomeItem(it.nome) }), () => {
       // passa pela fila (a seguir ao 'remover'): funciona sem rede e nunca chega antes dele. Item que
       // ainda não tinha chegado ao servidor não existe lá → volta a ser adicionado.
       if (ehTmp(resolverId(it.id, remapRef.current))) juntar(it.nome, it.quantidade || 1, it.ean);
@@ -451,7 +451,7 @@ function Lista({ sessao, onSair }) {
   const carrinho = itens.filter((x) => x.estado === 'carrinho');
   const grupos = useMemo(() => agruparSec(ativos), [ativos]);
   const talvez = useMemo(() => {
-    const k = (n) => nomeTalao(String(n || '')).toLowerCase();
+    const k = (n) => nomeItem(String(n || '')).toLowerCase();
     const naLista = new Set(itens.map((x) => k(x.nome)));
     // MAIS COMPRADOS À FRENTE (dono 2026-10-16): os habituais vêm do servidor já ordenados por vezes
     // (talões + listas). Os que "estão na altura" (cadência) ficam MARCADOS no seu lugar, com a qtd
