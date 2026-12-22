@@ -28,8 +28,10 @@ export function fotoPeloNome(item, linhas) {
   return linhas.filter((l) => boa(l.nome) && !derivado(item, l.nome) && (!item.grupo || item.grupo === 'outros' || grupoDeNome(l.nome) === item.grupo))
     .sort((a, b) => (b.fonte === 'continente') - (a.fonte === 'continente') || a.nome.length - b.nome.length || a.id - b.id)[0] || null;
 }
+// os sites guardam a foto a 2000 px (centenas de KB); o quadro do Início tem 74
+export const pequena = (url) => String(url).replace(/([?&]s[wh])=\d+/g, '$1=280');
 // a miniatura recortada, se temos a imagem guardada; senão o endereço da loja
-const endereco = (c) => (existsSync(`${IMG_DIR}/${c.id}.jpg`) ? `/api/produto/foto-catalogo/${c.id}` : c.imagem_url);
+const endereco = (c) => (existsSync(`${IMG_DIR}/${c.id}.jpg`) ? `/api/produto/foto-catalogo/${c.id}` : pequena(c.imagem_url));
 
 // itens já resolvidos; skusPorItem = Map(id → {sids, compras?}) do resolvedor → { [id do item]: endereço }
 export async function fotosDaLista(pool, itens, skusPorItem) {

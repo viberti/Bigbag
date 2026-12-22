@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fotoPelasCompras, fotoPeloNome } from '../src/normaliza/fotosLista.js';
+import { fotoPelasCompras, fotoPeloNome, pequena } from '../src/normaliza/fotosLista.js';
 
 const cat = new Map(Object.entries({ 1: [{ id: 1, nome: 'Leite UHT Meio Gordo' }], 2: [{ id: 2, nome: 'Leite com Chocolate' }], 3: [{ id: 3, nome: 'Banana Desidratada' }] }));
 test('a foto é a do produto que a casa mais compra com esse nome', () => {
@@ -14,4 +14,8 @@ test('pelo nome: começa pelo que se escreveu, o mais simples, do mesmo corredor
   const l = [{ id: 1, nome: 'Banana Chips' }, { id: 2, nome: 'Banana Importada' }, { id: 3, nome: 'Iogurte Banana' }, { id: 4, nome: 'Bananada' }];
   assert.equal(fotoPeloNome({ nome: 'Banana', grupo: 'frutas' }, l).id, 2);
   assert.equal(fotoPeloNome({ nome: 'Abacaxi', grupo: 'frutas' }, l), null);
+});
+test('pede a foto pequena à loja', () => {
+  assert.equal(pequena('https://x/a.jpg?sw=2000&sh=2000'), 'https://x/a.jpg?sw=280&sh=280');
+  assert.equal(pequena('https://x/a.jpg?fit=crop&h=300'), 'https://x/a.jpg?fit=crop&h=300');
 });
