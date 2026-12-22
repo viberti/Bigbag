@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { iconeDaLista } from '../../frontend/src/v2/iconesLista.js';
+import { COR_SECAO, corDaSecao, iconeDaLista } from '../../frontend/src/v2/iconesLista.js';
+import { SEC_LABEL } from '../../frontend/src/listaFormato.js';
 import { SVG } from '../../frontend/src/v2/iconesSvg.js';
 
 const CASOS = { banana: ['Banana', 'Bananas'], hamburguer: ['Hambúrguer da Vazia', 'Pão para Hambúrguer'], folha: ['Espinafres', 'Rúcula'], ovos: ['Ovos', 'Claras'], paoforma: ['Pão de Forma Integral'], detergente: ['Detergente', 'Vinagre de limpeza', 'Sabão para máquina de lavar roupa', 'Limpa madeira'],
@@ -13,4 +14,11 @@ test('o desenho vem do nome do produto', () => {
 test('todo o desenho que a regra pode dar existe', () => {
   for (const g of ['frutas', 'carne', 'peixe', 'lacticinios', 'padaria', 'mercearia', 'bebidas', 'doces', 'congelados', 'higiene', 'outros']) assert.ok(SVG[iconeDaLista('zzz', g)], g);
   for (const k of Object.keys(CASOS)) assert.ok(SVG[k], k);
+});
+test('cada seção tem a sua cor, legível com letras brancas', () => {
+  const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
+  assert.deepEqual(Object.keys(COR_SECAO).sort(), Object.keys(SEC_LABEL).sort());
+  assert.equal(new Set(Object.values(COR_SECAO)).size, Object.keys(COR_SECAO).length);
+  for (const [s, c] of Object.entries(COR_SECAO)) assert.ok(1.05 / (lum(c) + 0.05) >= 4.5, `${s} ${c}`);
+  assert.equal(corDaSecao('laticinios'), corDaSecao('lacticinios')); assert.equal(corDaSecao(undefined), COR_SECAO.outros);
 });

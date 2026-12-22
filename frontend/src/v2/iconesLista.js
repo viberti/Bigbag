@@ -56,3 +56,8 @@ export function iconeDaLista(nome, grupo) {
   const n = normAlfa(nome).replace(/\s+/g, ' ').trim();
   return primeira(F, n) || primeira(W, n) || DO_GRUPO[grupo && grupo !== 'outros' ? grupo : grupoDeNome(nome)] || 'sacola';
 }
+
+// Cor do quadro = seção do mercado (dono, 2026-12-22). Letras e desenho são brancos: contraste ≥ 4,5 (há teste).
+export const COR_SECAO = { frutas: '#3f7a3f', carne: '#b03636', peixe: '#1d6f8a', padaria: '#a3541f', lacticinios: '#3567b0', congelados: '#5a55b0',
+  mercearia: '#84660f', bebidas: '#87409a', doces: '#b83a78', higiene: '#0f766b', outros: '#626b5a' };
+export const corDaSecao = (grupo) => COR_SECAO[grupo === 'laticinios' ? 'lacticinios' : grupo] || COR_SECAO.outros;

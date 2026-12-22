@@ -5,7 +5,7 @@
 // NOTA (fase protótipo): copy PT-BR embutido como no handoff; passar por i18n depois.
 // ──────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { iconeDaLista } from './iconesLista.js';
+import { corDaSecao, iconeDaLista } from './iconesLista.js';
 import { SVG } from './iconesSvg.js';
 import { escolherVisao, useVisao } from './visao.js';
 import { createPortal } from 'react-dom';
@@ -377,7 +377,8 @@ function Home({ go, user, abrirConta }) {
   // a lista fica com a altura que sobra do resto do Início (~430px): linhas de 32px, ou filas de 3 quadros de 90px
   const sobra = window.innerHeight - 430;
   const cabem = figuras ? 3 * Math.max(2, Math.min(5, Math.floor(sobra / 90))) : Math.max(6, Math.min(14, Math.floor(sobra / 32)));
-  const aVista = n > cabem ? itens.slice(0, cabem - 1) : itens || []; // o último lugar diz quantos faltam
+  const ordenados = figuras ? agruparSec(itens || []).flatMap((g) => g.itens) : itens || []; // seções (cores) juntas, como na Lista
+  const aVista = n > cabem ? ordenados.slice(0, cabem - 1) : ordenados; // o último lugar diz quantos faltam
   // uma etiqueta por tipo de produto, só o que já vale hoje
   const etiquetas = promos.filter((p, i) => !p.comeca_depois && promos.findIndex((x) => !x.comeca_depois && x.compramos === p.compramos) === i).slice(0, 8);
   const verPromos = () => go('promocoes', { promos, paradas });
@@ -395,7 +396,7 @@ function Home({ go, user, abrirConta }) {
             {n > 0 && !figuras && aVista.map((it) => <span className="pr-l" key={it.id}><em aria-hidden="true" />{nomeItem(it.nome)}</span>)}
             {!figuras && n > aVista.length && <span className="pr-l pr-mais">{t('inicio.listaMais', { n: n - aVista.length })}</span>}
             {n > 0 && figuras && <span className="pr-quadros">
-              {aVista.map((it) => <span className="pq" key={it.id}><Desenho nome={nomeItem(it.nome)} grupo={it.grupo} /><b>{nomeItem(it.nome)}</b></span>)}
+              {aVista.map((it) => <span className="pq" key={it.id} style={{ background: corDaSecao(it.grupo) }}><Desenho nome={nomeItem(it.nome)} grupo={it.grupo} /><b>{nomeItem(it.nome)}</b></span>)}
               {n > aVista.length && <span className="pq pq-mais"><b>{t('inicio.listaMais', { n: n - aVista.length })}</b></span>}
             </span>}
           </span>
@@ -734,7 +735,7 @@ function ItemFigura({ it, cor, onApanhar, onAbrir, riscaCor, destaque, innerRef 
   const promo = it.promo && !it.promo.comeca_depois ? it.promo : null;
   const cupom = it.cupons?.find((c) => !c.comeca_depois);
   return (
-    <div className={`fq ${riscaCor ? 'risca' : ''} ${destaque ? 'novo' : ''}`} ref={innerRef} style={riscaCor ? { background: riscaCor } : undefined}>
+    <div className={`fq ${riscaCor ? 'risca' : ''} ${destaque ? 'novo' : ''}`} ref={innerRef} style={{ background: riscaCor || corDaSecao(it.grupo) }}>
       <button className="fq-a" onClick={() => { if (!riscaCor && !it._otimista) onApanhar(it, true); }}>
         {riscaCor ? <Ico name="check" size={42} stroke={3} color="#fff" /> : <Desenho nome={nome} grupo={it.grupo} />}
         <b>{nome}</b>

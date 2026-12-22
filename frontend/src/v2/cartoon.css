@@ -339,9 +339,9 @@
 .v2 .fq-a small.promo{padding:1px 6px 1px 3px;border-radius:4px 9px 9px 4px;background:#f7e7ae;color:#8a3517;font-weight:800}
 .v2 .fq-d{position:absolute;top:0;right:0;width:44px;height:38px;display:grid;place-items:start end;padding:6px 8px;border:0;background:none;cursor:pointer}
 .v2 .fq-q{position:absolute;top:7px;left:7px;padding:3px 7px;border-radius:var(--r-pill);background:#fffef8;color:#a8401f;font:800 13px/1 var(--disp)}
-.v2 .fq-cor{position:absolute;left:0;right:0;bottom:0;height:5px}
+.v2 .fq-cor{position:absolute;left:0;right:0;bottom:0;height:7px;border-top:2px solid #fffef8}
 .v2 .fq.novo{animation:novoQuadro 2.6s ease}
-@keyframes novoQuadro{0%,25%{background:#c98a1b}100%{background:var(--leaf-d)}}
+@keyframes novoQuadro{0%,25%{background:#c98a1b}}
 .v2 .fq.feito{height:92px;background:rgba(63,122,63,.14);color:#4c5f42}.v2 .fq.feito b{text-decoration:line-through}
 .v2 .fq-ok{position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:7px;display:grid;place-items:center}
 .v2 .folha .sec{padding:7px 0 0;font-size:15px;line-height:1.2}
