@@ -5,9 +5,8 @@
 // quantidade nessa nota perdem-se (o operador está a re-ler de propósito). Os
 // aliases (incl. manuais) são preservados: os itens novos re-resolvem pela cache.
 import { readFile } from 'node:fs/promises';
-import { extrairFatura, extrairFaturaDeTexto } from './extract.js';
+import { extrairFatura, leitorDePdf } from './extract.js';
 import { eanValido } from './produto.js';
-import { extrairTextoPdf } from './pdf.js';
 import { preProcessarImagem } from './imagem.js';
 import { distribuirDesconto, validarLinhas, pistaCirurgica, problemasLeitura } from './reconcile.js';
 import { talaoSemValores } from './talaoValores.js';
@@ -131,8 +130,7 @@ export async function reprocessarFatura(pool, faturaId) {
   // discrepância do total E as inconsistências por linha, fica com o melhor.
   let reextrair;
   if (ehPdf) {
-    const texto = await extrairTextoPdf(buf);
-    reextrair = (correcao) => extrairFaturaDeTexto(texto, { correcao });
+    reextrair = (await leitorDePdf(buf)).ler;
   } else {
     const img = await preProcessarImagem(buf);
     const imageBase64 = img.buffer.toString('base64');

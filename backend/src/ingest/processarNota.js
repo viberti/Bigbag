@@ -5,8 +5,7 @@
 // extração (VLM/PDF) com auto-correção → reconciliação → persistência → as camadas
 // de normalização/verificação/lista. Devolve um RESUMO (não escreve no HTTP).
 import { config } from '../config.js';
-import { extrairFatura, extrairFaturaDeTexto } from './extract.js';
-import { extrairTextoPdf } from './pdf.js';
+import { extrairFatura, leitorDePdf } from './extract.js';
 import { preProcessarImagem } from './imagem.js';
 import { distribuirDesconto, pistaCirurgica, validarLinhas, problemasLeitura } from './reconcile.js';
 import { persistirFatura, duplicadaPeloCabecalho, duplicadaPeloQr } from './persist.js';
@@ -40,13 +39,15 @@ export async function processarNotaDeFicheiro(
   }
   const ehPdf = mime === 'application/pdf' || /\.pdf$/i.test(originalname || ficheiroOriginal || '');
 
-  // 1) extração — PDF (texto+LLM) OU imagem (VLM), com loop de auto-correção
+  // 1) extração — PDF (regras; texto+LLM no que elas não conhecem) OU imagem (VLM), com loop de auto-correção
   let metodo;
   let reextrair;
+  let modelo = config.openrouter.modelExtracao;
   if (ehPdf) {
-    const texto = await extrairTextoPdf(buffer);
+    const pdf = await leitorDePdf(buffer);
     metodo = 'ocr_llm';
-    reextrair = (correcao, aoCab) => extrairFaturaDeTexto(texto, { correcao, aoCabecalho: aoCab });
+    modelo = pdf.porRegras ? 'regras-pdf' : config.openrouter.model;
+    reextrair = pdf.ler;
   } else {
     const img = await preProcessarImagem(buffer);
     const imageBase64 = img.buffer.toString('base64');
@@ -119,7 +120,7 @@ export async function processarNotaDeFicheiro(
       dados.data_compra = hoje;
     }
     const needsReview = !rec.extracaoBate || linhasInc.length > 0 || !!dataSusp;
-    return { dados, rec, extracaoJson, semValores, dataSusp, needsReview, atcud: qrUsado ? qr.atcud : null };
+    return { dados, rec, extracaoJson, semValores, dataSusp, needsReview, atcud: qrUsado ? qr.atcud : d.atcud ?? null };
   };
 
   // A soma não fechou → a correção leva 10–60 s. O total e os produtos já vêm certos (só um ou
@@ -165,7 +166,7 @@ export async function processarNotaDeFicheiro(
     ficheiroOriginal,
     metodo,
     origemCaptura,
-    modelo: ehPdf ? config.openrouter.model : config.openrouter.modelExtracao,
+    modelo,
     totalReconciliado: p.rec.totalReconciliado,
     discrepancia: p.rec.discrepancia,
     needsReview: p.needsReview,

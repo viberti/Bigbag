@@ -242,6 +242,20 @@ O motivo é a falha, não a média: numa foto difícil inventou produtos plausí
    **Repetido decidido no telefone:** `v2/taloesLocais.js` guarda a lista de talões da casa (a de `GET /api/faturas`, agora com NIF, nº e ATCUD). Se o QR já lá está, avisa sem enviar a foto, também sem rede; com rede confere a lista atual e, se o talão foi entretanto apagado, envia-o como novo. O servidor mantém a mesma verificação (`acharTalao`, código partilhado), porque outra pessoa da casa pode ter lido o talão primeiro. A mesma cópia dá a loja pelo NIF antes do envio e faz as Compras abrirem sem rede.
 3. **Aviso de corte:** sem QR e com texto até à borda de baixo → "O talão parece cortado", com a foto, "Tirar outra foto" e "Enviar assim mesmo". Nunca bloqueia. A frequência de avisos a mais só se sabe com fotos à resolução da câmara (as guardadas estão reduzidas).
 
+### 4.11 Talão em PDF sem IA (2026-12-22)
+
+O PDF digital traz o texto exato e cada cadeia imprime sempre da mesma maneira: não precisa de IA. `ingest/pdf.js` refaz as linhas
+impressas pela posição; `ingest/talaoPdf.js` lê Pingo Doce, Continente e Mercadona (2.ª via do portal). Cerca de 1 em cada 5 talões.
+
+- **Só aceita o que percebe por inteiro:** todas as linhas da zona dos produtos reconhecidas; soma das linhas, das poupanças e o total a
+  pagar iguais aos impressos; e a soma por taxa de IVA igual à tabela do talão (exceto com desconto da nota). À mínima dúvida → IA, como antes
+  (aviso `[talaoPdf] vai para a IA: motivo` no log; se aparecer muito, a cadeia mudou o formato).
+- **Medido nos 41 PDFs guardados (30 compras, 236 linhas):** 41 lidos, todos a fechar. Contra o que a IA tinha gravado: nenhum preço impresso
+  diferente; 22 nomes melhores ("EXTRA 120G" → "FIAMBRE P EXTRA 120G", "PĂO" → "PÃO") e as promoções do Pingo Doce no produto certo
+  (em 4 talões a IA tratou-as como desconto da nota e o produto ficou com o preço sem promoção).
+- **Tempo:** gravado em <0,1 s (a IA levava vários segundos). O código único do talão (ATCUD) também fica guardado.
+- **Por fazer:** Lidl (os PDFs que havia perderam-se com o servidor antigo). Cadeia nova = um leitor + um caso em `test/talaoPdf.test.mjs`.
+
 ## 5. Subsistema B — Consulta por nota de voz (o foco)
 
 ### 5.1 Fluxo (assíncrono, estilo WhatsApp)

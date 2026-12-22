@@ -5,6 +5,8 @@
 import { visionPrompt, chatCompletion } from '../openrouter.js';
 import { normalizarItens } from './normalize.js';
 import { config } from '../config.js';
+import { lerPdf } from './pdf.js';
+import { lerTalaoPdf } from './talaoPdf.js';
 
 const PROMPT = `És um extrator de faturas de supermercado português (Continente, Pingo Doce, Mercadona, Aldi, Lidl).
 Lê a imagem da fatura (talão térmico, pode estar amassado) e devolve SÓ um objeto JSON, sem texto à volta, sem markdown.
@@ -150,6 +152,22 @@ export async function extrairFatura({ imageBase64, mime, model, timeoutMs, corre
   }
   dados.itens = normalizarItens(completarItens(dados.itens));
   return dados;
+}
+
+// Leitor de UM PDF: as regras (talaoPdf.js, sem IA) se conhecerem o formato e as contas fecharem; senão a IA,
+// que é também quem relê quando há uma correção a pedir. `porRegras` diz quem leu a 1.ª vez.
+export async function leitorDePdf(buffer) {
+  const { texto, linhas } = await lerPdf(buffer);
+  let regras = null;
+  try { regras = lerTalaoPdf(linhas); } catch (e) { console.error('[extrair] regras do PDF:', e.message); }
+  return {
+    porRegras: !!regras,
+    ler: async (correcao, aoCabecalho) => {
+      if (!regras || correcao) return extrairFaturaDeTexto(texto, { correcao, aoCabecalho });
+      try { await aoCabecalho?.(regras); } catch (e) { if (e.duplicada) throw e; console.error('[extrair] cabeçalho:', e.message); }
+      return structuredClone(regras);
+    },
+  };
 }
 
 // Abordagem B — OCR/texto + LLM. Para faturas digitais em PDF (texto já
