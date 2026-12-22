@@ -1130,6 +1130,25 @@ async function adicionarConsolidado(pool, { nome, quantidade, categoria, ean, us
   return { id: r.insertId, consolidado: false };
 }
 
+// O item `id` ficou igual a outro da lista (mudou de nome, ou voltou com o Desfazer): fica só ele, com as quantidades somadas; o outro
+// sai. Fica sempre o `id` tocado: um reenvio do mesmo pedido já não encontra outro igual e não soma duas vezes.
+// Numa só instrução SQL: ou muda tudo, ou nada. A mesma regra no telefone: `juntarNo` (lista/estado.js).
+async function juntarNoItem(pool, id, lista) {
+  const [xs] = await pool.query(
+    "SELECT id, nome, ean, quantidade, estado, marcado_por, unidade, qtd_medida FROM lista_item WHERE lista = ? AND estado IN ('ativo','carrinho')", [lista]);
+  const eu = xs.find((x) => x.id === id); if (!eu) return;
+  const chave = chaveItemLista(nomeLista(eu.nome));
+  const iguais = xs.filter((x) => x !== eu && chaveItemLista(nomeLista(x.nome)) === chave); if (!iguais.length) return;
+  const todos = [eu, ...iguais], ativo = todos.some((x) => x.estado === 'ativo'), pesos = todos.filter((x) => Number(x.qtd_medida) > 0);
+  const soma = (l, f) => l.reduce((s, x) => s + Number(f(x)), 0);
+  await pool.query(
+    `UPDATE lista_item SET quantidade = IF(id = ?, ?, quantidade), qtd_medida = IF(id = ?, ?, qtd_medida), unidade = IF(id = ?, ?, unidade),
+            ean = IF(id = ?, ?, ean), marcado_por = IF(id = ?, ?, marcado_por), estado = IF(id = ?, ?, 'removido')
+      WHERE id IN (?) AND estado IN ('ativo','carrinho')`,
+    [id, Math.min(99, soma(todos, (x) => x.quantidade || 1)), id, pesos.length ? soma(pesos, (x) => x.qtd_medida) : null, id, pesos[0]?.unidade ?? eu.unidade,
+      id, todos.find((x) => x.ean)?.ean ?? null, id, ativo ? null : eu.marcado_por, id, ativo ? 'ativo' : 'carrinho', todos.map((x) => x.id)]);
+}
+
 listaRouter.post('/', async (req, res) => {
   try {
     const nome = String(req.body?.nome || '').trim().slice(0, 160);
@@ -1211,6 +1230,7 @@ listaRouter.patch('/:id', async (req, res) => {
     vals.push(id, listaDe(req));
     await umaVez(getPool(), 'inc' in req.body ? req.body.op : null, async (c) => {
       await c.query(`UPDATE lista_item SET ${sets.join(', ')} WHERE id = ? AND lista = ? AND estado IN ('ativo','carrinho')`, vals);
+      if ('nome' in req.body) await juntarNoItem(c, id, listaDe(req));
       return { id };
     });
     res.json({ ok: true });
@@ -1281,6 +1301,7 @@ listaRouter.post('/restaurar', async (req, res) => {
       const estado = it?.estado === 'carrinho' ? 'carrinho' : 'ativo';
       const [r] = await pool.query("UPDATE lista_item SET estado = ? WHERE id = ? AND lista = ? AND (estado = 'removido' OR (estado = 'comprado' AND fatura_id IS NULL))", [estado, id, lista]);
       restaurados += r.affectedRows;
+      if (r.affectedRows) await juntarNoItem(pool, id, lista);
     }
     res.json({ ok: true, restaurados });
   } catch (e) {

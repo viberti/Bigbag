@@ -102,3 +102,19 @@ test('apagar um item ainda a caminho do servidor e desfazer: acaba com um só', 
   assert.deepEqual(fila.map((x) => x.op), ['add', 'remover', 'add']);
   assert.deepEqual(ecra.map((x) => x.id), ['tmp2']);
 });
+
+test('o mesmo item nunca aparece duas vezes: singular/plural, mudar o nome, Desfazer', () => {
+  const b = [{ id: 1, nome: 'Pão', quantidade: 1, estado: 'ativo' }];
+  assert.deepEqual(aplicar(b, { op: 'add', tmp: 't', nome: 'pães' }).map((x) => [x.id, x.quantidade]), [[1, 2]]);
+  const dois = [{ id: 1, nome: 'Iogurte Grego', quantidade: 2, estado: 'carrinho', marcado_por: 'Sue' }, { id: 2, nome: 'Iogurte', quantidade: 1, estado: 'ativo' }];
+  const r = aplicar(dois, { op: 'nome', id: 2, nome: 'Iogurte Grego' });
+  assert.deepEqual(r.map((x) => [x.id, x.quantidade, x.estado]), [[2, 3, 'ativo']]);
+  const v = aplicar([{ id: 'tmp5', nome: 'Ovos', quantidade: 1, estado: 'ativo' }], { op: 'restaurar', itens: [{ id: 4, nome: 'Ovo', quantidade: 2, estado: 'ativo' }] });
+  assert.deepEqual(v.map((x) => [x.id, x.quantidade]), [[4, 3]]);
+  assert.equal(aplicar(dois, { op: 'nome', id: 2, nome: 'Skyr' }).length, 2);
+});
+test('juntar pesos: somam-se os escolhidos; o habitual não conta', () => {
+  const p = (id, qtd_medida, medida_derivada) => ({ id, nome: id === 1 ? 'Batata' : 'Batatas', quantidade: 1, estado: 'ativo', unidade: 'kg', qtd_medida, medida_derivada });
+  assert.equal(aplicar([p(1, 1.5)], { op: 'restaurar', itens: [p(2, 0.5)] })[0].qtd_medida, 2);
+  assert.equal(aplicar([p(1, 1.5)], { op: 'restaurar', itens: [p(2, 2, true)] })[0].qtd_medida, 1.5);
+});

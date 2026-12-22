@@ -7,7 +7,7 @@
 // listaOutbox.js do BigBag (fonte única); aqui só se acrescenta a operação 'medida'
 // (peso absoluto de um item vendido a peso), que o outbox antigo não conhecia.
 import { coalescar } from '../listaOutbox.js';
-import { grupoDeNome } from '../../../backend/src/normaliza/categoria.js';
+import { chaveItemLista, grupoDeNome } from '../../../backend/src/normaliza/categoria.js';
 import { nomeLista } from '../../../backend/src/normaliza/nomeLista.js';
 
 // `aEnviar`: a 1.ª operação da fila está a caminho do servidor → é intocável (já seguiu com o valor
@@ -46,7 +46,22 @@ export function enfileirar(fila, op, aEnviar = false) {
 }
 
 const mesmo = (a, b) => String(a) === String(b);
-const chave = (n) => nomeLista(n).trim().toLowerCase(); // o que se mostra igual é o mesmo item (como no servidor)
+const chave = (n) => chaveItemLista(nomeLista(n)); // o que se mostra igual é o mesmo item (a mesma chave do servidor)
+
+// O item `id` ficou igual a outro (mudou de nome, ou voltou com o Desfazer): fica só ele, com as quantidades somadas.
+// Um deles por comprar → o conjunto está por comprar. Como `juntarNoItem` no servidor.
+export function juntarNo(itens, id) {
+  const eu = itens.find((x) => mesmo(x.id, id));
+  const iguais = eu ? itens.filter((x) => x !== eu && chave(x.nome) === chave(eu.nome)) : [];
+  if (!iguais.length) return itens;
+  const todos = [eu, ...iguais], ativo = todos.some((x) => x.estado !== 'carrinho');
+  const pesos = todos.filter((x) => Number(x.qtd_medida) > 0 && !x.medida_derivada); // peso escolhido, não o habitual
+  const junto = { ...eu, quantidade: Math.min(99, todos.reduce((s, x) => s + (x.quantidade || 1), 0)),
+    estado: ativo ? 'ativo' : 'carrinho', marcado_por: ativo ? null : eu.marcado_por };
+  if (pesos.length) Object.assign(junto, { unidade: pesos[0].unidade, medida_derivada: false,
+    qtd_medida: Math.round(pesos.reduce((s, x) => s + Number(x.qtd_medida), 0) * 1000) / 1000 });
+  return itens.filter((x) => !iguais.includes(x)).map((x) => (x === eu ? junto : x));
+}
 
 // Chamar ANTES de enviar: marca a 1.ª operação como tentada e dá-lhe o id que vai em todos os reenvios.
 export const novoOid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12).padEnd(10, '0')}`;
@@ -77,11 +92,12 @@ export function aplicar(itens, op, quem = null) {
     case 'qtd':
       return itens.map((x) => (mesmo(x.id, op.id) ? { ...x, quantidade: op.quantidade } : x));
     case 'nome':
-      return itens.map((x) => (mesmo(x.id, op.id) ? { ...x, nome: op.nome } : x));
+      return juntarNo(itens.map((x) => (mesmo(x.id, op.id) ? { ...x, nome: op.nome } : x)), op.id);
     case 'limpar':
       return [];
     case 'restaurar': // op.itens = os itens tal como estavam no ecrã
-      return [...itens, ...op.itens.filter((r) => !itens.some((x) => mesmo(x.id, r.id)))];
+      return op.itens.filter((r) => !itens.some((x) => mesmo(x.id, r.id)))
+        .reduce((xs, r) => juntarNo([...xs, r], r.id), itens);
     case 'medida':
       return itens.map((x) => (mesmo(x.id, op.id) ? { ...x, qtd_medida: op.qtd_medida, unidade: op.unidade } : x));
     case 'marcar':

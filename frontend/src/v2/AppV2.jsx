@@ -32,6 +32,7 @@ import { sincronizarCompras, refazerCompras, buscarCompras, sugestoesCompras, no
 import { limparMarca, nomeTalao, nomeItem, nomeCurto, nomesDaLista, formatoProduto, agregarItensTalao } from '../produtoDisplay.js';
 import { setMoeda as setMoedaLista, agruparSec, fmtMedida, fmtTamanho, qtdTxt, precoLista, SEM_PRECO, promoPartes, cupomCurto, cupomQuando } from '../listaFormato.js';
 import { lerLista, lerMudancas, marcarMudanca, comOid, mudar, juntar as juntarFila, despachar, repor } from './listaFila.js';
+import { aplicar } from '../lista/estado.js';
 import { lerMercado, gravarMercado } from './mercadoDoDia.js';
 import { partes, lerProduto, lerTexto } from './listaTexto.js';
 import { enviarTalao, repetirTalao, descartarTalao, taloesPorEnviar, reenvioAutomatico, aoMudarEnvio } from './talaoEnvio.js';
@@ -913,8 +914,9 @@ function Lista({ go, back, destaque, destaqueNome }) {
   }
   async function escolherVariante(it, v) { // seletor "N formas": concretiza o item na variante escolhida
     setVariantesItem(null);
-    setItens((xs) => xs.map((x) => (x.id === it.id ? { ...x, nome: v.nome_lista || v.nome } : x)));
-    await mudar({ op: 'nome', id: it.id, nome: v.nome_lista || v.nome }); carregar();
+    const op = { op: 'nome', id: it.id, nome: v.nome_lista || v.nome };
+    setItens((xs) => aplicar(xs, op));
+    await mudar(op); carregar();
   }
   function remover(it) { // deslizar ou "Apagar da lista" — sempre com Desfazer
     setAberto(null);
@@ -930,7 +932,7 @@ function Lista({ go, back, destaque, destaqueNome }) {
   }
   async function voltarAtras() {
     const { itens: fora } = desfazer; setDesfazer(null);
-    setItens((xs) => [...xs, ...fora.filter((f) => !xs.some((x) => x.id === f.id))]);
+    setItens((xs) => aplicar(xs, { op: 'restaurar', itens: fora }));
     await repor(fora); carregar();
   }
   // VOZ → LISTA: grava, transcreve para itens (vozParaLista) e adiciona — SEM "Adicionei…" e

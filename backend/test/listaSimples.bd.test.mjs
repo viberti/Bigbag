@@ -160,3 +160,18 @@ test('lista para um mercado: só com so=1, e nada vem de outra loja', async () =
   const ac = await api('/api/produto/autocomplete?modo=lista&q=abobri');
   assert.ok(ac.dados.sugestoes.some((x) => /curgete/i.test(x.nome)));
 });
+
+test('mudar o nome ou desfazer não deixa o mesmo item duas vezes, e o reenvio não soma outra vez', async () => {
+  const por = async (nome, quantidade) => { const r = await api('/api/lista', { metodo: 'POST', corpo: { nome, quantidade } }); criados.push(r.dados.id); return r.dados.id; };
+  const a = await por('ZZ Teste Junta Um', 2), b = await por('ZZ Teste Junta Dois', 1);
+  const muda = () => api(`/api/lista/${b}`, { metodo: 'PATCH', corpo: { nome: 'zz teste junta um' } });
+  for (let i = 0; i < 2; i += 1) { assert.equal((await muda()).status, 200); assert.equal((await estadoDe(b)).quantidade, 3); }
+  assert.equal((await estadoDe(a)).estado, 'removido');
+  assert.equal((await api(`/api/lista/${b}`, { metodo: 'DELETE' })).status, 200);
+  const c = await por('ZZ Teste Junta Um', 1);
+  assert.notEqual(c, b);
+  for (let i = 0; i < 2; i += 1) {
+    await api('/api/lista/restaurar', { metodo: 'POST', corpo: { itens: [{ id: b, estado: 'ativo' }] } });
+    assert.deepEqual([(await estadoDe(b)).quantidade, (await estadoDe(b)).estado, (await estadoDe(c)).estado], [4, 'ativo', 'removido']);
+  }
+});
