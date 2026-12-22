@@ -339,7 +339,7 @@
 .v2 .lin-q{flex:none;font:600 12.5px var(--font);color:var(--ink-2)}
 .v2 .folha{margin-top:8px;padding-top:7px}
 .v2 .fqs{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
-.v2 .folha.figs{padding:15px 9px 14px}.v2 .folha.figs .sec{padding:12px 4px 6px}
+.v2 .folha.figs{margin-top:4px;padding:0;background:none;box-shadow:none}.v2 .folha.figs::before{display:none}.v2 .folha.figs .sec{padding:12px 4px 6px}
 .v2 .fq{position:relative;min-width:0;border-radius:12px;background:var(--leaf-d);color:#fff;overflow:hidden}
 .v2 .fq-a{width:100%;height:124px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:14px 5px 9px;border:0;background:none;color:inherit;cursor:pointer}
 .v2 .fq svg{flex:none}.v2 .fq-a>svg{width:42px;height:42px}
@@ -350,8 +350,8 @@
 .v2 .fqs.rec .fq-a{height:100%;min-height:124px}.v2 .fqs.rec .fq-a b{-webkit-line-clamp:3}
 .v2 .fq.duv{box-shadow:0 0 0 4px var(--amber)}
 .v2 .fq-d{position:absolute;top:0;right:0;width:44px;height:38px;display:grid;place-items:start end;padding:6px 8px;border:0;background:none;cursor:pointer}
+.v2 .folha .fq-d svg{opacity:.7}
 .v2 .fq-q{position:absolute;top:7px;left:7px;padding:3px 7px;border-radius:var(--r-pill);background:#fffef8;color:#a8401f;font:800 13px/1 var(--disp)}
-.v2 .fq-cor{position:absolute;left:0;right:0;bottom:0;height:7px;border-top:2px solid #fffef8}
 .v2 .fq.novo{animation:novoQuadro 2.6s ease}
 @keyframes novoQuadro{0%,25%{background:#c98a1b}}
 .v2 .fq.feito{height:92px;background:rgba(63,122,63,.14);color:#4c5f42}.v2 .fq.feito b{text-decoration:line-through}

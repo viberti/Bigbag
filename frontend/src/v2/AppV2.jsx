@@ -729,8 +729,8 @@ function ItemLista({ it, cor, onApanhar, onRemover, onAbrir, riscaCor, destaque,
 }
 
 // O mesmo item na visão "figuras": tocar no quadro APANHA, "⋯" abre os detalhes (é lá que se apaga). Por baixo do nome,
-// UMA informação: não há neste mercado > promoção em vigor > cupom > preço.
-function ItemFigura({ it, cor, onApanhar, onAbrir, riscaCor, destaque, innerRef }) {
+// UMA informação: não há neste mercado > promoção em vigor > cupom > preço. Quem pediu lê-se nos detalhes.
+function ItemFigura({ it, onApanhar, onAbrir, riscaCor, destaque, innerRef }) {
   const nome = nomeItem(it.nome), q = qtdLinha(it), preco = precoOuNada(it);
   const promo = it.promo && !it.promo.comeca_depois ? it.promo : null;
   const cupom = it.cupons?.find((c) => !c.comeca_depois);
@@ -744,7 +744,6 @@ function ItemFigura({ it, cor, onApanhar, onAbrir, riscaCor, destaque, innerRef 
       </button>
       {q && <span className="fq-q">{q}</span>}
       <button className="fq-d" disabled={!!riscaCor || it._otimista} aria-label={t('lista.detalhes', { nome })} onClick={() => onAbrir(it)}><Ico name="more" size={19} stroke={2.6} color="#fff" /></button>
-      <i className="fq-cor" style={{ background: cor }} />
     </div>
   );
 }
