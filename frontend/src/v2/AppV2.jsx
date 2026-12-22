@@ -10,7 +10,7 @@ import { norm as normCat, singularizar, grupoDeNome, seccaoLista } from '../../.
 import { parseDia } from '../../../backend/src/normaliza/dia.js';
 import {
   verificarSessao, setAuth, clearAuth,
-  obterLista, listarJobsNota, repetirLeitura, detalhesNota, resumoGastos, gastosCategoria, listarDespensa, removerDespensa,
+  obterLista, listarJobsNota, repetirLeitura, detalhesNota, confirmarNota, fotoNota, resumoGastos, gastosCategoria, listarDespensa, removerDespensa,
   listarHistoricoProduto, registarHistoricoProduto, infoProduto, analiseProduto,
   avaliacaoPersonalizada, alternativasProduto, compararProdutos, consultarProdutoNome, consultarProdutoEan,
   listarPerfis, ativarPerfil, carregarPerfil, salvarSaude, matchFoto, vozParaProduto, buscarProduto, identificarProduto,
@@ -25,7 +25,7 @@ import { lerCodigoBarras } from '../leitorCodigo.js';
 import { t } from '../i18n.js';
 import { posicionarTaloes, semCabecalho } from './talaoPosicao.js';
 import { fichaLocal, sincronizarFichasBulk, registarHitLocal } from '../baseLocal.js';
-import { sincronizarCompras, buscarCompras, sugestoesCompras, normBusca } from '../compras.js';
+import { sincronizarCompras, refazerCompras, buscarCompras, sugestoesCompras, normBusca } from '../compras.js';
 import { limparMarca, nomeTalao, formatoProduto, agregarItensTalao } from '../produtoDisplay.js';
 import { setMoeda as setMoedaLista, agruparSec, fmtMedida, fmtTamanho, qtdTxt, precoLista, SEM_PRECO, promoPartes, cupomCurto, cupomQuando } from '../listaFormato.js';
 import { lerLista, lerMudancas, marcarMudanca, comOid, mudar, juntar as juntarFila, despachar, repor } from './listaFila.js';
@@ -423,7 +423,7 @@ function LinhaCompra({ n, onClick }) {
   return (
     <button className="lc" onClick={onClick} disabled={!onClick}>
       <LojaLogo nome={loja} size={38} />
-      <span className="lc-t"><b>{loja}</b><span>{dataCurta(n.data)}{n.aLer ? ` · ${t('talao.lendoItens')}` : n.n_itens ? ` · ${n.n_itens} itens` : ''}</span></span>
+      <span className="lc-t"><b>{loja}</b><span>{dataCurta(n.data)}{n.aLer ? ` · ${t('talao.lendoItens')}` : n.n_itens ? ` · ${n.n_itens} itens` : ''}{!!n.conferir && <em className="lc-conf">{t('talao.conferirCurto')}</em>}</span></span>
       <span className="lc-p" aria-hidden="true" />
       {n.aLer && <span className="jc-spin" />}
       <span className="lc-v">{eur(n.total)}</span>
@@ -1880,6 +1880,14 @@ function Notas({ go, back, partilhado, enviarNasCompras }) {
             )}
           </div>
         ))}
+        {/* leitura duvidosa: em cartão só as do último mês; as antigas ficam marcadas na sua linha */}
+        {filt.filter((n) => n.conferir && n.recente).map((n) => (
+          <div className="jobcard conferir" key={`c${n.id}`}>
+            <span className="jc-dup"><Ico name="talao" size={17} stroke={2.4} /></span>
+            <div className="jc-b"><div className="jc-t">{t('talao.conferir')}</div><div className="jc-s">{t('talao.conferirSub', { loja: nomeLoja(n), data: dataCurta(n.data) })}</div></div>
+            <button className="jc-retry jc-ver" onClick={() => go('recibo', { id: n.id })}>{t('talao.ver')}</button>
+          </div>
+        ))}
         {notas == null ? <p className="empty">…</p> : filt.length === 0 && !jobs.length ? <p className="empty">Sem talões ainda.</p>
           : grupos.map((g) => (
             <React.Fragment key={g.k}>
@@ -2020,11 +2028,53 @@ function GastosCat({ go, back, label, grupos, total, cor }) {
   );
 }
 
+/* ── TALÃO com leitura duvidosa: porquê, a foto para comparar e a confirmação ── */
+function ConferirTalao({ nota, onFeito }) {
+  const d = nota.duvida;
+  const [data, setData] = useState(nota.data);
+  const [foto, setFoto] = useState(null);
+  const [aberta, setAberta] = useState(false);
+  const [estado, setEstado] = useState(''); // '' | 'gravar' | 'erro'
+  // já descarregada quando se toca: o PDF abre por link, que o iPhone não deixa abrir depois de uma espera
+  useEffect(() => {
+    if (!d.foto) return undefined;
+    let url = null, saiu = false;
+    fotoNota(nota.id).then((u) => { if (saiu) URL.revokeObjectURL(u); else { url = u; setFoto(u); } }).catch(() => {});
+    return () => { saiu = true; if (url) URL.revokeObjectURL(url); };
+  }, [nota.id, d.foto]);
+  const motivos = [
+    d.soma && t(d.soma.falta > 0 ? 'talao.duvidaFalta' : 'talao.duvidaSobra', { itens: eur(d.soma.itens), total: eur(d.soma.total), dif: eur(Math.abs(d.soma.falta)) }),
+    d.total && t('talao.duvidaTotal'), d.linhas.length > 0 && t('talao.duvidaLinhas'), d.data && t('talao.duvidaData'),
+  ].filter(Boolean);
+  const confirmar = async () => {
+    setEstado('gravar');
+    const mudou = d.data && data && data !== nota.data;
+    try { await confirmarNota(nota.id, mudou ? data : null); if (mudou) refazerCompras(); onFeito(); } catch { setEstado('erro'); }
+  };
+  return (
+    <div className="conf">
+      <b>{t('talao.conferir')}</b>
+      {(motivos.length ? motivos : [t('talao.duvidaOutra')]).map((m) => <p key={m}>{m}</p>)}
+      {d.data && <label className="conf-dia">{t('talao.dia')}<input type="date" value={data || ''} max={new Date().toLocaleDateString('sv-SE')} onChange={(e) => setData(e.target.value)} /></label>}
+      <p className="conf-aj">{t('talao.duvidaAjuda')}</p>
+      {estado === 'erro' && <p className="conf-erro" role="alert">{t('talao.confirmarFalhou')}</p>}
+      <div className="conf-bs">
+        <button className="corte-b" disabled={estado === 'gravar' || (d.data && !data)} onClick={confirmar}>{t('talao.estaCerto')}</button>
+        {foto && (d.foto === 'pdf' ? <a className="conf-foto" href={foto} target="_blank" rel="noreferrer">{t('talao.abrirPdf')}</a>
+          : <button className="conf-foto" aria-expanded={aberta} onClick={() => setAberta((x) => !x)}>{t(aberta ? 'talao.esconderFoto' : 'talao.verFoto')}</button>)}
+      </div>
+      {aberta && foto && <img src={foto} alt="" />}
+    </div>
+  );
+}
+
 /* ── TALÃO (detalhe) ─────────────────────────────────────────────────────── */
 function Recibo({ go, back, id }) {
   const [d, setD] = useState(null);
   useEffect(() => { detalhesNota(id).then(setD).catch(() => setD({ erro: true })); }, [id]);
-  const nota = d?.nota; const itens = agregarItensTalao(d?.itens || []);
+  const [feito, setFeito] = useState(false);
+  const nota = d?.nota; const duvidosas = nota?.duvida?.linhas || [];
+  const itens = agregarItensTalao((d?.itens || []).map((x) => (duvidosas.includes(x.id) ? { ...x, duvidoso: true } : x)));
   // aberto ainda em acabamento: os nomes dos produtos vão chegando → atualiza até terminar
   const aConcluir = !!nota?.a_concluir;
   useEffect(() => {
@@ -2042,6 +2092,8 @@ function Recibo({ go, back, id }) {
               <div><div style={{ font: '800 16px var(--disp)', color: 'var(--ink)' }}>{nota?.loja || nota?.mercado || 'Compra'}</div><div style={{ font: '600 12.5px var(--font)', color: 'var(--ink-2)' }}>{dataCurta(nota?.data)} · {itens.length} {itens.length === 1 ? 'item' : 'itens'}</div></div>
               <span className="rec-tot">{eur(nota?.total)}</span></div>
             {aConcluir && <p className="empty" style={{ padding: '10px 0' }}>{t('talao.aConcluir')}</p>}
+            {nota?.duvida && <ConferirTalao nota={nota} onFeito={() => { setFeito(true); detalhesNota(id).then(setD).catch(() => {}); }} />}
+            {feito && !nota?.duvida && <p className="conf-ok" role="status">{t('talao.confirmado')}</p>}
             {itens.map((p, i) => {
               const qtd = Number(p.quantidade) || 1; const linha = Number(p.preco) || 0; const unit = qtd ? linha / qtd : linha;
               const marca = limparMarca(p.marca); const fmt = formatoProduto(p);
@@ -2051,7 +2103,7 @@ function Recibo({ go, back, id }) {
               const temFicha = !!p.ean || !!p.tem_dados || p.tipo_alimento === 'fresco';
               const identificar = () => go('scanner', { somente: ['codigo', 'produto'], itemId: p.id, nomeItem: p.produto }); // identifica a linha do talão (liga o EAN)
               return (
-                <div className="rec-item" key={i} onClick={() => (temFicha ? go('ficha', { ean: p.ean, sku_id: p.sku_id, nome: p.produto }) : identificar())}>
+                <div className={`rec-item ${p.duvidoso ? 'duv' : ''}`} key={i} onClick={() => (temFicha ? go('ficha', { ean: p.ean, sku_id: p.sku_id, nome: p.produto }) : identificar())}>
                   <span className="ri-nm">
                     {nomeTalao(p.produto)}{marca && <em className="ri-marca">{marca}</em>}
                     {sub && <small className="ri-sub">{sub}</small>}

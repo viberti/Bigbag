@@ -35,6 +35,9 @@ async function guardarLote(itens) {
 
 const contarLocal = () => txStore('compras', 'readonly', (s) => s.count()).catch(() => null);
 
+// O dia de uma compra mudou: os itens já descidos não voltam a descer → refaz a cópia toda.
+export const refazerCompras = () => { localStorage.removeItem(KEY_VER); return sincronizarCompras({ forcar: true }); };
+
 // Sincroniza o histórico de itens (fire-and-forget; auto-limitada a 1x/30min salvo forçar).
 export async function sincronizarCompras({ forcar = false } = {}) {
   try {

@@ -319,6 +319,7 @@ CREATE TABLE perfil_membro (
 ### 1e. Índice das migrações 058–100 (movido do CLAUDE.md em 2026-09-29)
 Uma linha por migração, da mais recente para a mais antiga; DDL nas próprias migrações (`backend/migrations/`). Aditivas por regra. *(`off_full` e `ean_lookup` foram criadas por script, não por migração numerada — ver §1d e abaixo.)*
 
+- **105** — `fatura.revisto_em`/`revisto_por`: leitura duvidosa conferida por uma pessoa. `GET /api/faturas/:id` devolve `nota.duvida` (porquê: soma, total, dia, linhas; e se há foto), `POST /api/faturas/:id/confirmar {data?}` põe `needs_review=0` e os preços voltam a contar (`normaliza/duvidaTalao.js`).
 - **104** — `lista_op` (`op` = id gerado no telefone, `item_id`): adicionar e +/- da lista feitos uma só vez, mesmo reenviados com rede fraca (`src/listaOp.js`; o campo `op` é opcional em `POST /lista`, em cada produto do `/lote` e no `PATCH {inc}`).
 - **103** — `cupom` (loja, cartão, desconto, texto, validade, `por_ativar`, `atual`): cupons dos cartões de cliente. `GET /api/lista` devolve `cupons[]` em cada item (`normaliza/cuponsLista.js`); entram por `scripts/importar_cupons.mjs`.
 - **102** — QR fiscal lido no telefone: `fatura_job.qr` (texto do QR enviado com a foto) e `fatura.atcud` (código único do documento, com índice; dedup exata em `duplicadaPeloQr`; `GET /api/faturas` devolve também `nif`, `numero_fatura` e `atcud`, para o telefone reconhecer repetidos). `POST /api/faturas` aceita o campo opcional `qr`. Ver Conceito §4.10.

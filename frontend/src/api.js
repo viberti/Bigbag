@@ -139,6 +139,18 @@ export async function detalhesNota(id) {
   return r.json(); // { nota, itens }
 }
 
+// Leitura duvidosa comparada com o papel; `data` só quando se corrigiu o dia
+export async function confirmarNota(id, data) {
+  const r = await call(`/api/faturas/${id}/confirmar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data ? { data } : {}) });
+  if (!r.ok) throw new Error(`confirmar ${r.status}`);
+  return r.json();
+}
+export async function fotoNota(id) {
+  const r = await call(`/api/faturas/${id}/imagem`);
+  if (!r.ok) throw new Error(`foto ${r.status}`);
+  return URL.createObjectURL(await r.blob());
+}
+
 // Itens comprados (achatados) p/ a BUSCA LOCAL — replicados no telefone e pesquisados
 // offline. Incremental por cursor de item.id. Devolve { itens, cursor, fim }.
 export async function itensComprados(desde = 0, limite = 1500) {

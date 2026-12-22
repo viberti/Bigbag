@@ -4,11 +4,13 @@
 import { Router } from 'express';
 import multer from 'multer';
 import { randomUUID } from 'node:crypto';
-import { writeFile, mkdir } from 'node:fs/promises';
+import { writeFile, mkdir, access } from 'node:fs/promises';
 import path from 'node:path';
 import { requireAuth } from '../auth.js';
 import { config } from '../config.js';
-import { getPool } from '../db.js';
+import { getPool, parseJsonCol } from '../db.js';
+import { duvidaTalao, diaCorrigido } from '../normaliza/duvidaTalao.js';
+import { hojeEm } from '../normaliza/dia.js';
 import { pecasDaLinha } from '../normaliza/formato.js';
 import { criarJob, processarJob, repetirJob } from '../ingest/filaNotas.js';
 import { lerQrFiscal } from '../normaliza/qrFiscal.js';
@@ -16,6 +18,10 @@ import { lerQrFiscal } from '../normaliza/qrFiscal.js';
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024 } });
 
 export const faturasRouter = Router();
+
+// Talão ainda em acabamento fica FORA da cópia do telefone: ela só desce cada item uma vez e
+// guardaria o nome provisório para sempre.
+const ACABADA = "NOT EXISTS (SELECT 1 FROM fatura_job fj WHERE fj.fatura_id = f.id AND fj.estado = 'em_analise')";
 
 faturasRouter.post('/', requireAuth, upload.single('fatura'), async (req, res) => {
   // INGESTÃO ASSÍNCRONA (dono, 2026-06-27): a foto/PDF é guardada e responde-se JÁ com um
@@ -85,6 +91,7 @@ faturasRouter.get('/', requireAuth, async (req, res) => {
     const [notas] = await getPool().query(`
       SELECT f.id, DATE_FORMAT(f.data_compra, '%Y-%m-%d') AS data, COALESCE(l.cadeia, l.nome) AS loja,
              f.total_impresso AS total, l.nif, f.numero_fatura, f.atcud, -- p/ o telefone reconhecer repetidos
+             (f.needs_review AND ${ACABADA}) AS conferir, f.criado_em > NOW() - INTERVAL 30 DAY AS recente,
              (SELECT COUNT(*) FROM item i WHERE i.fatura_id = f.id AND i.is_non_product = 0) AS n_itens
         FROM fatura f JOIN loja l ON l.id = f.loja_id
        ORDER BY f.data_compra DESC, f.id DESC`);
@@ -100,9 +107,6 @@ faturasRouter.get('/', requireAuth, async (req, res) => {
 // Incremental por cursor de `item.id` (AUTO_INCREMENT, monotónico) — só desce o que é novo.
 // Nome resolvido barato (produto_ean por EAN → sku canónico → descrição do talão); a marca
 // idem. (Antes de '/:id' para não colidir com o parâmetro.)
-// Talão ainda em acabamento fica FORA da cópia do telefone: ela só desce cada item uma vez e
-// guardaria o nome provisório para sempre.
-const ACABADA = "NOT EXISTS (SELECT 1 FROM fatura_job fj WHERE fj.fatura_id = f.id AND fj.estado = 'em_analise')";
 faturasRouter.get('/itens', requireAuth, async (req, res) => {
   try {
     const desde = Number(req.query.desde) || 0;
@@ -220,7 +224,7 @@ faturasRouter.get('/:id', requireAuth, async (req, res) => {
     const id = Number(req.params.id);
     const [[nota]] = await getPool().query(
       `SELECT f.id, DATE_FORMAT(f.data_compra, '%Y-%m-%d') AS data, COALESCE(l.cadeia, l.nome) AS loja, f.total_impresso AS total, f.desconto_global,
-              NOT (${ACABADA}) AS a_concluir
+              NOT (${ACABADA}) AS a_concluir, f.needs_review, f.total_reconciliado, f.discrepancia, f.extracao_json, f.ficheiro_original
          FROM fatura f JOIN loja l ON l.id = f.loja_id WHERE f.id = ?`,
       [id],
     );
@@ -283,10 +287,43 @@ faturasRouter.get('/:id', requireAuth, async (req, res) => {
       it.pecas = pecasDaLinha({ descricao: it.descricao_raw, pago: it.pago_emb, ppb: it.preco_por_base, inferido: it.ppb_inferido, unidade: it.unidade_base, formato: it.formato_valor });
       delete it.ppb_inferido; delete it.formato_valor; delete it.pago_emb;
     }
-    res.json({ nota, itens });
+    // leitura duvidosa: porquê, e a foto para comparar (enquanto a correção corre ainda não se sabe)
+    const { needs_review, total_reconciliado, discrepancia, extracao_json, ficheiro_original, ...ver } = nota;
+    if (needs_review && !nota.a_concluir) {
+      const [todos] = await getPool().query('SELECT id FROM item WHERE fatura_id = ? ORDER BY id', [id]);
+      ver.duvida = duvidaTalao({ ...ver, total_reconciliado, discrepancia }, parseJsonCol(extracao_json), todos);
+      const ha = ficheiro_original && await access(ficheiro_original).then(() => true, () => false); // as antigas perderam-se
+      ver.duvida.foto = ha ? (/\.pdf$/i.test(ficheiro_original) ? 'pdf' : 'imagem') : null;
+    }
+    res.json({ nota: ver, itens });
   } catch (e) {
     console.error('[faturas/:id] erro:', e.message);
     res.status(500).json({ erro: 'Falha a carregar nota' });
+  }
+});
+
+// "Está tudo certo": alguém comparou a leitura duvidosa com o papel → os preços passam a contar nas
+// comparações. `data` (opcional) corrige o dia da compra, só quando era o dia que estava em dúvida.
+faturasRouter.post('/:id/confirmar', requireAuth, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const [[f]] = await getPool().query(
+      `SELECT DATE_FORMAT(f.data_compra, '%Y-%m-%d') AS data, f.needs_review, f.extracao_json, ${ACABADA} AS acabada FROM fatura f WHERE f.id = ?`, [id]);
+    if (!f) return res.status(404).json({ erro: 'Nota não encontrada' });
+    if (!f.needs_review) return res.json({ ok: true }); // já conferido (noutro telefone)
+    if (!f.acabada) return res.status(409).json({ erro: 'Ainda estou a acabar de ler este talão' });
+    let data = f.data;
+    if (req.body?.data != null && req.body.data !== f.data) {
+      data = duvidaTalao(f, parseJsonCol(f.extracao_json)).data ? diaCorrigido(req.body.data, hojeEm()) : null;
+      if (!data) return res.status(400).json({ erro: 'Dia inválido' });
+    }
+    await getPool().query(
+      'UPDATE fatura SET needs_review = 0, data_compra = ?, revisto_em = NOW(), revisto_por = ? WHERE id = ? AND needs_review = 1',
+      [data, String(req.user.id).slice(0, 120), id]);
+    res.json({ ok: true, data });
+  } catch (e) {
+    console.error('[faturas/confirmar] erro:', e.message);
+    res.status(500).json({ erro: 'Falha a confirmar' });
   }
 });
 

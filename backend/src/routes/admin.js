@@ -1408,7 +1408,7 @@ adminRouter.get('/qualidade', async (req, res) => {
     const sql = (groupExpr) => `
       SELECT ${groupExpr} AS chave,
              COUNT(*) AS n,
-             SUM(f.needs_review = 0) AS reconciliam,
+             SUM(f.needs_review = 0 AND f.revisto_em IS NULL) AS reconciliam,
              ROUND(AVG(ABS(f.discrepancia)), 3) AS disc_media,
              COUNT(r.id) AS revistas,
              SUM(r.veredicto = 'ok') AS rev_ok,

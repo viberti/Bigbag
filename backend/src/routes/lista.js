@@ -945,7 +945,7 @@ listaRouter.get('/onde-ir', async (req, res) => {
     const pool = getPool(), lista = listaDe(req);
     const [itens] = await pool.query(
       "SELECT id, nome, ean, quantidade, unidade, qtd_medida, categoria, estado FROM lista_item WHERE lista = ? AND estado = 'ativo' ORDER BY criado_em, id", [lista]);
-    const [[mx]] = await pool.query('SELECT MAX(id) AS m FROM item');
+    const [[mx]] = await pool.query(MAX_ITEM);
     const chave = listaSig(itens, req.user?.pais, mx?.m, lista, await versaoPromocoes(pool));
     if (!_ondeIr.has(chave)) {
       if (_ondeIr.size > 20) _ondeIr.clear();
@@ -989,6 +989,8 @@ async function montarLista(pool, mercado, lista, pais, soMercado = false) {
 // Versão do RESOLVER: incrementar quando o cálculo derivado (preço/marca/tamanho)
 // muda de lógica — senão clientes com ETag antigo ficam em 304 sem ver o novo output.
 const RESOLVER_V = 27; // 27: peito de peru/frango não é o fatiado; 26: preço do site do mercado escolhido (marca da loja, €/kg dos frescos); 25: legume ralado à parte do inteiro; 24: granola musli = muesli; 23: lista para um mercado estima com outro o que lá não tem preço; 22: nomes PT-BR casam com os do talão + lista para um mercado; 20: café, cápsulas, descafeinado e solúvel separados; 18: variantes do mesmo pedido partilham as 3 compras; 17: promoções dos folhetos; 16: marca no nome → só compras dessa marca; 15: higiene pelo nome + secção e preço aproximado do catálogo; 14: peso fantasma reparado; 13: €/kg de linhas sem peso (peso_em_falta) não conta; 12: peso↔preço coerente (€/kg em modo peso) + preço ≤0 ignorado + marca plausível; 11: guard marcaEhTipo (Fiambre não é marca); 10: EAN fabricante→embalado + peso à grelha 500g; 9: modo PESO derivado
+// muda quando entra um talão ou quando se confirma um duvidoso (os preços dele passam a contar)
+const MAX_ITEM = "SELECT CONCAT(MAX(id), '/', (SELECT COUNT(*) FROM fatura WHERE needs_review = 1)) AS m FROM item";
 function listaSig(itens, mercado, maxItemId, lista = '', promos = '') {
   const s = `${lista}|${mercado || ''}|${maxItemId || 0}|p${versaoPesoImg()}|r${RESOLVER_V}|f${promos}|` +
     itens.map((i) => `${i.id}:${i.quantidade}:${i.unidade || ''}:${i.qtd_medida || ''}:${i.estado}:${i.marcado_por || ''}:${i.ean || ''}:${i.nome}`).join(';');
@@ -1011,7 +1013,7 @@ listaRouter.get('/', async (req, res) => {
          FROM lista_item WHERE lista = ? AND estado IN ('ativo','carrinho') ORDER BY criado_em, id`,
       [lista],
     );
-    const [[mx]] = await pool.query('SELECT MAX(id) AS m FROM item');
+    const [[mx]] = await pool.query(MAX_ITEM);
     const etag = `"${listaSig(itens, soMercado ? `so:${mercado}` : mercado, mx?.m, lista, `${await versaoPromocoes(pool)}|${await versaoCupons(pool)}`)}"`;
     res.set('Cache-Control', 'no-cache');
     res.set('Vary', 'X-Lista'); // a resposta depende da lista pedida

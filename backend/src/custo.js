@@ -27,8 +27,8 @@ export async function resumoQualidade({ db = getPool() } = {}) {
     `SELECT COALESCE(modelo, '(antes do registo)') AS modelo,
             metodo_extracao AS metodo,
             COUNT(*) AS faturas,
-            SUM(needs_review = 0) AS reconciliam,
-            ROUND(100 * SUM(needs_review = 0) / COUNT(*), 1) AS taxa_ok_pct,
+            SUM(needs_review = 0 AND revisto_em IS NULL) AS reconciliam,
+            ROUND(100 * SUM(needs_review = 0 AND revisto_em IS NULL) / COUNT(*), 1) AS taxa_ok_pct,
             ROUND(AVG(ABS(discrepancia)), 3) AS discrepancia_media
      FROM fatura
      GROUP BY modelo, metodo_extracao
