@@ -1,5 +1,5 @@
 // COMO VER A LISTA (dono, 2026-12-22), escolhido em "Minha conta": 'nomes' (linhas) ou, por omissão, 'figuras'
-// (quadros com desenho e nome, no Início e na Lista). Fica guardado neste telefone: cada um tem a sua.
+// (quadros com desenho e nome, no Início, na Lista e no talão aberto). Fica guardado neste telefone: cada um tem a sua.
 import { useSyncExternalStore } from 'react';
 
 const K = 'bb_visao'; const ouvintes = new Set();

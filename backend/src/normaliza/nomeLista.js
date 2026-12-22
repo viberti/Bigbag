@@ -1,6 +1,20 @@
 // O NOME CURTO na lista. Puro: usado no servidor e nas apps.
 import { tipoCafe } from './detalheCompra.js';
 
+// Parte PURA (testável): tira quantidades/tamanhos e normaliza MAIÚSCULAS de talão/etiqueta.
+const RE_TAMANHO = /\b\d+([.,]\d+)?\s*(x\s*\d+([.,]\d+)?\s*)?(kg|g|gr|grs|mg|ml|cl|dl|l|lt|lts|un|uni|unid|unidades|saquetas?|cápsulas?|capsulas?|doses?)\b\.?/gi;
+const RE_MULTI = /\b\d+\s*x\s*\d*\b/gi;       // "6x", "4 x 125" (o resto do tamanho já saiu)
+const RE_CONTAGEM_INICIO = /^\s*\d+\s+/;        // "24 OVOS Frescos" → "OVOS Frescos"
+export function limparFormaGeral(nome) {
+  let s = String(nome || '');
+  s = s.replace(RE_TAMANHO, ' ').replace(RE_MULTI, ' ').replace(RE_CONTAGEM_INICIO, '');
+  s = s.replace(/\s*[-–·,&/]\s*$/, '').replace(/\s{2,}/g, ' ').trim();
+  // palavra TODA em maiúsculas (talão/etiqueta) → "Ovos"; siglas até 3 letras ficam (UHT, IGP, BIO)
+  s = s.split(' ').map((w) => (w.length > 3 && w === w.toUpperCase() && /[A-ZÀ-Ý]/.test(w)
+    ? w.charAt(0) + w.slice(1).toLowerCase() : w)).join(' ');
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+}
+
 // FRUTA E LEGUMES FRESCOS: na lista diz-se "ameixa" e "tomate"; a variedade (roxa, cacho, rocha…)
 // escolhe-se na loja (dono, 2026-12-16). Só se corta quando TODAS as outras palavras são variedade
 // conhecida: "Batata Doce", "Tomate Cherry" ou "Cenoura Ralada" são outro produto e ficam.
@@ -66,4 +80,19 @@ export function semDetalheNaLista(nome) {
 // natural): o preço é o desse produto, não o da variante mais barata (dono, 2026-12-20).
 export const pedeHabitual = (nome) => /^(requeij(ao|oes)|skyr|hamburguer(es)?|pao de forma|peito de frango|fiambre|azeite|mel)$/.test(semAcento(String(nome || '').trim()));
 // O nome como se MOSTRA na lista. O guardado fica inteiro (é com ele que se acha o preço); quem compara itens da lista usa este.
-export const nomeLista = (nome) => semDetalheNaLista(frescoGeral(String(nome || '')));
+// Além do detalhe, sai o que só repete ou só localiza (dono, 2026-12-22: "simplifica os nomes"): o tipo antes do nome próprio
+// ("Queijo Gouda" → "Gouda"), "sem pele", a região, e a gama em coisas que se pedem sempre do mesmo jeito (pasta de dentes…).
+// Tabela de juízo humano. Revisão: dono, 2026-12-22.
+const REPETE = [/^queijo (?=(?:mozz?arell?a|mucarela|mussarela|gouda|emmental|edam|cheddar|cottage|ricota|brie|feta|roquefort|gorgonzola|parmigiano|parmesao|grana|pecorino|provolone|scamorza|manchego|havarti|flamengo|stracciatella)\b)/,
+  /^iogurte (?=skyr\b)/, /^massa (?=(?:fusilli|penne|aletria|bucatini|conchiglie|gemelli|paccheri|spaghetti|tagliatelle|udon|cotovelos)\b)/, /^(?:gelado|sorvete) (?=(?:mini )?magnum\b)/];
+const ATE_AQUI = /^(?:vinho (?:tinto|branco|rose|do porto)|espumante|(?:pasta|escova) de dentes?|(?:desodorizante|desodorante)|sabonete(?: liquido)?|gel de banho|mini panett?one|panett?one|presunto serrano|salmao (?:de)?fumado|grana padano|parmigiano reggiano|saco (?:para |de |do )?lixo|sacos (?:de |do )?lixo)\b/;
+const SOBRA = /(?: (?:sem (?:pele|osso|caroco)(?: e sem (?:pele|osso))?|em vacuo|igp|dop|doc|da argentina|do cabo|noruega|3 folhas|2 folhas|4 folhas))+$/;
+function encurtar(nome) {
+  let s = nome; const b = () => semAcento(s); // semAcento não muda o comprimento de texto já composto (NFC)
+  for (const re of REPETE) { const m = re.exec(b()); if (m) s = s.slice(m[0].length); }
+  if (s !== nome && /^m(?:ozz?arella|ucarela|ussarela)/.test(b())) s = s.replace(/\b(fatiad|ralad|magr)o\b/gi, '$1a'); // o queijo fatiado, a muçarela fatiada
+  const m = ATE_AQUI.exec(b()); if (m) s = s.slice(0, m[0].length);
+  const f = SOBRA.exec(b()); if (f && f.index) s = s.slice(0, f.index);
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+export const nomeLista = (nome) => { const n = String(nome || '').normalize('NFC'); return encurtar(semDetalheNaLista(frescoGeral(limparFormaGeral(n) || n))); };

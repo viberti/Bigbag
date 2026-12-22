@@ -70,6 +70,8 @@ const STRINGS = {
     'talao.repetidoSub': '{loja}, {data} — você já tinha guardado',
     'talao.ver': 'Ver',
     'talao.dispensar': 'Dispensar aviso',
+    'talao.gratis': 'grátis',
+    'talao.identificar': 'Identificar {nome}',
     'talao.descontoCompra': 'Desconto da compra',
     'talao.descontoCompraSub': 'cupom ou cartão, não muda o preço dos produtos',
     'talao.conferir': 'Confira este talão',

@@ -354,7 +354,7 @@ function Shell({ nome, onSair, pais }) {
 }
 
 /* ── INÍCIO ──────────────────────────────────────────────────────────────── */
-// Visão "figuras": cada item da lista é um quadro com desenho e nome (Início e Lista).
+// Visão "figuras": quadros com desenho e nome curto (Início, Lista, talão). O desenho escolhe-se pelo nome COMPLETO.
 function Desenho({ nome, grupo }) {
   const [lado, corpo] = SVG[iconeDaLista(nome, grupo)];
   return <svg viewBox={`0 0 ${lado} ${lado}`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: corpo }} />;
@@ -396,7 +396,7 @@ function Home({ go, user, abrirConta }) {
             {n > 0 && !figuras && aVista.map((it) => <span className="pr-l" key={it.id}><em aria-hidden="true" />{nomeItem(it.nome)}</span>)}
             {!figuras && n > aVista.length && <span className="pr-l pr-mais">{t('inicio.listaMais', { n: n - aVista.length })}</span>}
             {n > 0 && figuras && <span className="pr-quadros">
-              {aVista.map((it) => <span className="pq" key={it.id} style={{ background: corDaSecao(it.grupo) }}><Desenho nome={nomeItem(it.nome)} grupo={it.grupo} /><b>{nomeItem(it.nome)}</b></span>)}
+              {aVista.map((it) => <span className="pq" key={it.id} style={{ background: corDaSecao(it.grupo) }}><Desenho nome={nomeTalao(it.nome)} grupo={it.grupo} /><b>{nomeItem(it.nome)}</b></span>)}
               {n > aVista.length && <span className="pq pq-mais"><b>{t('inicio.listaMais', { n: n - aVista.length })}</b></span>}
             </span>}
           </span>
@@ -737,7 +737,7 @@ function ItemFigura({ it, cor, onApanhar, onAbrir, riscaCor, destaque, innerRef 
   return (
     <div className={`fq ${riscaCor ? 'risca' : ''} ${destaque ? 'novo' : ''}`} ref={innerRef} style={{ background: riscaCor || corDaSecao(it.grupo) }}>
       <button className="fq-a" onClick={() => { if (!riscaCor && !it._otimista) onApanhar(it, true); }}>
-        {riscaCor ? <Ico name="check" size={42} stroke={3} color="#fff" /> : <Desenho nome={nome} grupo={it.grupo} />}
+        {riscaCor ? <Ico name="check" size={42} stroke={3} color="#fff" /> : <Desenho nome={nomeTalao(it.nome)} grupo={it.grupo} />}
         <b>{nome}</b>
         {it.la === null ? <small>{t('lista.nuncaLa')}</small> : promo ? <small className="promo"><LojaLogo nome={promo.loja} size={16} />{precoPromo(it, promo)}</small>
           : cupom ? <small className="promo">{cupomCurto(cupom)}</small> : preco && <small>{preco}</small>}
@@ -1069,7 +1069,7 @@ function Lista({ go, back, destaque, destaqueNome }) {
               <div className="sec boughtsec"><span>{t('lista.noCarrinho', { n: carrinho.length })}</span><button onClick={tirarRiscados}>{t('lista.tirarRiscados')}</button></div>
               {figuras ? <div className="fqs">{carrinho.map((it) => (
                 <button className="fq fq-a feito" key={it.id} onClick={() => apanhar(it, false)}>
-                  <Desenho nome={nomeItem(it.nome)} grupo={it.grupo} /><b>{nomeItem(it.nome)}</b>
+                  <Desenho nome={nomeTalao(it.nome)} grupo={it.grupo} /><b>{nomeItem(it.nome)}</b>
                   <span className="fq-ok" style={{ background: corDe(it.marcado_por) }}><Ico name="check" size={14} stroke={3.4} color="#fff" /></span>
                 </button>))}</div> : carrinho.map((it) => (
                 <ItemCarrinho key={it.id} it={it} cor={corDe(it.adicionado_por)} riscoCor={corDe(it.marcado_por)}
@@ -2124,11 +2124,15 @@ function ConferirTalao({ nota, onFeito }) {
 
 /* ── TALÃO (detalhe) ─────────────────────────────────────────────────────── */
 function Recibo({ go, back, id }) {
+  const figuras = useVisao() === 'figuras';
   const [d, setD] = useState(null);
   useEffect(() => { detalhesNota(id).then(setD).catch(() => setD({ erro: true })); }, [id]);
   const [feito, setFeito] = useState(false);
   const nota = d?.nota; const duvidosas = nota?.duvida?.linhas || [];
   const itens = agregarItensTalao((d?.itens || []).map((x) => (duvidosas.includes(x.id) ? { ...x, duvidoso: true } : x)));
+  // figuras: seções (cores) juntas, como na Lista; leitura duvidosa fica na ordem do papel, para comparar
+  const comSecao = figuras ? itens.map((p) => ({ ...p, grupo: p.grupo && p.grupo !== 'outros' ? p.grupo : grupoDeNome(p.produto) })) : itens;
+  const mostrados = figuras && !nota?.duvida ? agruparSec(comSecao).flatMap((g) => g.itens) : comSecao;
   // aberto ainda em acabamento: os nomes dos produtos vão chegando → atualiza até terminar
   const aConcluir = !!nota?.a_concluir;
   useEffect(() => {
@@ -2148,7 +2152,7 @@ function Recibo({ go, back, id }) {
             {aConcluir && <p className="empty" style={{ padding: '10px 0' }}>{t('talao.aConcluir')}</p>}
             {nota?.duvida && <ConferirTalao nota={nota} onFeito={() => { setFeito(true); detalhesNota(id).then(setD).catch(() => {}); }} />}
             {feito && !nota?.duvida && <p className="conf-ok" role="status">{t('talao.confirmado')}</p>}
-            {itens.map((p, i) => {
+            <div className={figuras ? 'fqs rec' : undefined}>{mostrados.map((p, i) => {
               const qtd = Number(p.quantidade) || 1; const linha = Number(p.preco) || 0; const unit = qtd ? linha / qtd : linha;
               const marca = limparMarca(p.marca); const fmt = formatoProduto(p);
               const sub = [fmt, qtd !== 1 ? `${qtd} × ${eur(unit)}` : null].filter(Boolean).join(' · ');
@@ -2156,6 +2160,19 @@ function Recibo({ go, back, id }) {
               // só pede câmara quem NÃO tem EAN e não é fresco (ex.: "PEITO FAMILIAR").
               const temFicha = !!p.ean || !!p.tem_dados || p.tipo_alimento === 'fresco';
               const identificar = () => go('scanner', { somente: ['codigo', 'produto'], itemId: p.id, nomeItem: p.produto }); // identifica a linha do talão (liga o EAN)
+              if (figuras) {
+                const nome = nomeItem(p.produto), desc = Number(p.desconto_direto) || 0;
+                return (
+                  <div className={`fq ${p.duvidoso ? 'duv' : ''}`} key={i} style={{ background: corDaSecao(p.grupo) }}>
+                    <button className="fq-a" onClick={() => (temFicha ? go('ficha', { ean: p.ean, sku_id: p.sku_id, nome: p.produto }) : identificar())}>
+                      <Desenho nome={nomeTalao(p.produto)} grupo={p.grupo} /><b>{nome}</b>
+                      <small className={linha === 0 || desc > 0 || p.is_clearance ? 'promo so' : ''}>{linha === 0 ? t('talao.gratis') : eur(linha)}{linha > 0 && desc > 0 && <s>{eur(linha + desc)}</s>}</small>
+                    </button>
+                    {qtd !== 1 && <span className="fq-q">{String(Math.round(qtd * 1000) / 1000).replace('.', ',')}×</span>}
+                    {!temFicha && <button className="fq-d" aria-label={t('talao.identificar', { nome })} onClick={identificar}><Ico name="camera" size={18} stroke={2.2} color="#fff" /></button>}
+                  </div>
+                );
+              }
               return (
                 <div className={`rec-item ${p.duvidoso ? 'duv' : ''}`} key={i} onClick={() => (temFicha ? go('ficha', { ean: p.ean, sku_id: p.sku_id, nome: p.produto }) : identificar())}>
                   <span className="ri-nm">
@@ -2173,9 +2190,9 @@ function Recibo({ go, back, id }) {
                   <span className="ri-p">{eur(linha)}</span>
                 </div>
               );
-            })}
+            })}</div>
             {Number(nota?.desconto_global) > 0 && (
-              <div className="rec-item" style={{ cursor: 'default' }}>
+              <div className="rec-item" style={{ cursor: 'default', marginTop: figuras ? 9 : 0 }}>
                 <span className="ri-nm">{t('talao.descontoCompra')}<small className="ri-sub">{t('talao.descontoCompraSub')}</small></span>
                 <span className="ri-p">−{eur(Number(nota.desconto_global))}</span>
               </div>
