@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { talaoDoSite } from '../src/ingest/lidlSite.js';
+import { distribuirDesconto } from '../src/ingest/reconcile.js';
 
 const base = { instante: '2026-01-05T10:20:44', numero: 'FS 000000001/000123', atcud: 'ABCDEFGH-000123' };
 const linhas = ['            EUR', 'MACA TESTE            1,00 B', '  0,500 kg x 2,00   EUR/kg', '   Promoção Lidl Plus      -0,20', '   Promoção     -0,10',
@@ -23,12 +24,11 @@ test('talão do site: soma errada, linha estranha, anulação ou cabeçalho em f
   assert.throws(() => talaoDoSite({ ...base, numero: null, total: 1, linhas: ['PAO 1,00 A'] }), /cabeçalho/);
 });
 
-test('cupom que paga quase a compra toda é desconto da compra; os de 10% ficam nas linhas', () => {
-  const t = (linhas, total) => talaoDoSite({ instante: '2024-01-02T10:00:00', numero: 'FS 1/2', total, linhas });
-  const g = t(['LEITE 10,00 B', 'Desconto Lidl Plus -9,80', 'ARROZ 5,00 B', 'Desconto Lidl Plus -4,90', 'MILHO 1,00 A', 'Desconto Lidl Plus -0,98'], 0.32);
-  assert.equal(g.desconto_global, 15.68);
-  assert.deepEqual(g.itens.map((i) => i.desconto_direto), [0, 0, 0]);
-  const p = t(['LEITE 10,00 B', 'Desconto Lidl Plus -1,00', 'ARROZ 5,00 B', 'Desconto Lidl Plus -0,50', 'MILHO 1,00 A', 'Desconto Lidl Plus -0,10'], 14.4);
-  assert.equal(p.desconto_global, 0);
-  assert.equal(p.itens[0].desconto_direto, 1);
+test('cupom que paga quase a compra toda é desconto da compra: os produtos ficam com o preço de prateleira', () => {
+  const d = talaoDoSite({ ...base, total: 0.42, linhas: ['LEITE 10,00 B', 'Desconto Lidl Plus -9,80', 'ARROZ 5,00 B', 'Desconto Lidl Plus -4,90',
+    'MILHO 1,00 A', 'Desconto Lidl Plus -0,98', 'BANANA 5,00 B', 'Desconto Lidl Plus -4,90'] });
+  const r = distribuirDesconto(d.itens, { descontoGlobal: 0, totalImpresso: d.total_impresso });
+  assert.deepEqual(r.itens.map((i) => i.preco_liquido), [10, 5, 1, 5]);
+  assert.equal(r.descontoGlobal, 20.58);
+  assert.ok(r.extracaoBate);
 });

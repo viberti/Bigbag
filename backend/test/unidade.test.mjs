@@ -54,3 +54,9 @@ test('sem sinal de peça cortada → mantém un do LLM (alface vendida à unidad
 test('fallback un quando não há formato nem LLM', () => {
   assert.equal(decidirUnidadeBase({}, extrairFormato('PRODUTO QUALQUER')), 'un');
 });
+
+test('linha pesada na balança é sempre €/kg, mesmo que a IA diga litro', () => {
+  const c = { nome_canonico: 'Ameixa', unidade_base: 'L' };
+  assert.equal(decidirUnidadeBase(c, extrairFormato('AMEIXA'), 'AMEIXA', true), 'kg');
+  assert.equal(decidirUnidadeBase(c, extrairFormato('AMEIXA'), 'AMEIXA'), 'L');
+});

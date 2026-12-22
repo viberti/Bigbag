@@ -23,7 +23,7 @@ if (process.argv.includes('--ultimos')) {
     const rotulo = `${t.instante} ${t.total}`;
     try {
       const d = talaoDoSite(t);
-      const rec = distribuirDesconto(d.itens, { descontoGlobal: d.desconto_global, totalImpresso: d.total_impresso });
+      const rec = distribuirDesconto(d.itens, { descontoGlobal: 0, totalImpresso: d.total_impresso });
       const inc = validarLinhas(d.itens);
       if (!rec.extracaoBate || inc.length) throw new Error('não reconcilia');
       const ja = await duplicadaPeloQr(pool, { nif: d.loja.nif, dia: d.data_compra.slice(0, 10), numero: d.numero_fatura, atcud: d.atcud, total: d.total_impresso });
@@ -34,7 +34,7 @@ if (process.argv.includes('--ultimos')) {
         preco_por_base: it.is_non_product ? null : precoPorBase({ preco_liquido: it.preco_liquido, quantidade: it.quantidade },
           extrairFormato([it.descricao_original, it.linha_peso].filter(Boolean).join(' '))),
       }));
-      const r = await persistirFatura(pool, { ...d, itens }, {
+      const r = await persistirFatura(pool, { ...d, itens, desconto_global: rec.descontoGlobal }, { // inclui o cupão que vinha espalhado pelas linhas
         metodo: null, origemCaptura: 'lidlplus', atcud: d.atcud, // sem foto nem IA na leitura
         totalReconciliado: rec.totalReconciliado, discrepancia: rec.discrepancia, extracaoJson: { origem: 'lidl.pt', ...d },
       });

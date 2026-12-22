@@ -111,13 +111,14 @@ export async function confirmarMesmoProduto(nomeA, nomeB, { model, timeoutMs } =
 const contextoCadeia = (cadeia, oque) => (cadeia
   ? `\nContexto: ${oque} de um talão do(a) ${cadeia} — usa as abreviaturas e marcas próprias dessa cadeia para desambiguar.` : '');
 
-function pistasDe(descricao, { pistaCatalogo, marcaDetetada } = {}) {
+function pistasDe(descricao, { pistaCatalogo, marcaDetetada, aPeso } = {}) {
   // Pistas DIRIGIDAS do dicionário de abreviaturas (curadas + minadas dos pares
   // validados): só as presentes NESTA descrição — ancoram o LLM e reduzem variantes.
   const exps = expansoesPara(descricao);
   let pistas = exps.length
     ? `\nPistas (dicionário aprendido das identificações reais): ${exps.map((e) => `${e.abrev}=${e.expansao}`).join(', ')}.`
     : '';
+  if (aPeso) pistas += '\nVendido A PESO na balança (€/kg): é o próprio alimento (fruta, legume, carne, peixe, queijo…), nunca um sumo, doce ou outro produto feito dele.';
   // Pista do MOTOR DE BUSCA interno (A2): o produto real provável no catálogo da
   // loja — ancora a expansão das abreviaturas no produto que de facto existe.
   if (pistaCatalogo?.nome) {
@@ -140,9 +141,9 @@ function arrumar(c, descricao) {
   };
 }
 
-export async function canonicalizar(descricao, { model, timeoutMs, cadeia, pistaCatalogo, marcaDetetada } = {}) {
+export async function canonicalizar(descricao, { model, timeoutMs, cadeia, pistaCatalogo, marcaDetetada, aPeso } = {}) {
   const ctx = contextoCadeia(cadeia, 'este item vem');
-  const pistas = pistasDe(descricao, { pistaCatalogo, marcaDetetada });
+  const pistas = pistasDe(descricao, { pistaCatalogo, marcaDetetada, aPeso });
   const pedir = () =>
     chatCompletion({
       messages: [{ role: 'user', content: `${PROMPT}${ctx}${pistas}\n\nDescrição: ${descricao}` }],

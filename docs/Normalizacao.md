@@ -623,3 +623,5 @@ barras e preço em todos os produtos. Corre a cada talão novo (`ligarCatalogoFa
 - **Desfazer:** `logs/ligacoes_catalogo.ndjson` guarda linha, código e €/kg anterior → `--desfazer=ficheiro`.
 - **Lista:** produto com código de fabricante conta-se por embalagem. O preço tem de vir do mesmo produto que decidiu isso
   (o "Pão" de forma não leva o preço do pãozinho).
+
+- **Item pesado na balança (2026-12-22):** a linha "0,532 kg x 2,99 EUR/kg" passa à IA como pista e fixa a unidade em kg. Só pelo nome, "AMEIXA" tinha virado "Sumo de Ameixa".

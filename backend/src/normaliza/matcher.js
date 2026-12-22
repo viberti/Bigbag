@@ -42,11 +42,11 @@ const PESADO_A_GRANEL = /\bpartid[oa]s?\b|\bmetades?\b|\bao\s*kg\b|\bgranel\b/i;
 // (DIOSPIRO 350G → 'un'). Volume → sempre L (seguro). Exceção: produtos
 // CONTADOS (ovos, cápsulas, sacos do lixo, sabonete — formato.js) são sempre 'un'. Sem peso/volume no
 // formato, usa a unidade do LLM (como antes). Pura → testável sem BD/LLM.
-export function decidirUnidadeBase(c, fmt, descRaw = '') {
+export function decidirUnidadeBase(c, fmt, descRaw = '', aPeso = false) {
   const temPesoVolume = fmt?.unidade_base === 'kg' || fmt?.unidade_base === 'L';
   if (comparaPorUnidade(c?.nome_canonico) || comparaPorUnidade(descRaw)) return 'un';
   if (temPesoVolume) return fmt.unidade_base;
-  if (PESADO_A_GRANEL.test(descRaw)) return 'kg'; // peça cortada/granel → vendida a peso
+  if (aPeso || PESADO_A_GRANEL.test(descRaw)) return 'kg'; // peça cortada/granel → vendida a peso
   return c?.unidade_base || fmt?.unidade_base || 'un';
 }
 
@@ -78,9 +78,9 @@ function fecharCanonico(c, { desc, marcaDet }) {
 
 // Parte LENTA e independente de resolverSku (catálogo + marca + LLM): não lê nem cria SKUs, por
 // isso pode correr em paralelo para vários itens do mesmo talão.
-export async function prepararCanonico(db, descRaw, { canonicalizar = canonicalizarLLM, cadeia } = {}) {
+export async function prepararCanonico(db, descRaw, { canonicalizar = canonicalizarLLM, cadeia, aPeso } = {}) {
   const p = await recolherPistas(db, descRaw, cadeia);
-  return fecharCanonico(await canonicalizar(p.desc, { cadeia, pistaCatalogo: p.pistaCatalogo, marcaDetetada: p.marcaDet?.marca }), p);
+  return fecharCanonico(await canonicalizar(p.desc, { cadeia, pistaCatalogo: p.pistaCatalogo, marcaDetetada: p.marcaDet?.marca, aPeso }), p);
 }
 
 const gravarAlias = (db, desc, sku_id, origem, confianca) => db.query(
@@ -89,7 +89,7 @@ const gravarAlias = (db, desc, sku_id, origem, confianca) => db.query(
 export async function resolverSku(
   db,
   descricaoOriginal,
-  { canonicalizar = canonicalizarLLM, confirmar = confirmarMesmoProduto, reconhecer = reconhecerNaCasa, limiarAuto = 0.85, limiarRevisao = 0.6, cadeia, preparado } = {},
+  { canonicalizar = canonicalizarLLM, confirmar = confirmarMesmoProduto, reconhecer = reconhecerNaCasa, limiarAuto = 0.85, limiarRevisao = 0.6, cadeia, preparado, aPeso } = {},
 ) {
   const descRaw = String(descricaoOriginal || '').trim();
   // Chave do alias = descrição LIMPA (sem qtd/peso/preço/IVA). Antes a chave era a
@@ -111,7 +111,7 @@ export async function resolverSku(
 
   // 2) canonicalizar (com contexto da cadeia + pista do motor de busca interno:
   // o produto real provável no catálogo — determinístico, ancora o LLM)
-  const { c, marcaDet } = preparado || await prepararCanonico(db, descRaw, { canonicalizar, cadeia });
+  const { c, marcaDet } = preparado || await prepararCanonico(db, descRaw, { canonicalizar, cadeia, aPeso });
   if (!c || (c.confianca != null && c.confianca < limiarRevisao)) {
     return { sku_id: null, via: 'revisao', canonical: c || null };
   }
@@ -135,7 +135,7 @@ export async function resolverSku(
   // Formato/peso extrai-se da linha CRUA (o peso é o sinal: "kg x1,056" etc.).
   const fmt = extrairFormato(descRaw);
   // peso variável (€/kg) não tem formato fixo
-  const unidade_base = decidirUnidadeBase(c, fmt, descRaw);
+  const unidade_base = decidirUnidadeBase(c, fmt, descRaw, aPeso);
   // o tamanho só vale na unidade do produto: 16 crepes não são 16 kg, um saco de 30 L não são 30 sacos
   const formato_valor = fmt.quantidadeKg != null ? null
     : fmt.unidade_base !== unidade_base && fmt.formato_valor > 1 ? 1 : fmt.formato_valor ?? null;
@@ -224,7 +224,8 @@ async function prepararNomesNovos(db, descricoes, opts) {
     const k = chave(d);
     if (!ja.has(normalizarNome(k)) && !porFazer.has(k)) porFazer.set(k, String(d).trim());
   }
-  const { reconhecer = reconhecerNaCasa, cadeia, canonicalizar = canonicalizarLLM } = opts;
+  const { reconhecer = reconhecerNaCasa, cadeia, canonicalizar = canonicalizarLLM, pesados = new Set() } = opts;
+  const aPeso = (k) => pesados.has(k);
   // quem traz o seu `canonicalizar` (testes) e não traz lote continua a ser perguntado nome a nome
   const lote = opts.canonicalizarLote || (opts.canonicalizar ? null : canonicalizarLoteLLM);
   const indice = reconhecer && porFazer.size ? await carregarIndice(db) : null;
@@ -236,14 +237,14 @@ async function prepararNomesNovos(db, descricoes, opts) {
     const lotes = Array.from({ length: Math.ceil(nomes.length / NOMES_POR_LOTE) }, (_, i) => nomes.slice(i * NOMES_POR_LOTE, (i + 1) * NOMES_POR_LOTE));
     await emParalelo(lotes, async (l) => {
       try {
-        const cs = await lote(l.map(({ p }) => ({ descricao: p.desc, pistaCatalogo: p.pistaCatalogo, marcaDetetada: p.marcaDet?.marca })), { cadeia });
+        const cs = await lote(l.map(({ k, p }) => ({ descricao: p.desc, pistaCatalogo: p.pistaCatalogo, marcaDetetada: p.marcaDet?.marca, aPeso: aPeso(k) })), { cadeia });
         l.forEach((n, i) => { n.c = cs[i]; });
       } catch (e) { console.warn('[matcher] lote de nomes falhou, pergunta um a um:', e.message); }
     });
   }
   await emParalelo(nomes, async ({ k, p, c }) => {
     try {
-      const pronto = fecharCanonico(c || await canonicalizar(p.desc, { cadeia, pistaCatalogo: p.pistaCatalogo, marcaDetetada: p.marcaDet?.marca }), p);
+      const pronto = fecharCanonico(c || await canonicalizar(p.desc, { cadeia, pistaCatalogo: p.pistaCatalogo, marcaDetetada: p.marcaDet?.marca, aPeso: aPeso(k) }), p);
       if (indice && pronto.c) pronto.casa = await reconhecer({ indice, desc: k, cadeia, nomeCanonico: pronto.c.nome_canonico }).catch(() => null);
       feitos.set(k, pronto);
     } catch { /* ver acima */ }
@@ -253,15 +254,18 @@ async function prepararNomesNovos(db, descricoes, opts) {
 
 export async function normalizarItensFatura(db, faturaId, opts = {}) {
   const [rows] = await db.query(
-    'SELECT DISTINCT descricao_original FROM item WHERE fatura_id = ? AND sku_id IS NULL AND is_non_product = FALSE',
+    `SELECT descricao_original, MAX(linha_peso REGEXP '[0-9] *kg *x *[0-9]') AS peso FROM item
+      WHERE fatura_id = ? AND sku_id IS NULL AND is_non_product = FALSE GROUP BY descricao_original`,
     [faturaId],
   );
   const cont = { novo: 0, match: 0, 'match-llm': 0, alias: 0, revisao: 0, erro: 0 };
-  const preparado = await prepararNomesNovos(db, rows.map((r) => r.descricao_original), opts)
+  // "AMEIXA" com "0,532 kg x 2,99" é fruta; só pelo nome a IA respondeu "Sumo de Ameixa" (2026-12-22)
+  const pesados = new Set(rows.filter((r) => Number(r.peso)).map((r) => limparDescricao(r.descricao_original.trim()) || r.descricao_original.trim()));
+  const preparado = await prepararNomesNovos(db, rows.map((r) => r.descricao_original), { ...opts, pesados })
     .catch(() => () => undefined);
-  for (const { descricao_original } of rows) {
+  for (const { descricao_original, peso } of rows) {
     try {
-      const r = await resolverSku(db, descricao_original, { ...opts, preparado: preparado(descricao_original) });
+      const r = await resolverSku(db, descricao_original, { ...opts, preparado: preparado(descricao_original), aPeso: Boolean(Number(peso)) });
       if (r.sku_id) {
         await db.query(
           'UPDATE item SET sku_id = ? WHERE fatura_id = ? AND descricao_original = ? AND sku_id IS NULL',
