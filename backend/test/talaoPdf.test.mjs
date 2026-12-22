@@ -124,6 +124,37 @@ test('Continente: quantidade na linha de baixo, poupança informativa, fim de va
   assert.equal(ler(CO.replace('18 X 0,86   15,48\n', '')).d, null);
 });
 
+test('Continente até 2024: outra empresa, NIF em linha própria, peso, vale de doação e saldo ganho', () => {
+  const { d } = ler(`
+CBD Teste
+Modelo Continente Hipermercados SA
+Rua Exemplo, 5 1000-001 Lisboa
+NIF: PT502011475
+Fatura Simplificada Original
+Nro: FS ABC008/000012 13/12/2024 15:44
+NIF: PT999999990
+IVA DESCRICAO VALOR
+Mercearia Doce:
+(C) BOLACHA TESTE 200G 0,65
+ACUMULA EM CARTAO 0,16
+Frutas e Legumes:
+(A) MANGA PALMER AVIAO
+0,400 X 3,99 1,60
+Brand Marketing:
+IS VALE BANCO ALIMENTAR 1 EURO 1,00
+Nao sujeito ou nao tributado
+TOTAL A PAGAR 3,25
+Cartao Credito 3,25
+%IVA Total Liq. IVA Total
+IS 1,00 0,00 1,00
+(A) 6,00% 1,51 0,09 1,60
+(C) 23,00% 0,53 0,12 0,65
+ATCUD:JABCDEF2-000012`);
+  assert.equal(d.loja.nif, '502011475'); assert.equal(d.nif_comprador, '999999990');
+  assert.deepEqual(d.itens.map((i) => [i.valor, i.peso_kg, i.is_non_product]), [[0.65, null, false], [1.6, 0.4, false], [1, null, true]]);
+  assert.deepEqual(fecha(d), [0.65, 1.6, 1]);
+});
+
 const ME = `
 **** 2ª VIA ****
 AV EXEMPLO, 5

@@ -19,7 +19,10 @@ const RE = {
   // Continente: "(A) SKYR 1,65" · nome sozinho e "3 X 1,69 5,07" na linha de baixo
   coItem: re(String.raw`\(([A-Z])\) (.+?) ${VAL}`),
   coNome: re(String.raw`\(([A-Z])\) (.+)`),
-  coQtd: re(String.raw`(\d+) X ${VAL} ${VAL}`),
+  coQtd: re(String.raw`(\d+(?:,\d{3})?) X ${VAL} ${VAL}`),
+  // vale de doação, fora do IVA: "IS VALE BANCO ALIMENTAR 1 EURO 1,00" (sem parênteses)
+  coVale: re(String.raw`(IS) (VALE .+?) ${VAL}`),
+  coIvaIs: re(String.raw`IS ${VAL} 0,00 ${VAL}`),
   coDesc: re(String.raw`(?:POUPANCA|DESCONTO DIRETO) ${VAL}`),
   coIva: re(String.raw`\(([A-Z])\) (\d+),\d{2}% ${VAL} ${VAL} ${VAL}`),
   // Mercadona: "3 HAMBÚRGUER 4,00 12,00 B" · "1 LARANJA" e "0,566 kg 1,85 €/kg 1,05 B" na linha de baixo
@@ -129,6 +132,11 @@ function continente(ls) {
     if (m) { pendente = m; continue; }
     m = RE.coDesc.exec(l);
     if (m) { exigir(itens.length, 'poupança sem produto'); itens.at(-1).desconto_direto += num(m[1]); continue; }
+    m = RE.coVale.exec(l);
+    if (m) { itens.push({ ...novoItem(m[2], m[3], m[1]), is_non_product: true }); continue; }
+    if (/^Nao sujeito ou nao tributado$/.test(l) && itens.at(-1)?.codigo === 'IS') continue;
+    // saldo ganho para a próxima compra: não mexe no preço desta nem entra no total de poupanças
+    if (re(`ACUMULA EM CARTAO ${VAL}`).test(l) && itens.length) continue;
     if (/^Aprox\. fim prazo validade$/.test(l)) { exigir(itens.length, 'validade sem produto'); itens.at(-1).is_clearance = true; continue; }
     exigir(/^\D+:$/.test(l), `linha desconhecida: ${l}`);
   }
@@ -140,14 +148,19 @@ function continente(ls) {
   exigir(cent(sub) - cent(cartao) === cent(total), 'subtotal − desconto ≠ a pagar');
   // aqui o preço da linha já é o final; a poupança é informativa e tem o seu próprio total
   exigir(soma(itens, (i) => i.desconto_direto) === cent(num(acha(resto, re(`Total de descontos e poupancas ${VAL}`))?.[1] ?? '0,00')), 'soma das poupanças não bate');
-  aplicarIva(itens, lerIva(resto, RE.coIva), { conferir: !cartao, liquido: (i) => i.valor });
+  const iva = lerIva(resto, RE.coIva);
+  const is = acha(resto, RE.coIvaIs);
+  if (is) iva.set('IS', { taxa: 0, total: num(is[2]) });
+  aplicarIva(itens, iva, { conferir: !cartao, liquido: (i) => i.valor });
   const doc = acha(ls, /^Nro: ?(F[ST] \S+\/\d+) (\d{2})\/(\d{2})\/(\d{4}) (\d{2}:\d{2})(?: ?\| ?NIF: ?(?:PT)?(\d{9}))?$/) || desisto('sem nº e data');
   const cli = ls.findIndex((l) => /^Cliente:/.test(l));
+  // até 2024 o NIF de quem compra vinha sozinho, logo abaixo do nº do documento
+  const abaixo = /^NIF: ?(?:PT)?(\d{9})$/.exec(ls[ls.indexOf(doc.input) + 1] || '');
   return {
-    loja: { cadeia: 'Continente', nome: ls[0], nif: nifDe(acha(ls, /^NIF: ?PT(\d{9})\|/)), localizacao: ls[2] },
+    loja: { cadeia: 'Continente', nome: ls[0], nif: nifDe(acha(ls.slice(0, 8), /^NIF: ?PT(\d{9})(?:\||$)/)), localizacao: ls[2] },
     numero_fatura: doc[1], data_compra: instante([0, doc[4], doc[3], doc[2], doc[5]]),
     subtotal: sub, desconto_global: cartao, total_impresso: total,
-    nif_comprador: doc[6] ?? (cli < 0 ? null : nifDe(acha(ls.slice(cli, cli + 3), /^NIF: ?(?:PT)?(\d{9})$/))), itens,
+    nif_comprador: doc[6] ?? abaixo?.[1] ?? (cli < 0 ? null : nifDe(acha(ls.slice(cli, cli + 3), /^NIF: ?(?:PT)?(\d{9})$/))), itens,
   };
 }
 
@@ -188,7 +201,7 @@ function mercadona(ls) {
 
 const LEITORES = [
   [/^Pingo Doce - Distribuição Alimentar/, pingoDoce],
-  [/^CONTINENTE HIPERMERCADOS/, continente],
+  [/^(MODELO )?CONTINENTE HIPERMERCADOS/i, continente], // as lojas Modelo e Bom Dia faturam por outra empresa
   [/^IRMÃDONA SUPERMERCADOS/, mercadona],
 ];
 
