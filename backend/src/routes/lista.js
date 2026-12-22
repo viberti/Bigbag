@@ -3,6 +3,7 @@
 // updates otimistas. Cada item guarda quem o adicionou e quem o riscou (cor do
 // membro na UI). Preços: melhor preço unitário das ÚLTIMAS 3 compras do produto
 // (e onde), + último preço no mercado selecionado (?mercado=) quando existe.
+import { fotosDaLista } from '../normaliza/fotosLista.js';
 import { umaVez } from '../listaOp.js';
 import { agruparFormas, chaveMarca, marcaIndiferente, marcarCompras } from '../marcaCompra.js';
 import { precosComparaveis } from '../precoVariantes.js';
@@ -956,6 +957,30 @@ listaRouter.get('/onde-ir', async (req, res) => {
   } catch (e) {
     console.error('[lista/onde-ir] erro:', e.message);
     res.status(500).json({ erro: 'Falha a comparar os mercados' });
+  }
+});
+
+// Foto de cada item, para o Início (normaliza/fotosLista.js): { fotos: { idDoItem: endereço } }.
+const _fotos = new Map(); // assinatura da lista → resposta
+listaRouter.get('/fotos', async (req, res) => {
+  try {
+    const pool = getPool(), lista = listaDe(req);
+    const [itens] = await pool.query("SELECT id, nome, ean, quantidade, unidade, qtd_medida, categoria, estado FROM lista_item WHERE lista = ? AND estado = 'ativo' ORDER BY criado_em, id", [lista]);
+    const [[mx]] = await pool.query(MAX_ITEM);
+    const chave = listaSig(itens, 'fotos', mx?.m, lista);
+    if (!_fotos.has(chave)) {
+      if (_fotos.size > 20) _fotos.clear();
+      const p = (async () => {
+        const skusPorItem = new Map();
+        await resolverItensLista(pool, itens, null, { pais: req.user?.pais, skusPorItem, leve: true });
+        return fotosDaLista(pool, itens, skusPorItem);
+      })();
+      _fotos.set(chave, p); p.catch(() => _fotos.delete(chave));
+    }
+    res.json({ fotos: await _fotos.get(chave) });
+  } catch (e) {
+    console.error('[lista/fotos] erro:', e.message);
+    res.status(500).json({ erro: 'Falha a carregar as fotos' });
   }
 });
 

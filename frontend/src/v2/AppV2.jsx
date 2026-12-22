@@ -5,6 +5,7 @@
 // NOTA (fase protótipo): copy PT-BR embutido como no handoff; passar por i18n depois.
 // ──────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import ImgAuth from '../ImgAuth.jsx';
 import { createPortal } from 'react-dom';
 import { norm as normCat, singularizar, grupoDeNome, seccaoLista } from '../../../backend/src/normaliza/categoria.js';
 import { parseDia } from '../../../backend/src/normaliza/dia.js';
@@ -14,7 +15,7 @@ import {
   listarHistoricoProduto, registarHistoricoProduto, infoProduto, analiseProduto,
   avaliacaoPersonalizada, alternativasProduto, compararProdutos, consultarProdutoNome, consultarProdutoEan,
   listarPerfis, ativarPerfil, carregarPerfil, salvarSaude, matchFoto, vozParaProduto, buscarProduto, identificarProduto,
-  promocoesCasa, ondeIrLista, adicionarListaLote, vozParaLista, autocompleteProduto,
+  promocoesCasa, fotosLista, ondeIrLista, adicionarListaLote, vozParaLista, autocompleteProduto,
   adotarPorNome, definirPais, sugestoesLista, carregarHabituais, variantesLista,
   sugerirReceitas, avaliarReceita, receitasGostei,
   importarReceitaUrl, listarReceitasImportadas, apagarReceitaImportada,
@@ -342,6 +343,15 @@ function Shell({ nome, onSair, pais }) {
 }
 
 /* ── INÍCIO ──────────────────────────────────────────────────────────────── */
+// TESTE do dono (2026-12-22): no Início a lista mostra a FOTO em vez do nome; a página da Lista não muda.
+// false → volta a mostrar os nomes. Sem fotos (sem rede, 1.ª vez) também mostra os nomes.
+const FOTOS_NO_INICIO = true;
+let _fotos = (() => { try { return JSON.parse(localStorage.getItem('bb_fotos_lista')) || null; } catch { return null; } })();
+// Um item da prancheta: a foto, ou o nome se não houver foto ou ela não abrir.
+function FotoItem({ nome, src }) {
+  const [falhou, setFalhou] = useState(false);
+  return <span className="pf-q">{src && !falhou ? <ImgAuth src={src} alt={nome} referrerPolicy="no-referrer" onError={() => setFalhou(true)} /> : <b>{nome}</b>}</span>;
+}
 let _promos = []; let _paradas = []; // última resposta: o cartão não pisca ao voltar ao Início
 // Cada parte do Início tem a forma do que é (dono, 2026-12-17: "são todos cards, fica monótono"):
 // a lista é uma prancheta, as promoções são etiquetas de preço, as compras são um talão.
@@ -349,16 +359,21 @@ function Home({ go, user, abrirConta }) {
   const [promos, setPromos] = useState(_promos);
   const [paradas, setParadas] = useState(_paradas);
   const [itens, setItens] = useState(null);
+  const [fotos, setFotos] = useState(_fotos);
   const [notas, setNotas] = useState(notasGuardadas); // a última conhecida aparece já
   useEffect(() => {
     obterLista().then((d) => setItens((d.itens || []).filter((i) => i.estado !== 'carrinho'))).catch(() => setItens(null));
     atualizarNotas().then(setNotas).catch(() => setNotas((ns) => ns || []));
+    if (FOTOS_NO_INICIO) fotosLista().then((f) => { _fotos = f; setFotos(f); try { localStorage.setItem('bb_fotos_lista', JSON.stringify(f)); } catch { /* sem espaço */ } }).catch(() => {});
     promocoesCasa().then((d) => { _promos = d.promocoes; _paradas = d.paradas; setPromos(_promos); setParadas(_paradas); }).catch(() => {});
   }, []);
   const n = itens?.length;
   // a lista fica com a altura que sobra do resto do Início (~430px; linha = 32px)
   const linhas = Math.max(6, Math.min(14, Math.floor((window.innerHeight - 430) / 32)));
   const aVista = n > linhas ? itens.slice(0, linhas - 1) : itens || []; // a última linha do papel diz quantos faltam
+  const comFotos = FOTOS_NO_INICIO && n > 0 && itens.some((i) => fotos?.[i.id]);
+  const cabem = 4 * Math.max(2, Math.min(5, Math.floor((window.innerHeight - 430) / 82))); // 4 por fila, fila = 82px
+  const quadros = n > cabem ? itens.slice(0, cabem - 1) : itens || []; // o último quadro diz quantos faltam
   // uma etiqueta por tipo de produto, só o que já vale hoje
   const etiquetas = promos.filter((p, i) => !p.comeca_depois && promos.findIndex((x) => !x.comeca_depois && x.compramos === p.compramos) === i).slice(0, 8);
   const verPromos = () => go('promocoes', { promos, paradas });
@@ -370,12 +385,15 @@ function Home({ go, user, abrirConta }) {
         <button className="prancheta" onClick={() => go('lista')}>
           <span className="pr-mola" aria-hidden="true" />
           <span className="pr-topo"><b>{t('inicio.lista')}</b>{n > 0 && <i>{n}</i>}</span>
-          <span className="pr-papel">
+          {comFotos ? <span className="pr-papel pr-fotos">
+            {quadros.map((it) => <FotoItem key={`${it.id}|${fotos[it.id] || ''}`} nome={nomeTalao(it.nome)} src={fotos[it.id]} />)}
+            {n > quadros.length && <span className="pf-q pf-mais"><b>+{n - quadros.length}</b></span>}
+          </span> : <span className="pr-papel">
             {n === 0 ? <span className="pr-vazia">{t('inicio.listaVazia')}</span>
               : aVista.map((it) => <span className="pr-l" key={it.id}><em aria-hidden="true" />{nomeTalao(it.nome)}</span>)}
             {n > aVista.length && <span className="pr-l pr-mais">{t('inicio.listaMais', { n: n - aVista.length })}</span>}
             {itens == null && <span className="pr-vazia">…</span>}
-          </span>
+          </span>}
         </button>
         <button className="pr-av" onClick={abrirConta} aria-label={t('mais.conta')}><span>{inicial(user)}</span></button>
         </div>

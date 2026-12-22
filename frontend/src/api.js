@@ -465,6 +465,12 @@ export async function promocoesCasa() {
   const { promocoes = [], paradas = [] } = await r.json(); // paradas = lojas sem leitura recente
   return { promocoes, paradas };
 }
+// Foto de cada item da lista, para o Início → { idDoItem: endereço } (item sem foto não vem).
+export async function fotosLista() {
+  const r = await call('/api/lista/fotos');
+  if (!r.ok) throw new Error(`fotos ${r.status}`);
+  return (await r.json()).fotos || {};
+}
 // Conselho: a que mercado ir com esta lista (talões da casa + promoções em vigor).
 export async function ondeIrLista() {
   const r = await call('/api/lista/onde-ir');
