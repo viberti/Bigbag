@@ -31,7 +31,7 @@ test('fruta e legumes: a variedade sai, outro produto fica', () => {
 });
 test('nome curto na lista: sai o detalhe, fica o que é outro produto', async () => {
   const { nomeLista } = await import('../src/normaliza/nomeLista.js');
-  for (const [a, b] of [['Hambúrguer da Vazia', 'Hambúrguer'], ['Croissant de Manteiga', 'Croissant'], ['Croissant Brioche', 'Croissant'], ['Croissant Folhado', 'Croissant'], ['Croissants', 'Croissant'], ['Leite Meio Gordo', 'Leite'], ['Leite UHT Magro', 'Leite'], ['Leite Desnatado', 'Leite'], ['Pão de Forma Integral', 'Pão de Forma'], ['Peito de Frango do Campo', 'Peito de Frango'], ['Carne Picada Bovina', 'Carne Picada'],
+  for (const [a, b] of [['Hambúrguer da Vazia', 'Hambúrguer'], ['Croissant de Manteiga', 'Croissant'], ['Croissant Brioche', 'Croissant'], ['Sobremesa Láctea Natural + Proteínas', 'Iogurte'], ['Croissant Folhado', 'Croissant'], ['Croissants', 'Croissant'], ['Leite Meio Gordo', 'Leite'], ['Leite UHT Magro', 'Leite'], ['Leite Desnatado', 'Leite'], ['Pão de Forma Integral', 'Pão de Forma'], ['Peito de Frango do Campo', 'Peito de Frango'], ['Carne Picada Bovina', 'Carne Picada'],
     ['Azeite Virgem Extra', 'Azeite'], ['Mel de Rosmaninho', 'Mel'], ['Iogurte Grego Natural', 'Iogurte Grego'], ['Fiambre de Perna', 'Fiambre'], ['Tomate Chucha', 'Tomate'], ['Ovos Classe M', 'Ovos'], ['Detergente concentrado', 'Detergente'],
     ['Queijo Mozzarella de Búfala', 'Mozzarella de Búfala'], ['Queijo Mozzarella Fatiado', 'Mozzarella Fatiada'], ['Iogurte Skyr de Morango', 'Skyr de Morango'], ['Sacos do Lixo 30 L', 'Sacos do Lixo'], ['Vinho Tinto Douro DOC', 'Vinho Tinto'], ['Lombos de Salmão sem Pele', 'Lombos de Salmão'], ['Papel Higiénico 3 Folhas', 'Papel Higiénico'], ['Massa Penne Rigati', 'Penne Rigati']])
     assert.equal(nomeLista(a), b);
@@ -42,7 +42,7 @@ test('nome curto na lista: sai o detalhe, fica o que é outro produto', async ()
 
 test('nomeQuadro: no quadro do talão fica só o produto, sem perder o que ele é', () => {
   for (const [a, b] of [['Queijo Ralado para Pizza Light', 'Queijo'], ['Queijo Gouda Fatiado', 'Queijo'], ['Queijo Mozzarella Fatiado', 'Mozzarella'],  ['Pão com Nozes de Trigo Sarraceno', 'Pão com Nozes'], ['Miolo de Amêndoa Laminada', 'Amêndoa'],
-    ['Sobremesa Láctea Natural + Proteínas', 'Sobremesa Láctea'], ['Chocolate Culinário 70%', 'Chocolate Culinário'], ['Coxas de Frango do Campo', 'Coxas de Frango'], ['Skyr Natural', 'Skyr']]) assert.equal(nomeQuadro(a), b);
+    ['Sobremesa Láctea Natural + Proteínas', 'Iogurte'], ['Chocolate Culinário 70%', 'Chocolate Culinário'], ['Coxas de Frango do Campo', 'Coxas de Frango'], ['Skyr Natural', 'Skyr']]) assert.equal(nomeQuadro(a), b);
   for (const n of ['Leite', 'Peito Familiar', 'Carne Picada', 'Saco para Lixo', 'Lima para Unhas', 'Sabonete Líquido', 'Água com Gás', 'Manteiga sem Sal', 'Café em Cápsulas', 'Cebola em Pó', 'Bolacha Maria', 'Feijão Preto', 'Queijo sem Lactose'])
     assert.equal(nomeQuadro(n), n);
 });

@@ -95,7 +95,10 @@ const REPETE = [/^queijo (?=(?:mozz?arell?a|mucarela|mussarela|gouda|emmental|ed
   /^iogurte (?=skyr\b)/, /^massa (?=(?:fusilli|penne|aletria|bucatini|conchiglie|gemelli|paccheri|spaghetti|tagliatelle|udon|cotovelos)\b)/, /^(?:gelado|sorvete) (?=(?:mini )?magnum\b)/];
 const ATE_AQUI = /^(?:vinho (?:tinto|branco|rose|do porto)|espumante|(?:pasta|escova) de dentes?|(?:desodorizante|desodorante)|sabonete(?: liquido)?|gel de banho|mini panett?one|panett?one|presunto serrano|salmao (?:de)?fumado|grana padano|parmigiano reggiano|saco (?:para |de |do )?lixo|sacos (?:de |do )?lixo)\b/;
 const SOBRA = /(?: (?:sem (?:pele|osso|caroco)(?: e sem (?:pele|osso))?|em vacuo|igp|dop|doc|da argentina|do cabo|noruega|3 folhas|2 folhas|4 folhas))+$/;
+// "sobremesa láctea natural + proteínas" é o nome legal; em casa é iogurte (dono, 2026-12-23). Só para mostrar: o preço é o do produto.
+const LEGAL_IOGURTE = /^sobremesas? lacteas?(?: (?:natural|com|de|\+|proteinas?))*$/;
 function encurtar(nome) {
+  if (LEGAL_IOGURTE.test(semAcento(nome))) return 'Iogurte';
   let s = nome; const b = () => semAcento(s); // semAcento não muda o comprimento de texto já composto (NFC)
   for (const re of REPETE) { const m = re.exec(b()); if (m) s = s.slice(m[0].length); }
   if (s !== nome && /^m(?:ozz?arella|ucarela|ussarela)/.test(b())) s = s.replace(/\b(fatiad|ralad|magr)o\b/gi, '$1a'); // o queijo fatiado, a muçarela fatiada

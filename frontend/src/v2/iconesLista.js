@@ -30,7 +30,7 @@ const FORTES = [
   ['pizza', 'pinsas?|pizzas?'], ['bolo', 'bolos?|tartes?|tortas?|panetones?|panettones?|muffins?|sobremesas?|pudi(m|ns)|gelatinas?'], ['biscoito', 'biscoitos?|bolachas?|cookies?|crackers?'], ['chocolate', 'pain au chocolat|brownies?|bombon|milka|torrao|chocolates?|cacau|nesquik|bombo(m|ns)|nutella'],
   ['sorvete', 'magnum|sorvetes?|gelados?|picoles?'], ['bala', 'balas?|gomas|rebucados?|pastilhas'], ['mel', 'mel'], ['pote', 'geleias?|compotas?|doce (extra )?de|marmeladas?|goiabadas?|maioneses?|pestos?|humm?us|tahin\\w*|creme de avelas?|especiarias'],
   // laticínios e ovos
-  ['iogurte', 'iogurtes?|skyr|skier|skir|oikos|yogurte?s?'], ['garrafaleite', 'kefir|milk ?shake|shakes?'], ['queijo', 'mucarelas?|queijos?|mozz?arell?as?|muss?arelas?|requeij\\w+|ricota|parmesao|cheddar|gouda|cottage|emmental|gorgonzola|feta|brie|mascarpone|burrata'],
+  ['iogurte', 'sobremesas? lacteas?|iogurtes?|skyr|skier|skir|oikos|yogurte?s?'], ['garrafaleite', 'kefir|milk ?shake|shakes?'], ['queijo', 'mucarelas?|queijos?|mozz?arell?as?|muss?arelas?|requeij\\w+|ricota|parmesao|cheddar|gouda|cottage|emmental|gorgonzola|feta|brie|mascarpone|burrata'],
   ['manteiga', 'manteigas?|margarinas?|banha'], ['ovos', 'ovos?|eggs?|claras?|gemas?'], ['leite', 'leites?'],
   // carne e peixe
   ['camarao', 'camar\\w+|gambas?|marisco|lulas?|polvo|mexilh\\w+|ameijoas?'], ['peixe', 'biqueir\\w+|filetes? de (peixe|panga)|peixes?|salmao|bacalhau|atum|sardinhas?|cavalas?|pescada|dourada|robalo|tilapia|trutas?|anchovas?|sushi|delicias do mar'],
