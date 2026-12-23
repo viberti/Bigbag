@@ -1,5 +1,6 @@
 // O NOME CURTO na lista. Puro: usado no servidor e nas apps.
 import { tipoCafe } from './detalheCompra.js';
+import { grupoGeral } from './gruposLista.js';
 
 // Parte PURA (testável): tira quantidades/tamanhos e normaliza MAIÚSCULAS de talão/etiqueta.
 const RE_TAMANHO = /\b\d+([.,]\d+)?\s*(x\s*\d+([.,]\d+)?\s*)?(kg|g|gr|grs|mg|ml|cl|dl|l|lt|lts|un|uni|unid|unidades|saquetas?|cápsulas?|capsulas?|doses?)\b\.?/gi;
@@ -60,8 +61,6 @@ const DETALHE = [
   // o que se põe no carrinho: hambúrguer DE FRANGO, manteiga SEM sal, carne DE PORCO, sal GROSSO.
   // leite: o de sempre (dono, 2026-12-23); sem lactose, com proteína, em pó, de coco ou condensado é outro pedido
   [/^leites?$/, 1, palavras('uht magro m/gordo m/magro meio gordo meio-gordo desnatado semidesnatado inteiro integral fresco pasteurizado de vaca'), () => 'Leite'],
-  // aqui em casa "queijo" é o gouda (dono, 2026-12-23), como "carne" é a bovina; os outros queijos dizem-se pelo nome
-  [/^gouda$/, 1, palavras('fatiado fatiada em fatias holandes jovem suave'), () => 'Queijo'], [/^queijo gouda$/, 2, palavras('fatiado em fatias holandes jovem suave'), () => 'Queijo'],
   // croissant de manteiga é o croissant de sempre (dono, 2026-12-23); com chocolate, integral ou mini é outro pedido
   [/^croissants?$/, 1, palavras('de com manteiga simples frances'), cabeca(1)],
   [/^hamburguer(es)?$/, 1, palavras('de da do vazia bovino bovina vaca novilho carne angus classico contrafile'), cabeca(1)],
@@ -85,6 +84,7 @@ export function semDetalheNaLista(nome) {
 }
 // Nestes o nome geral é só um jeito curto de escrever o que a casa compra sempre (requeijão = o de ovelha; skyr = o
 // natural; leite = o que mais se leva): o preço é o desse produto, não o da variante mais barata (dono, 2026-12-20).
+// aqui em casa "queijo", sem mais, é o gouda (dono, 2026-12-23), como "carne" é a bovina
 export const oQueProcura = (nome) => (/^queijos?$/i.test(String(nome || '').trim()) ? 'Queijo Gouda' : nome);
 export const pedeHabitual = (nome) => /^(requeij(ao|oes)|skyr|leite|queijo|hamburguer(es)?|pao de forma|peito de frango|fiambre|azeite|mel)$/.test(semAcento(String(nome || '').trim()));
 // O nome como se MOSTRA na lista. O guardado fica inteiro (é com ele que se acha o preço); quem compara itens da lista usa este.
@@ -113,7 +113,7 @@ const MASSAS = 'gnocchi|raviolis?|tagliatelle|spaghetti|esparguete|espaguete|pac
 const PEDIDO = [
   [/^((?:mini )?croissants?) (?:de manteiga|folhado|brioche|pequeno|simples|frances)\b(?!.*chocolate).*$/], [/^croissants? folhado com chocolate.*$/, 'Croissant de Chocolate'], [/^(croissants? de chocolate) .*$/],
   [/^(alcatra|maminha|picanha|fraldinha) (?:de )?(?:bovino|novilho|vaca).*$/], [/^bovino (fraldinha|maminha|alcatra|picanha)$/], [/^(bifes?) (?:de (?:novilho|bovino|vaca|vitela|vitelo)|extra tenro)$/],
-  [/^(?:queijo )?gouda\b.*$/, 'Queijo'], [/^(emmental|edam|flamengo|havarti|gorgonzola|provolone|pecorino|parmigiano|scamorza) .*$/], [/^(m(?:ozz?arell?a|ucarela|ussarela)) (?:fatiad[ao]|light|magr[ao])$/],
+  [/^(?:parmigiano|grana padano|parmesao)\b.*$/, 'Parmesão'], [/^(gouda|emmental|edam|flamengo|havarti|gorgonzola|provolone|pecorino|scamorza) .*$/], [/^(m(?:ozz?arell?a|ucarela|ussarela)) (?:fatiad[ao]|light|magr[ao])$/],
   [/^queijo fresco (quark)$/], [/^(queijo (?:de cabra|de ovelha|fresco|creme)) (?:mini|light|magro|barrado|amanteigado)$/],
   [/^leite (?:achocolatado|com aroma a chocolate|com cacau)$/, 'Achocolatado'], [/^(achocolatado) .*$/], [/^(iogurte grego) (?:natural )?(?:ligeiro|light)$/],
   [/^(atum|cavala|sardinhas?) (?:em|ao) .*$/], [/^filetes? de (atum|anchovas?|pescada|panga)\b.*$/], [/^(?:lombos?|medalh(?:ao|oes)|postas?) de (salmao|bacalhau)$/], [/^(bacalhau) em postas$/],
@@ -162,6 +162,7 @@ const FIM_SOLTO = /^(de|do|da|dos|das|fps|no\.?)$/;
 // "Leite Magro com Proteínas" → "Leite com Proteínas": a gordura sai, o que o distingue fica
 const leiteCom = (s) => s.replace(/^(leite)(?: uht)?(?: (?:magro|meio[ -]gordo|desnatado|semidesnatado|inteiro|integral))(?= (?:com|sem) )/i, '$1');
 export function nomeQuadro(nome) {
+  if (grupoGeral(nome) === 'queijo') return 'Queijo'; // na lista quem os junta é a tela (gruposLista.js)
   const inteiro = leiteCom(nomeLista(nome)), curto = pedidoCurto(inteiro); if (curto !== inteiro) return curto;
   let s = inteiro; const pre = PREFIXO.exec(semAcento(s)); if (pre) s = s.slice(pre[0].length);
   let toks = s.replace(/ (?:do campo|da avo|da avó)\b.*$/i, '').split(/\s+/); const t = () => toks.map(semAcento);

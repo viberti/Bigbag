@@ -41,28 +41,27 @@ test('nome curto na lista: sai o detalhe, fica o que é outro produto', async ()
 });
 
 test('nomeQuadro: no quadro do talão fica só o produto, sem perder o que ele é', () => {
-  for (const [a, b] of [['Queijo Ralado para Pizza Light', 'Queijo Ralado'], ['Pão com Nozes de Trigo Sarraceno', 'Pão com Nozes'], ['Miolo de Amêndoa Laminada', 'Amêndoa'],
+  for (const [a, b] of [['Queijo Ralado para Pizza Light', 'Queijo'], ['Queijo Gouda Fatiado', 'Queijo'], ['Queijo Mozzarella Fatiado', 'Mozzarella'],  ['Pão com Nozes de Trigo Sarraceno', 'Pão com Nozes'], ['Miolo de Amêndoa Laminada', 'Amêndoa'],
     ['Sobremesa Láctea Natural + Proteínas', 'Sobremesa Láctea'], ['Chocolate Culinário 70%', 'Chocolate Culinário'], ['Coxas de Frango do Campo', 'Coxas de Frango'], ['Skyr Natural', 'Skyr']]) assert.equal(nomeQuadro(a), b);
-  for (const n of ['Leite', 'Peito Familiar', 'Carne Picada', 'Saco para Lixo', 'Lima para Unhas', 'Sabonete Líquido', 'Água com Gás', 'Manteiga sem Sal', 'Café em Cápsulas', 'Cebola em Pó', 'Bolacha Maria', 'Feijão Preto', 'Queijo de Cabra'])
+  for (const n of ['Leite', 'Peito Familiar', 'Carne Picada', 'Saco para Lixo', 'Lima para Unhas', 'Sabonete Líquido', 'Água com Gás', 'Manteiga sem Sal', 'Café em Cápsulas', 'Cebola em Pó', 'Bolacha Maria', 'Feijão Preto', 'Queijo sem Lactose'])
     assert.equal(nomeQuadro(n), n);
 });
 
 test('o pedido em uma ou duas palavras, na lista e no talão; o que muda a escolha fica', () => {
-  for (const [a, b] of [['Alcatra de Bovino', 'Alcatra'], ['Bovino Fraldinha', 'Fraldinha'], ['Queijo Gouda Fatiado', 'Queijo'], ['Queijo Gouda Velho', 'Queijo'], ['Queijo Edam Fatiado', 'Edam'], ['Atum em Azeite', 'Atum'], ['Lombos de Salmão sem Pele', 'Salmão'],
+  for (const [a, b] of [['Alcatra de Bovino', 'Alcatra'], ['Bovino Fraldinha', 'Fraldinha'], ['Queijo Parmigiano Reggiano', 'Parmesão'], ['Grana Padano', 'Parmesão'], ['Atum em Azeite', 'Atum'], ['Lombos de Salmão sem Pele', 'Salmão'],
     ['Tortilhas de Trigo', 'Tortilhas'], ['Noz em Pedaços', 'Noz'], ['Salada Gourmet', 'Salada'], ['Mini Croissant de Manteiga', 'Mini Croissant'], ['Croissant Folhado com Chocolate', 'Croissant de Chocolate'], ['Leite com Aroma a Chocolate', 'Achocolatado'],
     ['Bombons de Chocolate Amargo', 'Bombons'], ['Pão de Hambúrguer Brioche', 'Pão de Hambúrguer'], ['Leite Magro sem Lactose', 'Leite sem Lactose']])
     assert.deepEqual([nomeNaLista(a), nomeQuadro(a)], [b, b]);
   for (const [a, l, q] of [['Queijo Mozzarella Light', 'Mozzarella Light', 'Mozzarella'], ['Iogurte Grego Natural Ligeiro', 'Iogurte Grego Light', 'Iogurte Grego'], ['Ketchup Zero', 'Ketchup Zero', 'Ketchup']])
     assert.deepEqual([nomeNaLista(a), nomeQuadro(a)], [l, q]);
-  for (const n of ['Peito de Frango', 'Bife de Frango', 'Bife de Alcatra', 'Mozzarella de Búfala', 'Skyr de Morango', 'Salada de Frutas', 'Batata Doce', 'Feijão Preto', 'Cerveja sem Álcool', 'Queijo de Cabra', 'Gelado sem Lactose', 'Arroz Basmati', 'Coco Ralado', 'Sabonete Líquido', 'Filme Plástico', 'Caderneta'])
+  for (const n of ['Peito de Frango', 'Bife de Frango', 'Bife de Alcatra', 'Mozzarella de Búfala', 'Skyr de Morango', 'Salada de Frutas', 'Batata Doce', 'Feijão Preto', 'Cerveja sem Álcool', 'Gelado sem Lactose', 'Arroz Basmati', 'Coco Ralado', 'Sabonete Líquido', 'Filme Plástico', 'Caderneta'])
     assert.equal(nomeNaLista(n), n);
 });
 
-test('"queijo" é o gouda: o mesmo pedido, com o preço dele, e o talão risca-o', async () => {
+test('"queijo" é o gouda no preço, e o talão risca-o', async () => {
   const { nomeLista, oQueProcura, pedeHabitual } = await import('../src/normaliza/nomeLista.js');
   const { skusDoNome } = await import('../src/routes/lista.js'); const { casaNomeLista } = await import('../src/ingest/reconciliarLista.js');
-  for (const n of ['Queijo Gouda Fatiado', 'Queijo Gouda Holandês', 'Gouda', 'Queijo']) assert.equal(nomeLista(n), 'Queijo');
-  for (const n of ['Queijo Fresco', 'Queijo de Cabra', 'Queijo Minas']) assert.equal(nomeLista(n), n);
+  for (const n of ['Queijo', 'Queijo Fresco', 'Queijo de Cabra', 'Queijo Minas']) assert.equal(nomeLista(n), n);
   const skus = ['Queijo Mozzarella de Búfala', 'Queijo Gouda Fatiado', 'Queijo Fresco'].map((nome_canonico, id) => ({ id, nome_canonico, nome_simplificado: null, grupo: 'lacticinios' }));
   assert.deepEqual(skusDoNome(oQueProcura('Queijo'), skus).map((s) => s.id), [1]);
   assert.ok(pedeHabitual('Queijo') && casaNomeLista('Queijo', ['Queijo Gouda Fatiado']) && oQueProcura('Queijo Fresco') === 'Queijo Fresco');

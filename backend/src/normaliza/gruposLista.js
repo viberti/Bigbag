@@ -1,12 +1,13 @@
 // CARNE e FRUTA na lista são um pedido só (dono, 2026-12-23): "qualquer carne vira 'carne'; se tocar, escolho qual é; se não tocar, é só
 // 'carne'". Em casa "carne" é bovina: frango, porco, peru e cordeiro continuam à parte. "Fruta" junta todas as frutas, menos a banana.
+// QUEIJO também (dono, 2026-12-23): "muçarela pode continuar, parmesão também, os demais viram queijo". Sem escolha, "queijo" é o gouda.
 // Os itens guardados não mudam ("Alcatra", "Maçã" têm o seu preço e o talão risca-os); é a tela que os mostra num quadro só. O item geral
 // ("Carne", sem corte) fica sem preço: depende do que se escolher na loja. Puro: servidor e app.
 // Tabelas de juízo humano. Revisão: dono, 2026-12-23. Ficam de fora de propósito: hambúrguer (a casa pede-o pelo nome), carne moída que
 // não diz ser bovina (a do Continente é de porco), fruta seca, congelada ou em calda.
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 const BOV = '(?:bovin[oa]s?|vaca|boi|novilh[oa]|vitel[oa]|vitelao|angus)';
-const GERAL = { carne: new RegExp(`^carnes?(?: (?:de )?${BOV})?$`), fruta: /^frutas?(?: (?:fresca|da epoca|variada)s?)?$/ };
+const GERAL = { carne: new RegExp(`^carnes?(?: (?:de )?${BOV})?$`), fruta: /^frutas?(?: (?:fresca|da epoca|variada)s?)?$/, queijo: /^queijos?$/ };
 
 const NAO_CARNE = /\b(?:porco|porca|suin[oa]|leitao|frangos?|peru|pato|borrego|cordeiro|cabrito|coelho|cavalo|atum|salmao|peixe|mista|hamburguer(?:es)?|burger|almondegas?|salsichas?|croquetes?|soja|seitan|tofu|vegetal|vegetarian[oa]|vegan[oa]?|panad[oa]s?|recheio|caldo|molho|sopa|tempero|pao|pizza|seca|fumad[oa]s?|curad[oa]s?|cozid[oa]s?|enlatad[oa]s?|lata|bolognesa|racao|caes|caos|gatos?)\b/;
 // a 1.ª palavra já diz que é carne de boi
@@ -18,19 +19,26 @@ const RE_BOV = new RegExp(`\\b${BOV}\\b`);
 const FRUTAS = /^(?:macas?|peras?|laranjas?|tangerinas?|clementinas?|mandarinas?|toranjas?|lim(?:ao|oes)|limas?|uvas?|morangos?|mirtilos?|framboesas?|amoras?|groselhas?|pessegos?|paraguaios?|nectarinas?|ameixas?|cerejas?|alperces?|damascos?|kiwis?|mangas?|abacaxis?|ananas|mel(?:ao|oes)|meloas?|melancias?|papaias?|mamao|mamoes|maracujas?|figos?|romas?|diospiros?|caquis?|lichias?|physalis|goiabas?|pitaias?|pitayas?|nesperas?|marmelos?|anonas?|carambolas?|abacates?|frutos (?:vermelhos|do bosque)|salada de frutas?)\b/;
 const NAO_FRUTA = /\b(?:sec[oa]s?|passas?|desidratad[oa]s?|liofilizad[oa]s?|congelad[oa]s?|calda|cristalizad[oa]s?|chips|snacks?|sumo|suco|nectar|polpa|pure|doce de|compota|geleia|iogurte|gelado|sorvete|cha|infusao|barras?|bolo|tarte|torta|gelatina|xarope|licor|vinagre|aroma|sabor|gas|pele de|cobertura|chocolate|lata|confitad[oa]s?|unhas|banana)\b/;
 
-// → 'carne' | 'fruta' | null
+const QUEIJOS = /^(?:queij(?:os?|inhos?)|gouda|edam|emmental|flamengo|brie|camembert|cheddar|feta|roquefort|gorgonzola|provolone|pecorino|manchego|havarti|scamorza|gruyere)\b/;
+// muçarela e parmesão (e o grana padano, que faz de parmesão) ficam pelo nome; cottage, ricota, burrata, mascarpone e requeijão não são "queijo" no pedido
+const NAO_QUEIJO = /\b(?:mozz?arell?a|mu(?:c|ss)arela|parmesao|parmigiano|grana|cottage|ricott?a|burrata|mascarpone|stracciatella|requeijao|sem lactose|vegan[oa]?|vegetal)\b/;
+
+// → 'carne' | 'fruta' | 'queijo' | null
 export function grupoGeral(nome) {
   const n = norm(nome);
   if (GERAL.carne.test(n)) return 'carne';
   if (GERAL.fruta.test(n)) return 'fruta';
+  if (QUEIJOS.test(n)) return NAO_QUEIJO.test(n) ? null : 'queijo';
   if (!NAO_CARNE.test(n) && (CORTE_BOI.test(n) || (CORTE.test(n) && RE_BOV.test(n)))) return 'carne';
   return FRUTAS.test(n) && !NAO_FRUTA.test(n) ? 'fruta' : null;
 }
-export const NOME_GERAL = { carne: 'Carne', fruta: 'Fruta' };
-const SECAO = { carne: 'carne', fruta: 'frutas' };
+export const NOME_GERAL = { carne: 'Carne', fruta: 'Fruta', queijo: 'Queijo' };
+const SECAO = { carne: 'carne', fruta: 'frutas', queijo: 'lacticinios' };
 // o item é o pedido geral, sem corte nem fruta escolhida? → 'carne' | 'fruta' | null
 export const pedidoGeral = (nome) => { const n = norm(nome); return Object.keys(GERAL).find((g) => GERAL[g].test(n)) || null; };
 export const secaoGeral = (g) => SECAO[g];
+// "Carne" e "Fruta" não têm preço antes de se escolher; "Queijo" tem, o do gouda
+export const geralSemPreco = (nome) => { const g = pedidoGeral(nome); return g === 'queijo' ? null : g; };
 
 // Os itens da lista como se veem: carne e fruta num quadro cada, no lugar do primeiro. `itens` = os verdadeiros; `escolhidos` = os que
 // dizem qual é (o "Carne" sozinho não conta). Com um só, herda-lhe a quantidade.

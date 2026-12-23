@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { grupoGeral, juntarGerais, pedidoGeral } from '../src/normaliza/gruposLista.js';
+import { geralSemPreco, grupoGeral, juntarGerais, pedidoGeral } from '../src/normaliza/gruposLista.js';
 import { casaNomeLista } from '../src/ingest/reconciliarLista.js';
 import { nomeLista } from '../src/normaliza/nomeLista.js';
 import { gruposParaMontar } from '../../frontend/src/v2/montarLista.js';
@@ -9,13 +9,20 @@ import { deveEstarAcabando, ehHabitual } from '../src/normaliza/ritmoCompra.js';
 test('carne = bovina, de qualquer corte', () => {
   for (const n of ['Carne', 'carnes', 'Carne bovina', 'Alcatra de Bovino', 'Bife Extra Tenro', 'Bife de Novilho', 'Maminha da América do Sul', 'Picanha', 'Fraldinha', 'Contrafilé', 'Filé mignon', 'Bife da Vazia',
     'Lombo de Novilho', 'Carne Picada Bovina', 'Carne para Estufar', 'Vitela Pá e Acém']) assert.equal(grupoGeral(n), 'carne', n);
-  for (const n of ['Hambúrguer de Bovino', 'Bife de Frango', 'Bife de Peru', 'Carne de Porco', 'Carne Moída', 'Carne Picada de Porco', 'Lombo de Porco', 'Lombo', 'Preparado de Carne Mista', 'Queijo de Vaca', 'Leite de Vaca',
+  for (const n of ['Hambúrguer de Bovino', 'Bife de Frango', 'Bife de Peru', 'Carne de Porco', 'Carne Moída', 'Carne Picada de Porco', 'Lombo de Porco', 'Lombo', 'Preparado de Carne Mista', 'Leite de Vaca',
     'Bife de Atum', 'Bife de Soja', 'Almôndegas de Vaca', 'Caldo de Carne', 'Gran Tortello de Carne', 'Borrego', 'Molho de Carne']) assert.equal(grupoGeral(n), null, n);
 });
 test('fruta = todas menos a banana; seca, congelada, sumo e limpeza não', () => {
   for (const n of ['Fruta', 'frutas', 'Maçã Gala', 'Pêra', 'Uva Branca Sem Grainha', 'Limão', 'Abacate', 'Ananás', 'Abacaxi', 'Morangos', 'Dióspiro', 'Caqui', 'Melões']) assert.equal(grupoGeral(n), 'fruta', n);
   for (const n of ['Banana', 'Bananas da Madeira', 'Maçã Desidratada', 'Figo Seco', 'Uva Passa', 'Morangos Congelados', 'Sumo de Laranja', 'Doce de Figo', 'Tomate', 'Lima para Unhas', 'Lima Limão Lata', 'Iogurte de Morango', 'Frutos Secos', 'Marmelada'])
     assert.equal(grupoGeral(n), null, n);
+});
+test('queijo = todos menos muçarela e parmesão', () => {
+  for (const n of ['Queijo', 'Queijo Gouda Fatiado', 'Gouda', 'Edam', 'Flamengo Light', 'Queijo de Cabra', 'Queijo Minas', 'Queijo Fresco', 'Brie', 'Queijo para Sandes']) assert.equal(grupoGeral(n), 'queijo', n);
+  for (const n of ['Queijo Mozzarella', 'Muçarela Ralada', 'Mussarela', 'Parmesão', 'Queijo Parmesão Ralado', 'Queijo Parmigiano Reggiano', 'Queijo Grana Padano', 'Queijo Cottage', 'Requeijão', 'Pão de Queijo', 'Queijo sem Lactose']) assert.equal(grupoGeral(n), null, n);
+  assert.deepEqual(juntarGerais([{ id: 1, nome: 'Gouda', estado: 'ativo' }, { id: 2, nome: 'Muçarela' }, { id: 3, nome: 'Queijo Minas', estado: 'ativo' }]).map((x) => x.nome), ['Queijo', 'Muçarela']);
+  assert.ok(casaNomeLista('Queijo', ['Queijo Edam Fatiado']) && !casaNomeLista('Queijo', ['Queijo Mozzarella']));
+  assert.deepEqual(['Queijo', 'Carne'].map(geralSemPreco), [null, 'carne']);
 });
 test('só o pedido sem corte é o geral', () => {
   assert.deepEqual(['Carne', 'Carne de vaca', 'Fruta', 'Alcatra', 'Maçã', 'Carne de porco'].map(pedidoGeral), ['carne', 'carne', 'fruta', null, null, null]);
@@ -34,7 +41,7 @@ test('o talão risca "Carne" com carne bovina e "Fruta" com fruta que não seja 
 test('montar: um só quadro "Carne" e um "Fruta", sempre presentes, marcados pelo corte que está na lista', () => {
   const gs = gruposParaMontar({ chave: (n) => n.toLowerCase(), sugestoes: [{ nome: 'Alcatra', quantidade: 3 }], habituais: [{ produto: 'Leite' }, { produto: 'Maçã' }, { produto: 'Maminha' }, { produto: 'Uva' }, { produto: 'Banana' }],
     itens: [{ id: 1, nome: 'Maminha', estado: 'ativo' }, { id: 2, nome: 'Maçã', estado: 'carrinho' }] });
-  assert.deepEqual(gs.map((g) => [g.id, g.produtos.map((p) => p.nome)]), [['acabando', ['Carne']], ['mais', ['Fruta', 'Leite', 'Banana']]]);
+  assert.deepEqual(gs.map((g) => [g.id, g.produtos.map((p) => p.nome)]), [['acabando', ['Carne']], ['mais', ['Fruta', 'Queijo', 'Leite', 'Banana']]]);
   assert.deepEqual([gs[0].produtos[0].quantidade, gs[0].produtos[0].ativos.map((x) => x.id), gs[1].produtos[0].noCarrinho], [1, [1], false]);
 });
 

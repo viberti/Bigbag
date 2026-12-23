@@ -35,7 +35,7 @@ import { limparMarca, nomeTalao, nomeItem, nomeCurto, nomesDaLista, formatoProdu
 import { setMoeda as setMoedaLista, agruparSec, fmtMedida, fmtTamanho, qtdTxt, precoLista, SEM_PRECO, promoPartes, cupomCurto, cupomQuando } from '../listaFormato.js';
 import { lerLista, lerMudancas, listaGuardada, marcarMudanca, comOid, mudar, juntar as juntarFila, novoTmp, despachar, repor } from './listaFila.js';
 import { gruposParaMontar } from './montarLista.js';
-import { NOME_GERAL, grupoGeral, juntarGerais, pedidoGeral, secaoGeral } from '../../../backend/src/normaliza/gruposLista.js';
+import { NOME_GERAL, grupoGeral, juntarGerais, geralSemPreco, pedidoGeral, secaoGeral } from '../../../backend/src/normaliza/gruposLista.js';
 import { useTelaAcesa } from './telaAcesa.js';
 import { aplicar } from '../lista/estado.js';
 import { lerMercado, gravarMercado } from './mercadoDoDia.js';
@@ -845,7 +845,7 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
     // não-peso → PREÇO DO PACOTE pago (preco_pago) × quantidade; €/base só p/ peso (coerente c/ precoLista)
     return a + (Number(b.preco_pago ?? b.preco_mercado ?? b.melhor_preco ?? b.preco_ref) || 0) * (b.quantidade || 1);
   }, 0);
-  const semPrecoLa = ativos.filter((i) => !i._otimista && !pedidoGeral(i.nome) && !precoOuNada(i)).length;
+  const semPrecoLa = ativos.filter((i) => !i._otimista && !geralSemPreco(i.nome) && !precoOuNada(i)).length;
   // Adicionar: numa só ida quando há rede e nada pendente (o /lote devolve a lista já com preços);
   // senão entra na fila offline e aparece na mesma.
   async function juntarNaLista(lista) {
