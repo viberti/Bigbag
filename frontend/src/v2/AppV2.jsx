@@ -739,7 +739,7 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
   useVoltarFecha(() => setMontando(false), montando);
   // NO MERCADO: começa sozinho no primeiro produto marcado neste telefone; sai-se com a seta, "Terminei" ou o voltar do celular
   const [comprando, setComprando] = useState(false);
-  const [painel, setPainel] = useState(null);       // 'carrinho' | 'fim'
+  const [painel, setPainel] = useState(null);       // 'fim'
   const [aberto, setAberto] = useState(null);       // id do produto com os detalhes abertos
   const [desfazer, setDesfazer] = useState(null);   // { txt, itens } — 6 s para voltar atrás; { fica, marcado } = até marcar o próximo
   useEffect(() => { if (!desfazer || desfazer.fica) return undefined; const id = setTimeout(() => setDesfazer(null), 6000); return () => clearTimeout(id); }, [desfazer]);
@@ -985,6 +985,7 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
   useVoltarFecha(sairDoMercado, noMercado);
   useTelaAcesa(comprando && carrinho.length > 0);
   useEffect(() => { if (comprando && !carrinho.length && !Object.keys(picando).length) setComprando(false); }, [comprando, carrinho.length, picando]); // carrinho vazio de novo
+  const apanhados = carrinho.filter((i) => !picando[i.id]); // já arrumados no fim da lista
   const aVista = (itens || []).filter((i) => i.estado !== 'carrinho' || picando[i.id]);
   const nomes = nomesDaLista(itens);
   // CARNE e FRUTA num quadro só (gruposLista.js); o que já se escolheu lê-se por baixo. O que se conta é o que se vê.
@@ -1002,8 +1003,7 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
       {montando ? <div className="ctop"><div className="hi"><b>{t('montar.titulo')}</b></div><button className="pronto" onClick={() => setMontando(false)}>{t('montar.pronto')}{nFalta > 0 && ` · ${nFalta}`}</button></div>
         : noMercado ? (<>
           <div className="ctop mtop"><button className="bk" aria-label={t('mercado.sair')} onClick={sairDoMercado}><Ico name="back" size={24} stroke={2.2} /></button>
-            <div className="hi"><b aria-live="polite">{ativos.length ? t(nFalta === 1 ? 'mercado.falta1' : 'mercado.faltam', { n: nFalta }) : t('mercado.tudo')}</b>
-              <button className="mcar" onClick={() => setPainel('carrinho')}><Ico name="check" size={16} stroke={3} />{t('lista.noCarrinho', { n: carrinho.length })}<Ico name="chevron" size={14} stroke={2.8} /></button></div>
+            <div className="hi"><b aria-live="polite">{ativos.length ? t(nFalta === 1 ? 'mercado.falta1' : 'mercado.faltam', { n: nFalta }) : t('mercado.tudo')}</b></div>
             {mercado && <LojaLogo nome={mercado} size={42} />}</div>
           <div className="mprog" aria-hidden="true"><i style={{ width: `${(carrinho.length / (carrinho.length + ativos.length)) * 100}%` }} /></div></>)
           : <Ctop title={t('nav.lista')} action={itens && <OndeIr itens={ativos} mercado={mercado} onMercado={escolherMercado} go={go} />} />}
@@ -1021,8 +1021,7 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
           {!quadros.length && <p className="empty">{t('montar.vazio')}</p>}
         </div>) : (<>
           {!noMercado && <button className="montar-b" onClick={() => { setMontando(true); carregarDescoberta(); }}><Ico name="plus" size={22} stroke={2.8} /><span><b>{t('montar.abrir')}</b><small>{t('montar.abrirSub')}</small></span></button>}
-          {!noMercado && carrinho.length > 0 && !Object.keys(picando).length && <button className="mcar linha" onClick={() => setPainel('carrinho')}><Ico name="check" size={17} stroke={3} />{t('lista.noCarrinho', { n: carrinho.length })}<Ico name="chevron" size={15} stroke={2.8} /></button>}
-          {!aVista.length && <p className="empty">{t(noMercado ? 'mercado.tudoSub' : 'lista.vazia')}</p>}
+          {!aVista.length && <p className="empty">{t(noMercado ? 'mercado.tudoSub' : apanhados.length ? 'mercado.tudo' : 'lista.vazia')}</p>}
           {aVista.length > 0 && (<div className={`folha ${figuras ? 'figs' : ''}`}>
             {grupos.map((g) => (
               <React.Fragment key={g.s}>
@@ -1041,6 +1040,17 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
             ))}
             {ativos.length > 0 && <div className="folha-tot"><span>{t('lista.nProdutos', { n: nFalta })}{total > 0 && ` · ${t('lista.total')}`}</span>{total > 0 && <b>{eur(total)}</b>}</div>}
             {mercado && semPrecoLa > 0 && <div className="folha-nota">{t('lista.semPrecoLa', { n: semPrecoLa })}</div>}
+          </div>)}
+          {/* MARCADOS: vão para o fim, esmaecidos (dono, 2026-12-23); tocar devolve-os à lista */}
+          {apanhados.length > 0 && (<div className="apanhados">
+            <h3>{t('lista.noCarrinho', { n: apanhados.length })}</h3>
+            {figuras ? <div className="fqs">{apanhados.map((it) => (
+              <button className="fq fq-a esm" key={it.id} style={{ '--c': corDaSecao(it.grupo) }} aria-label={t('mercado.devolver', { nome: nomes.get(it.id) })} onClick={() => apanhar(it, false)}>
+                <Desenho nome={nomeTalao(it.nome)} grupo={it.grupo} /><b className={longa(nomes.get(it.id))}>{nomes.get(it.id)}</b>
+                <span className="fq-ok" style={{ background: corDe(it.marcado_por) }}><Ico name="check" size={14} stroke={3.4} color="#fff" /></span>
+              </button>))}</div> : apanhados.map((it) => (
+              <ItemCarrinho key={it.id} it={it} nome={nomes.get(it.id)} cor={corDe(it.adicionado_por)} riscoCor={corDe(it.marcado_por)} onApanhar={apanhar} onRemover={remover} />))}
+            {!noMercado && <button className="cbtn cbtn-leaf fbt" onClick={() => setPainel('fim')}>{t('mercado.terminar')}</button>}
           </div>)}
         </>)}
       </div>
@@ -1080,17 +1090,6 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
       {pegando && <PegarSheet g={pegando} itens={ativos.filter((x) => grupoGeral(x.nome) === pegando)} nomes={nomes} onFechar={() => setPegando(null)}
         onPegar={(its) => apanhar(its.length === 1 ? its[0] : { nome: NOME_GERAL[pegando], itens: its, geral: pegando, tudo: true }, true)} />}
       {variantesItem && <VariantesSheet it={variantesItem} onFechar={() => setVariantesItem(null)} onEscolher={(v) => escolherVariante(variantesItem, v)} />}
-      {painel === 'carrinho' && (
-        <Folha titulo={t('lista.noCarrinho', { n: carrinho.length })} onFechar={() => setPainel(null)}>
-          <p className="fsub">{t('mercado.carrinhoSub')}</p>
-          {figuras ? <div className="fqs">{carrinho.map((it) => (
-            <button className="fq fq-a feito" key={it.id} onClick={() => apanhar(it, false)}>
-              <Desenho nome={nomeTalao(it.nome)} grupo={it.grupo} /><b className={longa(nomes.get(it.id))}>{nomes.get(it.id)}</b>
-              <span className="fq-ok" style={{ background: corDe(it.marcado_por) }}><Ico name="check" size={14} stroke={3.4} color="#fff" /></span>
-            </button>))}</div> : carrinho.map((it) => (
-            <ItemCarrinho key={it.id} it={it} nome={nomes.get(it.id)} cor={corDe(it.adicionado_por)} riscoCor={corDe(it.marcado_por)} onApanhar={apanhar} onRemover={remover} />))}
-          {!noMercado && carrinho.length > 0 && <button className="cbtn cbtn-leaf fbt" onClick={() => setPainel('fim')}>{t('mercado.terminar')}</button>}
-        </Folha>)}
       {painel === 'fim' && <FimDaCompra faltam={ativos} nomes={nomes} onFechar={() => setPainel(null)} onSem={terminar} onLer={(f) => { terminar(); onTalao(f); }} />}
     </>
   );

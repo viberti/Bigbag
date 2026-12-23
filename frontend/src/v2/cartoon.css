@@ -1053,6 +1053,10 @@
 .v2 .montar .fq{min-height:106px;border:0;font:inherit;cursor:pointer}.v2 .montar .fq>svg,.v2 .folha-c .fq>svg{width:42px;height:42px}
 .v2 .montar .fq.sim{background:var(--c);color:#fff}.v2 .montar .fq.nao{background:#fffef8;color:var(--c);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--c) 34%,#fff)}
 .v2 .montar .fq.nao .fq-mk{background:color-mix(in srgb,var(--c) 14%,#fff);color:var(--c)}.v2 .montar .fq:disabled{opacity:.6;cursor:default}
+/* Já no carrinho: no fim da lista, com a cor da seção esmaecida */
+.v2 .apanhados{margin-top:22px}.v2 .apanhados h3{margin:0 2px 9px;font:800 15px/1.2 var(--disp);color:var(--ink-2)}
+.v2 .apanhados .item.lin{width:100%;margin:0;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;background:none}.v2 .apanhados .item.lin>*{opacity:.68}.v2 .apanhados .lin-n{flex:1;text-align:left}
+.v2 .fq.esm{min-height:92px;border:0;background:color-mix(in srgb,var(--c) 15%,#fff);color:color-mix(in srgb,var(--c) 72%,#555);opacity:.8}.v2 .fq.esm>svg{width:34px;height:34px;opacity:.6}
 /* Carne e Fruta: o que foi escolhido, em letra pequena; no "O que falta?", "Qual carne?" por baixo do quadro marcado */
 .v2 .fq-a small.quais,.v2 .montar .fq small.quais{display:block;max-width:100%;font:600 12px/1.2 var(--font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v2 .fqg{position:relative;display:flex;flex-direction:column;min-width:0;border-radius:12px;overflow:hidden;background:var(--c)}
@@ -1065,8 +1069,6 @@
 .v2 .gop-d{min-width:48px;min-height:48px;display:flex;align-items:center;justify-content:flex-end;gap:4px;border:0;background:none;color:var(--ink-2);font:800 14px var(--disp);cursor:pointer}
 .v2 .pronto{min-height:44px;padding:0 20px;border:0;border-radius:var(--r-pill);background:var(--leaf-d);color:#fff;font:800 16px var(--disp);cursor:pointer}
 .v2 .mtop{padding-bottom:8px}.v2 .mtop .hi b{font-size:27px}
-.v2 .mcar{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 8px 0 0;border:0;background:none;color:var(--leaf-d);font:700 15px var(--font);cursor:pointer}
-.v2 .mcar.linha{display:flex;width:100%;margin-bottom:8px;padding:0 4px}.v2 .mcar span:last-child{margin-left:-1px}
 .v2 .mprog{flex:none;height:8px;margin:0 16px 11px;border-radius:8px;background:#cfddbd;overflow:hidden}.v2 .mprog i{display:block;height:100%;border-radius:8px;background:var(--leaf-d);transition:width .3s}
 .v2 .mpe{display:flex;gap:10px;padding-top:2px}.v2 .mpe .cbtn{flex:1;min-height:54px;font-size:18px}.v2 .mpe .mj{flex:none;padding:0 20px;background:#d3e6bf;color:#2f5f30;box-shadow:none}
 .v2 .fq.risca{animation:marcado .2s ease}@keyframes marcado{from{transform:scale(.94)}}

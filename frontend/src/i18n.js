@@ -186,7 +186,7 @@ const STRINGS = {
     'mercado.juntar': 'Juntar',
     'mercado.terminei': 'Terminei',
     'mercado.terminar': 'Terminar a compra',
-    'mercado.carrinhoSub': 'Tocou por engano? Toque no produto e ele volta para a lista.',
+    'mercado.devolver': '{nome}: já no carrinho. Tocar devolve à lista',
     'mercado.faltaram': 'Faltaram {n}',
     'mercado.faltou1': 'Faltou 1',
     'mercado.faltaramSub': 'Ficam na lista para a próxima compra.',

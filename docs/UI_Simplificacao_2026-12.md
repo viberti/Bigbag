@@ -157,8 +157,8 @@ simplificar a visão do que falta".
 - **O app abre na Lista.** Saiu a tela Início (repetia a lista). Promoções: em "Onde ir hoje?". Resumo do mês: em Compras. Conta: em Mais.
 - **"O que falta?"** (botão "Montar a lista"; abre sozinho com a lista vazia): quadros do que já deve estar acabando e do que a casa mais compra;
   um toque põe, outro tira. Substitui as sugestões por cima do teclado, a folha "Habituais" e o estado vazio. Regras em `v2/montarLista.js`.
-- **No mercado**, a partir do primeiro produto marcado neste telefone: só o que falta, "Faltam 14" no topo, "Desfazer" até marcar o próximo, "No
-  carrinho" abre o que já saiu, a tela não apaga (`v2/telaAcesa.js`), sem campo de escrever nem régua. O marcado sai ao fim de 0,8 s sem toques
+- **No mercado**, a partir do primeiro produto marcado neste telefone: só o que falta, "Faltam 14" no topo, "Desfazer" até marcar o próximo, o marcado
+  vai para o fim da lista, esmaecido (antes saía da vista; dono, 2026-12-23), e tocar nele devolve-o, a tela não apaga (`v2/telaAcesa.js`), sem campo de escrever nem régua. O marcado sai ao fim de 0,8 s sem toques
   (`PAUSA_ARRUMAR_MS`) para o quadro seguinte não fugir para debaixo do dedo. A seta ou o voltar do celular dão a lista completa.
 - **"Terminei"** mostra o que faltou (fica na lista) e oferece ler o talão. Substitui "Tirar os riscados".
 - Só na v2; a app Lista (`/lista`) fica como estava.
