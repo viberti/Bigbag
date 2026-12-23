@@ -6,7 +6,7 @@
 import { umaVez } from '../listaOp.js';
 import { agruparFormas, chaveMarca, marcaIndiferente, marcarCompras } from '../marcaCompra.js';
 import { precosComparaveis } from '../precoVariantes.js';
-import { formaGeral, formaLista, frescoGeral, pedeHabitual, semDetalheNaLista } from '../nomeGeral.js';
+import { formaGeral, formaLista, frescoGeral, oQueProcura, pedeHabitual, semDetalheNaLista } from '../nomeGeral.js';
 import { nomeLista } from '../normaliza/nomeLista.js';
 import { Router } from 'express';
 import { createHash } from 'crypto';
@@ -208,7 +208,8 @@ async function resolverComHistorico(pool, itens, mercado, opts) {
     // "Fiambre" NÃO é marca, é o produto; sem isto o nome virava "da perna" e a marca "Fiambre").
     const md = (await marcaDeterministica(pool, it.nome).catch(() => null))?.marca || null;
     it.marca = (md && !marcaEhTipo(md)) ? md : null;
-    let matched = skusDoNome(it.nome, skus);
+    let matched = skusDoNome(oQueProcura(it.nome), skus); // "Queijo" é o gouda
+    if (!matched.length) matched = skusDoNome(it.nome, skus);
     // "Ketchup Heinz": o nome do SKU não traz a marca → casa sem ela, e só contam as compras DESSA marca
     if (!matched.length && it.marca) {
       const sem = skusDoNome(nomeSemMarca(it.nome, it.marca), skus);
@@ -988,7 +989,7 @@ async function montarLista(pool, mercado, lista, pais, soMercado = false) {
 // compra nova (maxItemId: invalida os preços). É a base do 304.
 // Versão do RESOLVER: incrementar quando o cálculo derivado (preço/marca/tamanho)
 // muda de lógica — senão clientes com ETag antigo ficam em 304 sem ver o novo output.
-const RESOLVER_V = 29; // 29: croissant de manteiga = croissant, leite magro = leite; 28: "Carne" e "Fruta" sem preço; 27: peito de peru/frango não é o fatiado; 26: preço do site do mercado escolhido (marca da loja, €/kg dos frescos); 25: legume ralado à parte do inteiro; 24: granola musli = muesli; 23: lista para um mercado estima com outro o que lá não tem preço; 22: nomes PT-BR casam com os do talão + lista para um mercado; 20: café, cápsulas, descafeinado e solúvel separados; 18: variantes do mesmo pedido partilham as 3 compras; 17: promoções dos folhetos; 16: marca no nome → só compras dessa marca; 15: higiene pelo nome + secção e preço aproximado do catálogo; 14: peso fantasma reparado; 13: €/kg de linhas sem peso (peso_em_falta) não conta; 12: peso↔preço coerente (€/kg em modo peso) + preço ≤0 ignorado + marca plausível; 11: guard marcaEhTipo (Fiambre não é marca); 10: EAN fabricante→embalado + peso à grelha 500g; 9: modo PESO derivado
+const RESOLVER_V = 29; // 29: gouda = queijo, croissant de manteiga = croissant, leite magro = leite; 28: "Carne" e "Fruta" sem preço; 27: peito de peru/frango não é o fatiado; 26: preço do site do mercado escolhido (marca da loja, €/kg dos frescos); 25: legume ralado à parte do inteiro; 24: granola musli = muesli; 23: lista para um mercado estima com outro o que lá não tem preço; 22: nomes PT-BR casam com os do talão + lista para um mercado; 20: café, cápsulas, descafeinado e solúvel separados; 18: variantes do mesmo pedido partilham as 3 compras; 17: promoções dos folhetos; 16: marca no nome → só compras dessa marca; 15: higiene pelo nome + secção e preço aproximado do catálogo; 14: peso fantasma reparado; 13: €/kg de linhas sem peso (peso_em_falta) não conta; 12: peso↔preço coerente (€/kg em modo peso) + preço ≤0 ignorado + marca plausível; 11: guard marcaEhTipo (Fiambre não é marca); 10: EAN fabricante→embalado + peso à grelha 500g; 9: modo PESO derivado
 // muda quando entra um talão ou quando se confirma um duvidoso (os preços dele passam a contar)
 const MAX_ITEM = "SELECT CONCAT(MAX(id), '/', (SELECT COUNT(*) FROM fatura WHERE needs_review = 1)) AS m FROM item";
 function listaSig(itens, mercado, maxItemId, lista = '', promos = '') {

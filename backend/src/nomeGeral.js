@@ -16,4 +16,4 @@ export async function formaGeral(pool, nome) {
 }
 
 export const formaLista = async (pool, nome) => semDetalheNaLista(await formaGeral(pool, nome));
-export { frescoGeral, limparFormaGeral, semDetalheNaLista, pedeHabitual } from './normaliza/nomeLista.js';
+export { frescoGeral, limparFormaGeral, semDetalheNaLista, pedeHabitual, oQueProcura } from './normaliza/nomeLista.js';
