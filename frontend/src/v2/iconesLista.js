@@ -6,6 +6,7 @@ import { grupoDeNome, normAlfa } from '../../../backend/src/normaliza/categoria.
 
 const FORTES = [
   // compostos cuja 1.ª palavra enganava
+  ['potequeijo', '(queijo )?(creme )?(cottage|ricota|requeij(ao|oes)|mascarpone|quark)|queijo creme'], // o que vem em pote e se come de colher (dono, 2026-12-23: o cottage não é uma fatia de queijo)
   ['fritas', 'batatas? (frita|palha|chips)|fritas'], ['garrafa', 'leite de coco|agua de coco'], ['leite', 'creme (fraiche|azedo)|leite condensado|creme de leite|natas?|bebida (de|vegetal)|leite em po'],
   ['conserva', '(polpa|molho|concentrado|extrato|passata|pasta) de tomate|passata|tomate pelad|pelati|milho doce|palmito|ervilhas?|conservas?|pickles|picles'],
   ['amendoim', '(manteiga|pasta|creme) de amendoim|amendoi(m|ns)'], ['cenoura', 'cenouras?'], ['escova', '(mini )?stick dental|escovas? interdenta\\w+|(pasta|escova|creme|gel|fio) (de |dental|dentifric)dentes?|escovas? de dentes?|(pasta|gel) dent\\w*|fio dent\\w*|dentifric\\w*|colutorio|enxaguante'],
