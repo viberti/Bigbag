@@ -93,6 +93,8 @@ perfilRouter.post('/:id/saude', async (req, res) => {
     est.inativas = Object.fromEntries(Object.keys(GRUPO_CAMPO).map((g) => [g, limparArr(inativas[g])]));
     const demografia = limparDemografia(req.body?.demografia);
     if (demografia) est.demografia = { ...(est.demografia || {}), ...demografia };
+    // campo enviado EM BRANCO = a pessoa apagou-o (o limparDemografia só deixa passar os preenchidos)
+    if (est.demografia) for (const [k, v] of Object.entries(req.body?.demografia || {})) if (String(v ?? '').trim() === '') delete est.demografia[k];
     await pool.query('UPDATE perfil_membro SET resumo = ?, saude_estado = ? WHERE id = ?', [JSON.stringify(resumo), JSON.stringify(est), id]);
     res.json({ ok: true, resumo, saude_estado: est });
   } catch (e) {

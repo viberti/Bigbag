@@ -137,9 +137,9 @@ async function habitosDosSkus(pool, skuIds) {
   return habito;
 }
 
-const tamanhoDaCompra = (r) => precosComparaveis([r])[0].tamanho || r.tam_ean || null;
+export const tamanhoDaCompra = (r) => precosComparaveis([r])[0].tamanho || r.tam_ean || null;
 // Todas as compras destes SKUs, mais recentes primeiro, com a marca e o preço por peça de CADA uma.
-async function comprasDosSkus(pool, ids) {
+export async function comprasDosSkus(pool, ids) {
   if (!ids.length) return [];
   const [rows] = await pool.query(
     `SELECT i.sku_id, i.fatura_id, f.data_compra AS data, i.ean, i.linha_peso AS lp, i.peso_em_falta AS pef, i.is_clearance AS saldo, GREATEST(i.quantidade,1) AS q,

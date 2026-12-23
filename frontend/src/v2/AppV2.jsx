@@ -15,7 +15,7 @@ import { norm as normCat, singularizar, grupoDeNome, seccaoLista } from '../../.
 import { parseDia } from '../../../backend/src/normaliza/dia.js';
 import {
   verificarSessao, setAuth, clearAuth,
-  obterLista, listarJobsNota, repetirLeitura, detalhesNota, confirmarNota, fotoNota, resumoGastos, gastosCategoria, listarDespensa, removerDespensa,
+  obterLista, listarJobsNota, repetirLeitura, detalhesNota, confirmarNota, fotoNota, resumoGastos, gastosCategoria, listarDespensa, adicionarDespensa, removerDespensa, sugestoesDespensa, comparaveisDaCasa,
   listarHistoricoProduto, registarHistoricoProduto, infoProduto, analiseProduto,
   avaliacaoPersonalizada, alternativasProduto, compararProdutos, consultarProdutoNome, consultarProdutoEan,
   listarPerfis, ativarPerfil, carregarPerfil, salvarSaude, matchFoto, vozParaProduto, buscarProduto, identificarProduto,
@@ -336,7 +336,7 @@ function Shell({ nome, onSair, pais }) {
   }, [go]);
   // a régua aparece nas abas, na comparar, no histórico, na ficha e na CONSULTA por scan (não nos fluxos de
   // tarefa do scanner: identificar linha/adicionar à lista/comparar, que voltam).
-  const consultaScan = view.id === 'scanner' && !view.p?.itemId && !view.p?.paraLista && !view.p?.paraComparar;
+  const consultaScan = view.id === 'scanner' && !view.p?.itemId && !view.p?.paraLista && !view.p?.paraComparar && !view.p?.paraDespensa;
   const navCur = COM_REGUA.has(view.id) || consultaScan ? view.id : null;
   const onTalao = (f) => { if (enviarNasCompras.current) enviarNasCompras.current(f); else go('notas', { partilhado: f }); };
   const common = { go, back, user: nome, onSair, abrirConta: () => setConta(true), cmp, addCmp, removeCmp, clearCmp, enviarNasCompras }; // `user` (não `nome`) p/ não colidir com o `nome` de produto nas params de tela
@@ -643,11 +643,11 @@ function Busca({ go, back }) {
 // `nut` mapeia em `metas` (array novo), distinto do `nutrientes` (objeto) que o LLM extrai.
 const GRUPOS_SAUDE = [
   { key: 'obj', campo: 'objetivos', t: 'Objetivos', gi: 'spark', c: 'var(--leaf)', s: 'var(--leaf-soft)', d: 'var(--leaf-d)' },
-  { key: 'cond', campo: 'condicoes', t: 'Condições de saúde', gi: 'heart', c: '#d98a3c', s: 'var(--amber-soft)', d: 'var(--amber-d)' },
-  { key: 'diet', campo: 'restricoes', t: 'Dieta & restrições', gi: 'leaf', c: 'var(--leaf)', s: 'var(--leaf-soft)', d: 'var(--leaf-d)' },
-  { key: 'pref', campo: 'preferir', t: 'Preferir / incluir', gi: 'check', c: 'var(--leaf)', s: 'var(--leaf-soft)', d: 'var(--leaf-d)' },
-  { key: 'evit', campo: 'evitar', t: 'Evitar', gi: 'close', c: 'var(--coral)', s: 'var(--coral-soft)', d: '#b4512f' },
-  { key: 'nut', campo: 'metas', t: 'Metas de nutrientes', gi: 'spark', c: '#5b8fb0', s: '#dcebf2', d: '#3f6f90' },
+  { key: 'cond', campo: 'condicoes', t: 'Saúde', gi: 'heart', c: '#d98a3c', s: 'var(--amber-soft)', d: 'var(--amber-d)' },
+  { key: 'diet', campo: 'restricoes', t: 'Dieta', gi: 'leaf', c: 'var(--leaf)', s: 'var(--leaf-soft)', d: 'var(--leaf-d)' },
+  { key: 'pref', campo: 'preferir', t: 'Preferir', gi: 'check', c: '#5b8fb0', s: '#dcebf2', d: '#345f7d' },
+  { key: 'evit', campo: 'evitar', t: 'Evitar', gi: 'close', c: 'var(--coral)', s: 'var(--coral-soft)', d: '#a8451f' },
+  { key: 'nut', campo: 'metas', t: 'Nutrientes', gi: 'spark', c: '#8a8a3c', s: '#ecedcf', d: '#5f5f1c' },
   { key: 'sup', campo: 'suplementos', t: 'Suplementos', gi: 'plate', c: '#8a5fb0', s: '#ece3f5', d: '#6a449a' },
   { key: 'med', campo: 'medicacao', t: 'Medicação', gi: 'bell', c: '#3f9a8f', s: '#d9efe9', d: '#2f7268' },
   { key: 'ativ', campo: 'atividade_fisica', t: 'Atividade física', gi: 'spark', c: '#c2557a', s: '#f6e1ea', d: '#9c3f60' },
@@ -1338,43 +1338,33 @@ function Historico({ go, back, addCmp, clearCmp }) {
   );
 }
 
-// Card de um produto no comparador — ARRASTAR para a direita remove (mesmo swipe da lista).
-function ItemCmp({ item, onRemover }) {
-  const [dx, setDx] = useState(0);
-  const g = useRef({ x0: 0, y0: 0, horiz: false, mov: false, dx: 0 });
-  const start = (e) => { const t = e.touches[0]; g.current = { x0: t.clientX, y0: t.clientY, horiz: false, mov: true, dx: 0 }; };
-  const move = (e) => {
-    const r = g.current; if (!r.mov) return;
-    const t = e.touches[0]; const dX = t.clientX - r.x0; const dY = t.clientY - r.y0;
-    if (!r.horiz && Math.abs(dX) > Math.abs(dY) + 6) r.horiz = true;
-    if (r.horiz) { r.dx = Math.max(0, dX); setDx(r.dx); }
-  };
-  const end = () => { const r = g.current; r.mov = false; if (r.horiz && r.dx > 90) onRemover(item.ean); setDx(0); };
-  return (
-    <div className="swrow">
-      <div className="swrow-bg"><Ico name="close" size={18} /></div>
-      <div className="item" style={{ transform: `translateX(${dx}px)`, transition: dx ? 'none' : 'transform .18s' }}
-        onTouchStart={start} onTouchMove={move} onTouchEnd={end}>
-        <div className="ib"><div className="iname">{item.nome ? nomeTalao(item.nome) : item.ean}</div></div>
-      </div>
-    </div>
-  );
-}
-
 /* ── COMPARAR ────────────────────────────────────────────────────────────── */
-// Cesto PRÓPRIO (vive no Shell): começa LIMPO e enche-se com SCANS (botão "Ler código" da tela,
-// que entra em modo "para comparar"). ≠ Histórico (que mostra o que já se consultou). O
-// botão "Comparar" começa DESABILITADO e habilita ao 2.º produto.
-function Comparar({ go, back, cmp = [], removeCmp, clearCmp }) {
+// Escolhe-se entre o que a casa já comprou, por tipo (dono, 2026-12-23), ou lê-se o código. O cesto vive no Shell: o que se lê
+// junta-se ao que se marcou. Com 2 ou mais, "Comparar".
+let _tipos = null; // última resposta: a tela abre já com ela
+function Comparar({ go, back, cmp = [], addCmp, removeCmp }) {
   const [res, setRes] = useState(null);
   const [carregando, setCarregando] = useState(false);
-  const podeComparar = cmp.length >= 2;
+  const [tipos, setTipos] = useState(_tipos);
+  const [tipo, setTipo] = useState(null);
+  useEffect(() => { comparaveisDaCasa().then((d) => { _tipos = d; setTipos(d); }).catch(() => setTipos((x) => x || [])); }, []);
+  useVoltarFecha(() => setRes(null), !!res);
+  const podeComparar = cmp.length >= 2, cheio = cmp.length >= MAX_CMP;
   const comparar = async () => {
     if (!podeComparar || carregando) return;
     setCarregando(true);
     try { setRes(await compararProdutos(cmp.map((x) => x.ean))); } catch { setRes({ erro: true }); }
     setCarregando(false);
   };
+  const atual = (tipos || []).find((g) => g.id === tipo) || tipos?.[0];
+  const daqui = atual?.produtos || [];
+  const deFora = cmp.filter((x) => !daqui.some((p) => p.ean === String(x.ean))); // lidos pelo código, ou de outro tipo
+  const linha = (p, marcado) => (
+    <button className={`cmpl ${marcado ? 'on' : ''}`} key={p.ean} aria-pressed={marcado} disabled={!marcado && cheio} onClick={() => (marcado ? removeCmp(p.ean) : addCmp(p))}>
+      <span className="ck">{marcado && <Ico name="check" size={16} stroke={3} color="#fff" />}</span>
+      <span className="ib"><b>{p.nome ? nomeTalao(p.nome) : p.ean}</b><small>{[p.marca ? limparMarca(p.marca) : p.loja, p.preco_base && `${eur(p.preco_base)}/${p.unidade || 'un'}`].filter(Boolean).join(' · ')}</small></span>
+    </button>
+  );
   const nomeDe = (ean) => res?.produtos?.find((p) => String(p.ean) === String(ean))?.nome || cmp.find((x) => String(x.ean) === String(ean))?.nome || ean;
   const medal = (p) => (p === 1 ? '🥇' : p === 2 ? '🥈' : p === 3 ? '🥉' : `${p}º`);
   return (
@@ -1388,28 +1378,28 @@ function Comparar({ go, back, cmp = [], removeCmp, clearCmp }) {
               {(res.ranking || []).map((r) => (
                 <div className="item" key={r.ean}>
                   <div className="ib"><div className="iname"><span style={{ fontSize: '1.5em', verticalAlign: 'middle' }}>{medal(r.posicao)}</span> {nomeDe(String(r.ean))}</div><div className="isub">{r.motivo || r.veredicto}</div></div>
-                  <span className={`hpill ${r.veredicto === 'evitar' || r.veredicto === 'atencao' ? 'swap' : 'good'}`}>{r.veredicto}</span>
+                  <span className={`hpill ${r.veredicto === 'evitar' || r.veredicto === 'atencao' ? 'swap' : 'good'}`}>{r.veredicto === 'atencao' ? 'atenção' : r.veredicto}</span>
                 </div>
               ))}
               {res.resumo && <div className="parecer"><p style={{ margin: 0 }}>{res.resumo}</p></div>}
             </>
           )
-        ) : cmp.length === 0 ? (
-          <div className="cmp-empty">
-            <div className="cmp-bubble">Leia o código de barras dos produtos que deseja comparar</div>
-          </div>
-        ) : cmp.map((item, i) => (
-          <ItemCmp key={`${item.ean}-${i}`} item={item} onRemover={(ean) => { removeCmp(ean); setRes(null); }} />
-        ))}
+        ) : tipos == null && !cmp.length ? <div className="desp-sk">{[0, 1, 2, 3, 4].map((i) => <div key={i} className="sk-row" />)}</div>
+          : !tipos?.length && !cmp.length ? <div className="cmp-empty"><div className="cmp-bubble">{t('cmp.vazio')}</div></div>
+          : (
+            <>
+              <p className="dica">{t('cmp.qual')}<small>{cheio ? t('cmp.limite', { n: MAX_CMP }) : t('cmp.escolha')}</small></p>
+              {deFora.map((p) => linha(p, true))}
+              {tipos?.length > 0 && <div className="promo-lojas">{tipos.map((g) => <button key={g.id} className={g.id === atual.id ? 'on' : ''} aria-pressed={g.id === atual.id} onClick={() => setTipo(g.id)}>{g.nome}</button>)}</div>}
+              {daqui.map((p) => linha(p, cmp.some((x) => String(x.ean) === p.ean)))}
+            </>
+          )}
       </div>
       {!res && (
         <div className="actfoot cmp-foot">
-          <button className="cbtn cbtn-amber" style={{ width: '100%' }} disabled={cmp.length >= MAX_CMP} onClick={() => go('scanner', { paraComparar: true })}>
-            <Ico name="scan" size={18} color="#3a2606" /> {cmp.length >= MAX_CMP ? t('cmp.limite', { n: MAX_CMP }) : t('cmp.lerCodigo')}
-          </button>
-          {cmp.length > 0 && <button className="cbtn cbtn-leaf" style={{ width: '100%', marginTop: 8 }} disabled={!podeComparar || carregando} onClick={comparar}>
-            {carregando ? 'Comparando…' : podeComparar ? `Comparar ${cmp.length} produtos` : 'Comparar'}
-          </button>}
+          {podeComparar && <button className="cbtn cbtn-leaf" style={{ width: '100%' }} disabled={carregando} onClick={comparar}>{carregando ? t('cmp.comparando') : t('cmp.comparar', { n: cmp.length })}</button>}
+          {podeComparar ? !cheio && <button className="cmp-ou" onClick={() => go('scanner', { paraComparar: true })}>{t('cmp.lerOutro')}</button>
+            : <button className="cbtn cbtn-amber" style={{ width: '100%' }} onClick={() => go('scanner', { paraComparar: true })}><Ico name="scan" size={18} color="#3a2606" /> {t('cmp.lerCodigo')}</button>}
         </div>
       )}
     </>
@@ -1739,47 +1729,105 @@ const DESPENSA_CACHE = 'despensa_cache_v1';
 const despCacheGet = () => { try { const s = localStorage.getItem(DESPENSA_CACHE); return s ? JSON.parse(s) : null; } catch { return null; } };
 const despCacheSet = (d) => { try { localStorage.setItem(DESPENSA_CACHE, JSON.stringify(d || [])); } catch { /* noop */ } };
 
-// Item da despensa — ARRASTAR para a direita remove (mesmo swipe da lista).
-function ItemDespensa({ it, onAbrir, onRemover }) {
+const idDesp = (x) => (x.ean ? String(x.ean) : `s${x.sku_id}`);
+// Guardar aparece já na tela e segue para o servidor; `_guardando` = o que ainda vai a caminho (a tela espera por ele antes de reler).
+let _guardando = Promise.resolve(), _naoGuardou = null;
+function guardarNaDespensa(p) {
+  const id = idDesp(p); const antes = despCacheGet() || [];
+  if (!antes.some((x) => x.id === id)) despCacheSet([{ ...p, id }, ...antes]);
+  _guardando = _guardando.then(() => adicionarDespensa(p.ean || undefined, p.nome, p.sku_id)).catch(() => {
+    _naoGuardou = p.nome; despCacheSet((despCacheGet() || []).filter((x) => x.id !== id));
+  });
+  return _guardando;
+}
+
+// Visão "nomes": ARRASTAR para a direita remove (mesmo swipe da lista).
+function ItemDespensa({ it, nome, onAbrir, onRemover }) {
   const { dx, g, touch } = useSwipeDelete(() => onRemover(it));
   return (
     <div className="swrow">
       <div className="swrow-bg"><Ico name="close" size={18} /></div>
       <div className="item" style={{ transform: `translateX(${dx}px)`, transition: dx ? 'none' : 'transform .18s' }} {...touch}
         onClick={() => { if (g.current.horiz) return; onAbrir(it); }}>
-        <div className="ib"><div className="iname">{nomeTalao(it.nome)}</div><div className="isub">{fmtTamanho(it.tamanho) || (it.marca && limparMarca(it.marca)) || ''}</div></div>
+        <div className="ib"><div className="iname">{nome}</div><div className="isub">{fmtTamanho(it.tamanho) || (it.marca && limparMarca(it.marca)) || ''}</div></div>
       </div>
     </div>
   );
 }
+function QuadroDespensa({ it, nome, sinal, onTocar }) {
+  return (
+    <div className="fq" style={{ background: corDaSecao(it.grupo || grupoDeNome(it.nome)) }}>
+      <button className="fq-a" aria-pressed={sinal ? sinal === 'check' : undefined} onClick={() => onTocar(it)}>
+        <Desenho nome={nomeTalao(it.nome)} grupo={it.grupo} /><b className={longa(nome)}>{nome}</b>{it.tamanho && <small>{fmtTamanho(it.tamanho)}</small>}
+      </button>
+      {sinal && <span className={`fq-mk ${sinal}`}><Ico name={sinal} size={16} stroke={3} /></span>}
+    </div>
+  );
+}
 
+const SUG_CURTA = 6; // quadros da última compra à vista; o resto abre com um toque
 function Despensa({ go, back }) {
   const [itens, setItens] = useState(despCacheGet); // instantâneo do cache (null só na 1.ª vez)
-  useEffect(() => {
-    listarDespensa().then((d) => { setItens(d || []); despCacheSet(d || []); }).catch(() => setItens((c) => c || []));
-  }, []);
-  const remover = useCallback(async (it) => { // swipe-apagar otimista; reverte recarregando se falhar
-    setItens((cur) => { const next = (cur || []).filter((x) => x.ean !== it.ean); despCacheSet(next); return next; });
-    try { await removerDespensa(it.ean); }
-    catch { listarDespensa().then((d) => { setItens(d || []); despCacheSet(d || []); }).catch(() => {}); }
-  }, []);
+  const [sug, setSug] = useState(null);             // { loja, data, itens }
+  const [vazia, setVazia] = useState(false);        // abriu vazia: fica na escolha até "Pronto"
+  const [todas, setTodas] = useState(false);
+  const [aberto, setAberto] = useState(null);
+  const [aviso, setAviso] = useState('');
+  const figuras = useVisao() === 'figuras';
+  const reler = useCallback(() => _guardando.then(() => listarDespensa({ todos: true })).then((d) => { setItens(d); despCacheSet(d); return d; }).catch(() => { setItens((c) => c || []); return null; })
+    .finally(() => { if (_naoGuardou) { setAviso(t('desp.naoGuardou', { nome: nomeTalao(_naoGuardou) })); _naoGuardou = null; } }), []);
+  useEffect(() => { reler().then((d) => { if (d) setVazia(!d.length); return sugestoesDespensa(); }).then(setSug).catch(() => {}); }, [reler]);
+  const remover = useCallback((it) => { // aparece já; se falhar, volta a ler
+    setAberto(null);
+    setItens((cur) => { const n = (cur || []).filter((x) => idDesp(x) !== idDesp(it)); despCacheSet(n); return n; });
+    _guardando = _guardando.then(() => removerDespensa(idDesp(it))).catch(() => { setAviso(t('desp.naoTirou')); reler(); });
+  }, [reler]);
+  const la = new Set((itens || []).map(idDesp));
+  const tocarSug = (x) => {
+    if (la.has(idDesp(x))) { remover(x); return; }
+    setAviso(''); setItens((cur) => [{ ...x, id: idDesp(x) }, ...(cur || [])]);
+    guardarNaDespensa(x).then(() => { if (_naoGuardou) reler(); });
+  };
+  const nomes = nomesDaLista(itens);
   const grupos = agruparDespensa(itens || []); // despensa = classificação MAIS FINA que a lista
+  const aVista = sug ? (vazia || todas ? sug.itens : sug.itens.slice(0, SUG_CURTA)) : [];
+  const quadrosSug = aVista.length > 0 && <div className="fqs">{aVista.map((x) => <QuadroDespensa key={idDesp(x)} it={x} nome={nomeCurto(x.nome)} sinal={la.has(idDesp(x)) ? 'check' : 'plus'} onTocar={tocarSug} />)}</div>;
+  const dia = parseDia(sug?.data);
+  const ultima = quadrosSug && (
+    <div className="desp-sug">
+      <p className="dica">{t('desp.ultima')}<small>{[sug.loja, dia && `${dia.getDate()} ${MESF[dia.getMonth()].slice(0, 3).toLowerCase()}`].filter(Boolean).join(', ')} · {t('desp.ultimaSub')}</small></p>
+      {quadrosSug}
+      {sug.itens.length > aVista.length && <button className="cmp-ou" onClick={() => setTodas(true)}>{t('desp.verMais', { n: sug.itens.length - aVista.length })}</button>}
+    </div>
+  );
+  const meus = figuras ? <div className="fqs">{grupos.flatMap((g) => g.itens).map((it) => <QuadroDespensa key={idDesp(it)} it={it} nome={nomes.get(it.id) || nomeCurto(it.nome)} onTocar={setAberto} />)}</div>
+    : grupos.map((g) => (
+      <React.Fragment key={g.s}>
+        <div className="sec amber">{g.s}</div>
+        {g.itens.map((it) => <ItemDespensa key={idDesp(it)} it={it} nome={nomeTalao(it.nome)} onAbrir={setAberto} onRemover={remover} />)}
+      </React.Fragment>
+    ));
+  const muitos = itens?.length > 9; // com a despensa cheia, a última compra vem primeiro: em baixo ninguém a via
   return (
     <>
-      <Ctop title={t('mais.despensa')} sub={itens ? `${itens.length} itens` : ''} back onBack={back} amber />
+      <Ctop title={t('mais.despensa')} sub={itens?.length ? t('cmp.nItens', { n: itens.length }) : ''} back onBack={back} />
       <div className="scrollarea">
+        {aviso && <p className="ps-estado mau" role="status">{aviso}</p>}
         {itens == null ? <div className="desp-sk">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="sk-row" />)}</div>
-          : itens.length === 0 ? <p className="empty">Despensa vazia. Escaneie um produto.</p>
-          : grupos.map((g) => (
-            <React.Fragment key={g.s}>
-              <div className="sec amber">{g.s}</div>
-              {g.itens.map((it) => <ItemDespensa key={it.ean} it={it} onAbrir={(x) => go('ficha', { ean: x.ean, nome: x.nome })} onRemover={remover} />)}
-            </React.Fragment>
-          ))}
+          : vazia || !itens.length ? <><p className="dica">{t('desp.oque')}<small>{t(quadrosSug ? 'desp.oqueSub' : 'desp.oqueLer')}</small></p>{quadrosSug}</>
+          : <>{muitos && ultima}{muitos && ultima && <p className="dica">{t('desp.emCasa')}</p>}{meus}{!muitos && ultima}</>}
       </div>
-      <div className="actfoot"><div className="addbar">
-        <button className="addfab scan amber" title="Escanear produto" onClick={() => go('scanner')}><Ico name="scan" size={24} stroke={2} color="#9a6a16" /></button>
-      </div></div>
+      <div className="actfoot">
+        {vazia && itens?.length > 0 ? <button className="cbtn cbtn-leaf ps-mais" onClick={() => { setVazia(false); setSug(null); }}>{t('desp.pronto')}</button>
+          : <button className="cbtn cbtn-leaf ps-mais" onClick={() => go('scanner', { paraDespensa: true })}><Ico name="scan" size={20} color="#fff" /> {t('cmp.lerCodigo')}</button>}
+      </div>
+      {aberto && (
+        <Folha titulo={nomeTalao(aberto.nome)} onFechar={() => setAberto(null)}>
+          <p className="ps-dica">{[aberto.marca && limparMarca(aberto.marca), fmtTamanho(aberto.tamanho)].filter(Boolean).join(' · ')}</p>
+          <button className="cbtn cbtn-leaf ps-mais" onClick={() => remover(aberto)}>{t('desp.acabou')}</button>
+          <button className="cmp-ou" onClick={() => go('ficha', { ean: aberto.ean, sku_id: aberto.sku_id, nome: aberto.nome })}>{t('desp.verProduto')}</button>
+        </Folha>
+      )}
     </>
   );
 }
@@ -2221,24 +2269,19 @@ function Recibo({ go, back, id }) {
 // Características em pílulas por grupo, 3 abas (Ativas/Desativadas/Adicionar), vários membros.
 // As ATIVAS vão para o resumo (o que a avaliação lê); as inativas ficam guardadas. Catálogo
 // genérico alimenta "Adicionar". Toggle/add são estado local; só "Guardar" persiste.
-function subDemografia(d) {
-  if (!d) return 'perfil de saúde';
-  const sexo = d.sexo === 'Feminino' ? 'Mulher' : d.sexo === 'Masculino' ? 'Homem' : null;
-  const partes = [sexo, d.idade && `${d.idade} anos`, d.peso && `${d.peso} kg`, d.altura && `${d.altura} cm`].filter(Boolean);
-  return partes.length ? partes.join(' · ') : 'perfil de saúde';
-}
 function PerfilSaude({ back }) {
   const [perfis, setPerfis] = useState(null);
   const [curId, setCurId] = useState(null);
   const gravarRef = useRef(null);
-  const [view, setView] = useState('on');       // on | off | add
+  const [folha, setFolha] = useState(null);      // null | add | notas | corpo | importar
+  const [corpo, setCorpo] = useState({});        // demografia: idade, sexo, peso, altura
   const [screen, setScreen] = useState('edit');  // edit | novo
   const [estado, setEstado] = useState({});      // { key: { ativas:[], inativas:[] } }
   const [notas, setNotas] = useState('');        // texto livre (o que não cabe em pílula)
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
   const [nv, setNv] = useState({ nome: '', email: '', idade: '', sexo: '', peso: '', altura: '' });
-  const [imp, setImp] = useState(''); const [impOpen, setImpOpen] = useState(false); const [impBusy, setImpBusy] = useState(false);
+  const [imp, setImp] = useState(''); const [impBusy, setImpBusy] = useState(false);
 
   const carregar = useCallback(() => listarPerfis().then((ps) => { setPerfis(ps || []); return ps || []; }).catch(() => { setPerfis([]); return []; }), []);
   const corId = useMemo(() => { const m = new Map(); [...(perfis || [])].sort((a, b) => a.id - b.id).forEach((p, i) => m.set(p.id, MEMBRO_CORES[i % MEMBRO_CORES.length])); return m; }, [perfis]);
@@ -2254,7 +2297,7 @@ function PerfilSaude({ back }) {
   }
   const selecionar = useCallback((p) => {
     gravarRef.current?.();
-    setCurId(p.id); setEstado(estadoDe(p)); setNotas(typeof p.resumo?.notas === 'string' ? p.resumo.notas : ''); setScreen('edit'); setView('on'); setMsg('');
+    setCurId(p.id); setEstado(estadoDe(p)); setNotas(typeof p.resumo?.notas === 'string' ? p.resumo.notas : ''); setCorpo(p.saude_estado?.demografia || {}); setScreen('edit'); setMsg('');
     if (!p.ativo) { setPerfis((ps) => (ps || []).map((x) => ({ ...x, ativo: x.id === p.id }))); ativarPerfil(p.id).catch(() => {}); }
   }, []);
   useEffect(() => { carregar().then((ps) => { const a = ps.find((p) => p.ativo) || ps[0]; if (a) selecionar(a); else setScreen('novo'); }); }, [carregar, selecionar]);
@@ -2264,11 +2307,6 @@ function PerfilSaude({ back }) {
     const usados = new Set([...e.ativas, ...e.inativas].map((s) => s.toLowerCase()));
     return (CATALOGO_SAUDE[key] || []).filter((s) => !usados.has(s.toLowerCase()));
   };
-  const counts = useMemo(() => {
-    let a = 0, i = 0, cat = 0;
-    for (const g of GRUPOS_SAUDE) { a += estado[g.key]?.ativas.length || 0; i += estado[g.key]?.inativas.length || 0; cat += catalogoDe(g.key).length; }
-    return { a, i, cat };
-  }, [estado]); // eslint-disable-line react-hooks/exhaustive-deps
   // GRAVA SOZINHO (2026-12-23; antes, sair sem tocar em "Guardar perfil" perdia tudo): pouco depois da última mudança, e já ao trocar
   // de pessoa, sair da tela ou do app. Um pedido de cada vez, para o último valer.
   const porGravar = useRef(null), relogio = useRef(null), emFila = useRef(Promise.resolve());
@@ -2285,11 +2323,11 @@ function PerfilSaude({ back }) {
     document.addEventListener('visibilitychange', aoEsconder);
     return () => { document.removeEventListener('visibilitychange', aoEsconder); gravarJa(); };
   }, [gravarJa]);
-  const mudou = (e, txt) => {
+  const mudou = (e, txt, demografia = corpo) => {
     const lado = (l) => Object.fromEntries(GRUPOS_SAUDE.map((g) => [g.key, e[g.key]?.[l] || []]));
-    const dados = { ativas: lado('ativas'), inativas: lado('inativas'), notas: txt };
+    const dados = { ativas: lado('ativas'), inativas: lado('inativas'), notas: txt, demografia };
     // a cópia local acompanha: trocar de pessoa e voltar mostra o que acabou de mudar
-    setPerfis((ps) => (ps || []).map((p) => (p.id !== curId ? p : { ...p, saude_estado: { ...p.saude_estado, inativas: dados.inativas },
+    setPerfis((ps) => (ps || []).map((p) => (p.id !== curId ? p : { ...p, saude_estado: { ...p.saude_estado, inativas: dados.inativas, demografia },
       resumo: { ...p.resumo, notas: txt, ...Object.fromEntries(GRUPOS_SAUDE.map((g) => [g.campo, dados.ativas[g.key]])) } })));
     porGravar.current = { id: curId, dados };
     clearTimeout(relogio.current); relogio.current = setTimeout(gravarJa, 900);
@@ -2300,6 +2338,7 @@ function PerfilSaude({ back }) {
   };
   gravarRef.current = gravarJa;
   const escreverNotas = (txt) => { setNotas(txt); mudou(estado, txt); };
+  const escreverCorpo = (campo, v) => { const d = { ...corpo, [campo]: v }; setCorpo(d); mudou(estado, notas, d); };
   useVoltarFecha(() => setScreen('edit'), screen === 'novo' && !!perfis?.length);
   const desativar = (key, s) => mut((n) => { n[key].ativas = n[key].ativas.filter((x) => x !== s); if (!n[key].inativas.includes(s)) n[key].inativas.push(s); });
   const reativar = (key, s) => mut((n) => { n[key].inativas = n[key].inativas.filter((x) => x !== s); if (!n[key].ativas.includes(s)) n[key].ativas.push(s); });
@@ -2315,7 +2354,7 @@ function PerfilSaude({ back }) {
       const ps = await carregar();
       const m = ps.find((p) => p.id === curId) || ps.find((p) => p.nome === membro.nome);
       if (m) selecionar(m);
-      setImp(''); setImpOpen(false); setMsg('Perfil importado do texto.');
+      setImp(''); setFolha(null); setMsg('Perfil importado do texto.');
     } catch { setMsg('Falha ao importar.'); } finally { setImpBusy(false); }
   }
   async function criar() {
@@ -2336,21 +2375,14 @@ function PerfilSaude({ back }) {
     const ini = (nv.nome.trim()[0] || '?').toUpperCase();
     return (
       <>
-        <Ctop title="Novo membro" back onBack={() => (perfis?.length ? setScreen('edit') : back())} />
+        <Ctop title={t('saude.novaPessoa')} back onBack={() => (perfis?.length ? setScreen('edit') : back())} />
         <div className="psw">
           <div className="form">
             <div className="av-pick"><div className="av-big">{ini}</div><div className="av-hint">A inicial vem do nome</div></div>
             <div className="fld"><label>Nome</label><input placeholder="Ex.: Maria Sousa" value={nv.nome} onChange={(e) => setNv({ ...nv, nome: e.target.value })} maxLength={80} /></div>
             <div className="fld"><label>Email</label><input type="email" placeholder="nome@email.com" value={nv.email} onChange={(e) => setNv({ ...nv, email: e.target.value })} /></div>
-            <div className="frow2">
-              <div className="fld"><label>Idade</label><div className="suffix"><input inputMode="numeric" placeholder="0" value={nv.idade} onChange={(e) => setNv({ ...nv, idade: e.target.value })} /><span className="u">anos</span></div></div>
-              <div className="fld"><label>Sexo</label><div className="segsex">{['Feminino', 'Masculino', 'Outro'].map((s) => <button key={s} className={nv.sexo === s ? 'on' : ''} onClick={() => setNv({ ...nv, sexo: s })}>{s === 'Feminino' ? 'F' : s === 'Masculino' ? 'M' : 'Outro'}</button>)}</div></div>
-            </div>
-            <div className="frow2">
-              <div className="fld"><label>Peso</label><div className="suffix"><input inputMode="decimal" placeholder="0" value={nv.peso} onChange={(e) => setNv({ ...nv, peso: e.target.value })} /><span className="u">kg</span></div></div>
-              <div className="fld"><label>Altura</label><div className="suffix"><input inputMode="numeric" placeholder="0" value={nv.altura} onChange={(e) => setNv({ ...nv, altura: e.target.value })} /><span className="u">cm</span></div></div>
-            </div>
-            <p style={{ font: '600 12px/1.5 var(--font)', color: 'var(--ink-2)', margin: '4px 4px 0' }}>A seguir poderá escolher as características de saúde deste perfil.</p>
+            <CamposCorpo v={nv} set={(k, x) => setNv({ ...nv, [k]: x })} />
+            <p style={{ font: '600 12px/1.5 var(--font)', color: 'var(--ink-2)', margin: '4px 4px 0' }}>A seguir você escolhe o que importa para a saúde desta pessoa.</p>
             {msg && <div style={{ font: '600 12.5px var(--font)', color: 'var(--coral)', margin: '8px 4px 0' }}>{msg}</div>}
           </div>
           <div className="pssave"><button className="cbtn cbtn-leaf" disabled={saving || !nv.nome.trim()} onClick={criar}>{saving ? '…' : 'Criar perfil'}</button></div>
@@ -2359,95 +2391,100 @@ function PerfilSaude({ back }) {
     );
   }
 
-  const cor = corId.get(curId) || 'var(--leaf-d)';
-  const area = (() => {
-    if (perfis == null) return <p className="empty">…</p>;
-    const blocos = GRUPOS_SAUDE.map((g) => {
-      const e = estado[g.key] || { ativas: [], inativas: [] };
-      const lista = view === 'add' ? catalogoDe(g.key) : view === 'on' ? e.ativas : e.inativas;
-      if (!lista.length) return null;
-      const cls = view === 'add' ? 'pill add' : view === 'on' ? 'pill on' : 'pill off';
-      const onTap = view === 'add' ? adicionar : view === 'on' ? desativar : reativar;
-      return (
-        <div className="grp" key={g.key}>
-          <div className="grp-h"><span className="gi" style={{ background: g.c }}><Ico name={g.gi} size={16} stroke={2.2} color="#fff" /></span><span className="gt">{g.t}</span><span className="gn">{lista.length}</span></div>
-          <div className="pills">
-            {lista.map((s) => (
-              <button className={cls} key={s} style={{ '--gc': g.c, '--gs': g.s, '--gd': g.d }} onClick={() => onTap(g.key, s)}>
-                <span className="tx">{s}</span>
-                <span className={`mk ${view === 'add' ? 'add-mk' : ''}`}>{view === 'on' ? <Ico name="check" size={13} stroke={3} /> : <Ico name="plus" size={13} stroke={2.6} />}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      );
-    }).filter(Boolean);
-    const vazio = view === 'add' ? ['Sem mais sugestões', 'Já adicionou todas as características sugeridas.']
-      : view === 'on' ? ['Sem características ativas', 'Toque em “Adicionar” para incluir, ou escreva nas notas abaixo.']
-        : ['Nada desativado', 'Tudo ativo. 👍'];
-    const pilulas = blocos.length ? blocos : <div className="emptyv"><b>{vazio[0]}</b>{vazio[1]}</div>;
-    if (view !== 'on') return pilulas;
-    // TEXTO LIVRE: o que não cabe em pílula (plano de refeições, suplementos, horários…).
-    // Entra na avaliação tal como as pílulas (o prompt inclui a linha "- Notas:").
-    return (
-      <>
-        {blocos.length ? blocos : null}
-        <div className="notas">
-          <label><Ico name="list" size={16} stroke={2.2} color="var(--leaf-d)" /> Notas / observações</label>
-          <textarea value={notas} onChange={(e) => escreverNotas(e.target.value)} maxLength={4000}
-            placeholder="O que não cabe em pílula — plano de refeições, horários de treino, valores de exames, observações do nutricionista…" />
-          <div className="hint">Texto livre. Entra na avaliação tal como as características acima.</div>
-        </div>
-        <div className="impbox">
-          {!impOpen ? (
-            <button className="imp-toggle" onClick={() => setImpOpen(true)}><Ico name="upload" size={15} stroke={2.2} /> Importar de um texto</button>
-          ) : (
-            <>
-              <label><Ico name="upload" size={16} stroke={2.2} color="var(--leaf-d)" /> Importar de um texto</label>
-              <textarea value={imp} onChange={(e) => setImp(e.target.value)}
-                placeholder="Cole aqui o perfil gerado pelo seu assistente — extraímos as características em pílulas, a demografia e as notas." />
-              <div className="hint">Substitui as características pelo que for extraído do texto.</div>
-              <div className="imp-acts">
-                <button className="imp-cancel" onClick={() => { setImpOpen(false); setImp(''); }}>Cancelar</button>
-                <button className="cbtn cbtn-leaf" disabled={impBusy || !imp.trim()} onClick={importar}>{impBusy ? 'Extraindo…' : 'Extrair características'}</button>
-              </div>
-            </>
-          )}
-        </div>
-      </>
-    );
-  })();
-
+  if (!membro) return <><Ctop title={t('mais.saude')} back onBack={back} /><p className="empty">…</p></>;
+  const abrir = (qual) => () => setFolha(qual);
+  const fechar = () => setFolha(null);
+  const comAtivas = GRUPOS_SAUDE.filter((g) => estado[g.key]?.ativas.length);
+  const LINHAS = [['notas', 'list', t('saude.notas'), notas.trim() || t('saude.nenhuma')],
+    ['corpo', 'user', t('saude.corpo'), [corpo.idade && `${corpo.idade} anos`, corpo.peso && `${corpo.peso} kg`].filter(Boolean).join(' · ')],
+    ['importar', 'upload', t('saude.importar'), '']];
   return (
     <>
-      <Ctop title="Perfil de saúde" back onBack={back} />
-      <div className="psw">
-        <div className="memrow">
+      <Ctop title={t('mais.saude')} back onBack={back} />
+      <div className="scrollarea ps">
+        <div className="ps-quem">
           {(perfis || []).map((p) => (
-            <button className={`mem ${p.id === curId ? 'on' : ''}`} key={p.id} onClick={() => selecionar(p)}>
-              <span className="mav" style={p.id === curId ? { background: corId.get(p.id), color: '#fff', border: 0 } : undefined}>{inicial(p.nome)}</span>
-              <span className="mnm">{p.nome}</span>
+            <button className={p.id === curId ? 'on' : ''} key={p.id} aria-pressed={p.id === curId} onClick={() => selecionar(p)}>
+              <span style={{ background: corId.get(p.id) }}>{inicial(p.nome)}</span>{p.nome}
             </button>
           ))}
-          <button className="mem add-mem" onClick={() => { setNv({ nome: '', email: '', idade: '', sexo: '', peso: '', altura: '' }); setScreen('novo'); }}><span className="mav"><Ico name="plus" size={18} stroke={2.6} /></span><span className="mnm">Novo</span></button>
+          <button className="ad" aria-label={t('saude.novaPessoa')} onClick={() => { setNv({ nome: '', email: '', idade: '', sexo: '', peso: '', altura: '' }); setScreen('novo'); }}><Ico name="plus" size={20} stroke={2.4} /></button>
         </div>
-        {membro && (
-          <div className="who">
-            <span className="av" style={{ background: cor, color: '#fff' }}>{inicial(membro.nome)}</span>
-            <div><div className="nm">{membro.nome}</div><div className="sb">{subDemografia(membro.saude_estado?.demografia)}</div></div>
-            <div className="cnt"><b>{counts.a}</b><span>ativas</span></div>
-          </div>
-        )}
-        <div className="seg">
-          <button className={view === 'on' ? 'on' : ''} onClick={() => setView('on')}>Ativas <span className="b">{counts.a}</span></button>
-          <button className={`off-tab ${view === 'off' ? 'on' : ''}`} onClick={() => setView('off')}>Desativadas <span className="b">{counts.i}</span></button>
-          <button className={`add-tab ${view === 'add' ? 'on' : ''}`} onClick={() => setView('add')}><Ico name="plus" size={16} stroke={2.8} /> Adicionar <span className="b">{counts.cat}</span></button>
+        {!comAtivas.length && <p className="dica">{t('saude.vazio')}<small>{t('saude.vazioSub')}</small></p>}
+        {comAtivas.map((g) => <GrupoSaude key={g.key} g={g} lista={estado[g.key].ativas} onTocar={desativar} />)}
+        <button className="cbtn cbtn-leaf ps-mais" onClick={abrir('add')}><Ico name="plus" size={19} stroke={2.6} color="#fff" /> {t('saude.adicionar')}</button>
+        <div className="mlinhas ps-linhas">
+          {LINHAS.map(([k, ic, nome, valor]) => (
+            <button key={k} onClick={abrir(k)}><Ico name={ic} size={21} stroke={2} color="var(--leaf-d)" /><b>{nome}</b><span>{valor}</span><i><Ico name="chevron" size={16} stroke={2.4} /></i></button>
+          ))}
         </div>
-        <div className="area">{area}</div>
-        {msg && <div className={`ps-estado ${msg === 'falhou' ? 'mau' : ''}`} role="status">
-          {msg === 'falhou' ? <button onClick={gravarJa}>{t('saude.falhou')}</button> : ['gravando', 'gravado'].includes(msg) ? t(`saude.${msg}`) : msg}
-        </div>}
       </div>
+      {msg && <div className={`ps-estado ${msg === 'falhou' ? 'mau' : ''}`} role="status">
+        {msg === 'falhou' ? <button onClick={gravarJa}>{t('saude.falhou')}</button> : ['gravando', 'gravado'].includes(msg) ? t(`saude.${msg}`) : msg}
+      </div>}
+      {folha === 'add' && <AdicionarSaude estado={estado} catalogoDe={catalogoDe} onFechar={fechar}
+        onTocar={(key, s) => (estado[key]?.inativas.includes(s) ? reativar : adicionar)(key, s)} />}
+      {folha === 'notas' && <Folha titulo={t('saude.notas')} onFechar={fechar}>
+        <textarea className="ps-txt" value={notas} onChange={(e) => escreverNotas(e.target.value)} maxLength={4000} placeholder={t('saude.notasEx')} />
+        <p className="ps-dica">{t('saude.notasSub')}</p>
+      </Folha>}
+      {folha === 'corpo' && <Folha titulo={t('saude.corpo')} onFechar={fechar}><div className="psw"><CamposCorpo v={corpo} set={escreverCorpo} /></div></Folha>}
+      {folha === 'importar' && <Folha titulo={t('saude.importar')} onFechar={fechar}>
+        <textarea className="ps-txt" value={imp} onChange={(e) => setImp(e.target.value)} placeholder={t('saude.importarEx')} />
+        <p className="ps-dica">{t('saude.importarSub')}</p>
+        <button className="cbtn cbtn-leaf ps-mais" disabled={impBusy || !imp.trim()} onClick={importar}>{impBusy ? t('saude.importando') : t('saude.importarBt')}</button>
+      </Folha>}
+    </>
+  );
+}
+
+// Painel que sobe de baixo, com título e fechar (o voltar do celular também o fecha).
+function Folha({ titulo, onFechar, alta, children }) {
+  useVoltarFecha(onFechar);
+  return (
+    <div className="sheet-bg" onClick={onFechar}>
+      <div className={`sheet folha ${alta ? 'alta' : ''}`} role="dialog" aria-label={titulo} onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-h"><b>{titulo}</b><button className="sheet-x" aria-label={t('comum.fechar')} onClick={onFechar}><Ico name="close" size={18} /></button></div>
+        <div className="folha-c">{children}</div>
+      </div>
+    </div>
+  );
+}
+// Um grupo de características: na tela, tocar tira (×); em "Adicionar", tocar põe (+).
+function GrupoSaude({ g, lista, mais, onTocar }) {
+  return (
+    <div className="ng" style={{ '--gc': g.c, '--gs': g.s, '--gd': g.d }}>
+      <h4>{g.t}</h4>
+      <div className="nps">{lista.map((s) => (
+        <button className={`np ${mais ? 'mais' : ''}`} key={s} aria-label={t(mais ? 'saude.por' : 'saude.tirar', { nome: s })} onClick={() => onTocar(g.key, s)}>
+          {s}<Ico name={mais ? 'plus' : 'close'} size={14} stroke={2.7} />
+        </button>
+      ))}</div>
+    </div>
+  );
+}
+// As que a pessoa já usou (desativadas) aparecem primeiro em cada grupo.
+function AdicionarSaude({ estado, catalogoDe, onTocar, onFechar }) {
+  const [q, setQ] = useState('');
+  const chave = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const grupos = GRUPOS_SAUDE.map((g) => [g, [...(estado[g.key]?.inativas || []), ...catalogoDe(g.key)].filter((s) => chave(`${g.t} ${s}`).includes(chave(q.trim())))]).filter(([, l]) => l.length);
+  return (
+    <Folha titulo={t('saude.adicionar')} onFechar={onFechar} alta>
+      <label className="ps-busca"><Ico name="search" size={19} stroke={2.2} color="var(--leaf-d)" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('saude.buscar')} aria-label={t('saude.buscar')} /></label>
+      {grupos.map(([g, l]) => <GrupoSaude key={g.key} g={g} lista={l} mais onTocar={onTocar} />)}
+      {!grupos.length && <p className="dica">{t('saude.semResultado')}<small>{t('saude.semResultadoSub')}</small></p>}
+    </Folha>
+  );
+}
+function CamposCorpo({ v, set }) {
+  const campo = (k, nome, un, modo = 'numeric') => <div className="fld"><label htmlFor={`ps-${k}`}>{nome}</label><div className="suffix"><input id={`ps-${k}`} inputMode={modo} placeholder="0" value={v[k] || ''} onChange={(e) => set(k, e.target.value)} /><span className="u">{un}</span></div></div>;
+  return (
+    <>
+      <div className="frow2">
+        {campo('idade', 'Idade', 'anos')}
+        <div className="fld"><label>Sexo</label><div className="segsex">{['Feminino', 'Masculino', 'Outro'].map((s) => <button key={s} className={v.sexo === s ? 'on' : ''} onClick={() => set('sexo', s)}>{s === 'Feminino' ? 'F' : s === 'Masculino' ? 'M' : 'Outro'}</button>)}</div></div>
+      </div>
+      <div className="frow2">{campo('peso', 'Peso', 'kg', 'decimal')}{campo('altura', 'Altura', 'cm')}</div>
     </>
   );
 }
@@ -3236,7 +3273,9 @@ function FichaRemedio({ info, abrir }) {
   );
 }
 
-function Scanner({ go, back, somente, itemId, nomeItem, paraLista, paraComparar, addCmp, k, modoIni = 'codigo' }) { // itemId: identificar linha do talão; paraLista: ADICIONAR à lista; paraComparar: ADICIONAR ao cesto de comparação
+function Scanner({ go, back, somente, itemId, nomeItem, paraLista, paraComparar, paraDespensa, addCmp, k, modoIni = 'codigo' }) { // itemId: identificar linha do talão; paraLista: ADICIONAR à lista; paraComparar: ADICIONAR ao cesto de comparação
+  // o que se lê volta para a tela que pediu: comparação ou despensa
+  const junta = paraComparar || paraDespensa, entregar = paraDespensa ? guardarNaDespensa : addCmp;
   const [modo, setModo] = useState(modoIni);
   useEffect(() => { setModo(modoIni); setFoto(null); }, [k, modoIni]);
   const [erro, setErro] = useState(false);
@@ -3279,16 +3318,16 @@ function Scanner({ go, back, somente, itemId, nomeItem, paraLista, paraComparar,
       // resolve INSTANTÂNEO/OFFLINE sem ir ao servidor. Telemetria: hit só se há NOME local
       // utilizável (um registo sem nome é, na prática, um miss).
       const fl = await fichaLocal(cod);
-      registarHitLocal(cod, !!fl?.nome, paraLista ? 'lista' : paraComparar ? 'comparar' : 'consulta');
+      registarHitLocal(cod, !!fl?.nome, paraLista ? 'lista' : paraDespensa ? 'despensa' : junta ? 'comparar' : 'consulta');
       if (fl?.nome) {
         // CONSULTA → ficha (a própria ficha trata o nome via /info quando online).
-        if (!paraLista && !paraComparar) { go('ficha', { ean: cod }); return; }
+        if (!paraLista && !junta) { go('ficha', { ean: cod }); return; }
         // LISTA/COMPARAR guardam o NOME verbatim → só usam o nome local quando é PT-fiável:
         // origem 'pt_cat' (lojas PT) ou 'uso' (já traduzido no servidor). 'merc_es'/'pt_off'
         // podem trazer nome estrangeiro → caem no caminho do servidor, que TRADUZ e persiste.
         const ptOk = fl.origem === 'pt_cat' || fl.origem === 'uso';
         if (ptOk) {
-          if (paraComparar) { addCmp({ ean: cod, nome: fl.nome }); back(); return; }
+          if (junta) { entregar({ ean: cod, nome: fl.nome }); back(); return; }
           await juntarFila([{ nome: fl.nome, ean: cod }]);
           go('lista', { destaque: cod }); return; // adicionado → volta à lista, com o item EM DESTAQUE
         }
@@ -3311,8 +3350,8 @@ function Scanner({ go, back, somente, itemId, nomeItem, paraLista, paraComparar,
       try { const c = await consultarProdutoEan(cod, { pt: true }); if (c?.nome) nm = c.nome; } catch { /* fica o nm do /info */ }
       // MODO COMPARAR: junta ao cesto de comparação (sem ir à ficha). Com nome → junta já;
       // sem nome → cadastro por foto e depois junta.
-      if (paraComparar) {
-        if (nm) { addCmp({ ean: cod, nome: nm }); back(); } // junta e VOLTA já à Comparar (sem tela intermédia)
+      if (junta) {
+        if (nm) { entregar({ ean: cod, nome: nm }); back(); } // junta e VOLTA já à Comparar (sem tela intermédia)
         else setRegisto({ ean: cod, fotos: [], naoLido: true }); // não-identificado → foto p/ identificar
         return;
       }
@@ -3322,7 +3361,7 @@ function Scanner({ go, back, somente, itemId, nomeItem, paraLista, paraComparar,
       if (fichaMagra) { setRegisto({ ean: cod, fotos: [], naoLido: true }); return; }
       if (info?.existe || nm) { go('ficha', { ean: cod }); return; }
       setRegisto({ ean: cod, fotos: [], naoLido: true });
-    } catch { if (paraLista || paraComparar) setRegisto({ ean: cod, fotos: [], naoLido: true }); else go('ficha', { ean: cod }); }
+    } catch { if (paraLista || junta) setRegisto({ ean: cod, fotos: [], naoLido: true }); else go('ficha', { ean: cod }); }
     finally { setChk(false); }
   };
   // CÓDIGO: câmara + leitura REAL (mesma função provada da v1). Pára enquanto verifica
@@ -3364,7 +3403,7 @@ function Scanner({ go, back, somente, itemId, nomeItem, paraLista, paraComparar,
     try {
       const r = await identificarProduto({ ean: registo.ean, fotos: registo.fotos });
       const nm = r?.vlm?.nome || r?.off?.nome || 'Produto';
-      if (paraComparar) { addCmp({ ean: registo.ean, nome: nm }); back(); } // junta e volta já à Comparar
+      if (junta) { entregar({ ean: registo.ean, nome: nm }); back(); } // junta e volta já à Comparar
       else if (paraLista) { await juntarFila([{ nome: nm, ean: registo.ean }]); setRegisto(null); go('lista', { destaque: registo.ean }); } // adicionado → volta à lista, item EM DESTAQUE
       else go('ficha', { ean: registo.ean, nome: nm }, { replace: true }); // passa o nome → a ficha não pisca "sem nome"
     } catch { setRegBusy(false); setRegisto((r) => r && { ...r, erro: true }); }
@@ -3397,7 +3436,7 @@ function Scanner({ go, back, somente, itemId, nomeItem, paraLista, paraComparar,
   return (
     <>
       <Ctop
-        title={registo ? (paraLista || paraComparar ? 'Identificar por foto' : 'Cadastrar produto') : paraComparar ? 'Escanear para comparar' : paraLista ? 'Adicionar à lista' : itemId ? 'Identificar produto' : 'Consultar produto'}
+        title={registo ? (paraLista || junta ? 'Identificar por foto' : 'Cadastrar produto') : paraDespensa ? t('desp.ler') : junta ? 'Escanear para comparar' : paraLista ? 'Adicionar à lista' : itemId ? 'Identificar produto' : 'Consultar produto'}
         sub={registo ? `EAN ${registo.ean}` : itemId ? nomeTalao(nomeItem) : (code ? 'aponte para o código' : 'fotografe o produto')}
         back onBack={registo ? () => { setRegisto(null); setChk(false); } : back}
       />

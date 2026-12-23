@@ -319,6 +319,7 @@ CREATE TABLE perfil_membro (
 ### 1e. Índice das migrações 058–100 (movido do CLAUDE.md em 2026-09-29)
 Uma linha por migração, da mais recente para a mais antiga; DDL nas próprias migrações (`backend/migrations/`). Aditivas por regra. *(`off_full` e `ean_lookup` foram criadas por script, não por migração numerada — ver §1d e abaixo.)*
 
+- **107** — `despensa.sku_id` (único) e `ean` opcional: uma linha é um código de barras OU um produto da casa. `GET /api/produto/despensa` só traz os sem código com `?todos=1` (v2); `GET /despensa/sugestoes` = o que veio no último talão; `GET /comparaveis` = já comprados com tabela nutricional, por tipo.
 - **106** — `fatura_job.envio` (id gerado no telefone, único por utilizador): a mesma foto reenviada devolve o mesmo job em `POST /api/faturas`, não cria outra leitura.
 - **105** — `fatura.revisto_em`/`revisto_por`: leitura duvidosa conferida por uma pessoa. `GET /api/faturas/:id` devolve `nota.duvida` (porquê: soma, total, dia, linhas; e se há foto), `POST /api/faturas/:id/confirmar {data?}` põe `needs_review=0` e os preços voltam a contar (`normaliza/duvidaTalao.js`).
 - **104** — `lista_op` (`op` = id gerado no telefone, `item_id`): adicionar e +/- da lista feitos uma só vez, mesmo reenviados com rede fraca (`src/listaOp.js`; o campo `op` é opcional em `POST /lista`, em cada produto do `/lote` e no `PATCH {inc}`).

@@ -1415,20 +1415,20 @@ produtoRouter.post('/local-hit', requireAuth, async (req, res) => {
   }
 });
 
-// "Despensa" = inventário do que a casa TEM, alimentado por SCAN (migração 049).
-// Já NÃO deriva das compras (decisão do dono, 2026-06-12: o que se comprou não diz
-// o que ainda está em casa). Partilhada; ordenada pelo scan mais recente.
+// "Despensa" = inventário do que a casa TEM (migração 049). Já NÃO deriva das compras (decisão do dono, 2026-06-12: o que
+// se comprou não diz o que ainda está em casa); as compras só SUGEREM, e entra o que a pessoa tocar (dono, 2026-12-23).
+// `?todos=1` (v2) traz também os produtos sem código de barras (migr. 107); a v1, congelada, só conhece os que o têm. Partilhada; ordenada pelo scan mais recente.
 produtoRouter.get('/despensa', requireAuth, async (req, res) => {
   try {
     const pool = getPool();
     const mercado = req.query.mercado || null;
     const [rows] = await pool.query(
-      `SELECT ean, nome, marca, validade, atualizado_em AS data FROM despensa ORDER BY atualizado_em DESC, id DESC`);
+      `SELECT ean, sku_id, nome, marca, validade, atualizado_em AS data FROM despensa ${req.query.todos ? '' : 'WHERE ean IS NOT NULL'} ORDER BY atualizado_em DESC, id DESC`);
     const limparVal = (v) => { const s = String(v ?? '').trim(); return s && !/^null$/i.test(s) ? s : null; };
     // NOME PT-FIRST: o nome canónico (produto_ean, já traduzido pelo backfill) vence o nome guardado
     // no scan, que podia ser espanhol/estrangeiro. Os que ainda parecem estrangeiros traduzem-se em
     // FUNDO (garantirFichaPT persiste em produto_ean) e a despensa é corrigida → próximo load fica PT.
-    const eans = [...new Set(rows.map((r) => r.ean))];
+    const eans = [...new Set(rows.map((r) => r.ean).filter(Boolean))];
     const cls = new Map(), ptByEan = new Map();
     if (eans.length) {
       const ph = eans.map(() => '?').join(',');
@@ -1440,13 +1440,13 @@ produtoRouter.get('/despensa', requireAuth, async (req, res) => {
     // NOME PT-FIRST: classificação canónica (LLM) > nome do produto_ean (traduzido) > nome guardado no scan.
     const nomeFinal = (r) => { const c = cls.get(String(r.ean)); if (c?.nome_pt && !pareceEstrangeiro(c.nome_pt)) return c.nome_pt; const cano = ptByEan.get(String(r.ean)); return (cano && !pareceEstrangeiro(cano)) ? cano : r.nome; };
     // MESMO enriquecimento da lista (marca, tamanho, preço) → formato rico. `seccao` = secção canónica (LLM).
-    const itens = rows.map((r) => ({ id: r.ean, nome: nomeFinal(r), ean: r.ean, seccao: cls.get(String(r.ean))?.seccao || null, estado: 'ativo', quantidade: 1, marca_scan: r.marca, validade: limparVal(r.validade), data: r.data }));
+    const itens = rows.map((r) => ({ id: r.ean || `s${r.sku_id}`, nome: nomeFinal(r), ean: r.ean, sku_id: r.sku_id, seccao: cls.get(String(r.ean))?.seccao || null, estado: 'ativo', quantidade: 1, marca_scan: r.marca, validade: limparVal(r.validade), data: r.data }));
     await resolverItensLista(pool, itens, mercado, { leve: true }); // inventário: salta a estimativa de preço pelo irmão (~1,7s)
     for (const it of itens) { if (!it.marca) it.marca = it.marca_scan || null; delete it.marca_scan; }
     res.json({ produtos: itens });
     // FUNDO (não bloqueia): LLM classifica+traduz os SEM classificação canónica (ou ainda estrangeiros) →
     // persiste em ean_classificacao + produto_ean.nome → MELHORA A BASE; próximo load fica correto.
-    const faltam = rows.filter((r) => !cls.has(r.ean) || pareceEstrangeiro(nomeFinal(r)));
+    const faltam = rows.filter((r) => r.ean && (!cls.has(r.ean) || pareceEstrangeiro(nomeFinal(r))));
     if (faltam.length) enriquecerDespensaLLM(pool, faltam.map((r) => ({ ean: r.ean, nome: nomeFinal(r) }))).catch(() => {});
   } catch (e) {
     console.error('[produto/despensa] erro:', e.message);
@@ -1454,12 +1454,70 @@ produtoRouter.get('/despensa', requireAuth, async (req, res) => {
   }
 });
 
-// Põe um produto na despensa (por scan, ao fazer a lista). Upsert por EAN: re-scan
+// Linhas dos talões, da compra mais recente para a mais antiga (pela DATA da compra: talões antigos também se importam hoje).
+// O código é o do talão ou o que se identificou depois (foto/leitura).
+const linhasCompradas = async (pool, extra = '', limite = 5000) => (await pool.query(
+  `SELECT i.sku_id, COALESCE(i.ean, pe.ean) AS ean, s.nome_canonico AS sku_nome, s.grupo, s.unidade_base AS unidade, i.preco_por_base AS ppb,
+          i.fatura_id, DATE_FORMAT(f.data_compra, '%Y-%m-%d') AS data, COALESCE(l.cadeia, l.nome) AS loja
+     FROM item i JOIN fatura f ON f.id = i.fatura_id JOIN loja l ON l.id = f.loja_id JOIN sku_normalizado s ON s.id = i.sku_id
+     LEFT JOIN (SELECT item_id, MIN(ean) AS ean FROM produto_ean WHERE item_id IS NOT NULL GROUP BY item_id) pe ON pe.item_id = i.id
+    WHERE i.is_non_product = 0 AND i.preco_liquido > 0 ${extra} ORDER BY f.data_compra DESC, f.id DESC, i.id LIMIT ${limite}`))[0];
+
+// O que sugerir para a despensa: vazia → as últimas compras; com itens → o que veio no último talão e ainda não está lá.
+produtoRouter.get('/despensa/sugestoes', requireAuth, async (req, res) => {
+  try {
+    const pool = getPool();
+    const [ja] = await pool.query('SELECT ean, sku_id FROM despensa');
+    const eans = ja.map((r) => r.ean).filter(Boolean);
+    const [porEan] = eans.length ? await pool.query(
+      `SELECT sku_id FROM item WHERE ean IN (?) AND sku_id IS NOT NULL
+       UNION SELECT i.sku_id FROM produto_ean pe JOIN item i ON i.id = pe.item_id WHERE pe.ean IN (?) AND i.sku_id IS NOT NULL`, [eans, eans]) : [[]];
+    const linhas = (await linhasCompradas(pool, 'AND f.data_compra <= CURDATE()', 400)).map((l) => ({ ...l, nome: l.sku_nome }));
+    const r = sugestoesDespensa(linhas, { vazia: !ja.length, eans: new Set(eans.map(String)), skus: new Set([...ja, ...porEan].map((x) => x.sku_id).filter(Boolean)) });
+    const tam = new Map();
+    for (const c of await comprasDosSkus(pool, r.itens.map((x) => x.sku_id))) if (!tam.has(c.sku_id)) tam.set(c.sku_id, tamanhoDaCompra(c));
+    res.json({ ...r, itens: r.itens.map((x) => ({ ...x, tamanho: tam.get(x.sku_id) || null })) });
+  } catch (e) {
+    console.error('[produto/despensa sugestoes] erro:', e.message);
+    res.status(500).json({ erro: 'Falha a sugerir produtos' });
+  }
+});
+
+// Produtos que a casa já comprou e que dá para comparar (com código e tabela nutricional), por tipo.
+produtoRouter.get('/comparaveis', requireAuth, async (req, res) => {
+  try {
+    const pool = getPool();
+    const linhas = (await linhasCompradas(pool)).filter((l) => l.ean);
+    const eans = [...new Set(linhas.map((l) => String(l.ean)))];
+    if (!eans.length) return res.json({ tipos: [] });
+    const [base] = await pool.query('SELECT ean FROM base_local WHERE ean IN (?) AND nutricao IS NOT NULL', [eans]);
+    const [fichas] = await pool.query(
+      `SELECT ean, MIN(NULLIF(nome, '')) AS nome, MIN(NULLIF(marca, '')) AS marca,
+              MAX(JSON_TYPE(JSON_EXTRACT(off_json, '$.nutricao_100g')) = 'OBJECT') AS nut FROM produto_ean WHERE ean IN (?) GROUP BY ean`, [eans]);
+    const ficha = new Map(fichas.map((f) => [String(f.ean), f]));
+    const comNutricao = new Set([...base, ...fichas.filter((f) => Number(f.nut) === 1)].map((x) => String(x.ean)));
+    const nomeDe = (l) => { const n = ficha.get(String(l.ean))?.nome; return n && !pareceEstrangeiro(n) ? n : l.sku_nome; };
+    res.json({ tipos: produtosParaComparar(linhas.map((l) => ({ ...l, nome: nomeDe(l), marca: ficha.get(String(l.ean))?.marca })), comNutricao) });
+  } catch (e) {
+    console.error('[produto/comparaveis] erro:', e.message);
+    res.status(500).json({ erro: 'Falha a listar os produtos' });
+  }
+});
+
+// Põe um produto na despensa: pelo código ou, se não o tem, pelo produto da casa ({ sku_id }). Upsert por EAN: re-scan
 // não duplica, só atualiza o "visto agora". nome/marca/validade completam-se da
 // ficha do EAN quando não vêm no pedido (o scan-para-lista já resolve o nome PT).
 produtoRouter.post('/despensa', requireAuth, async (req, res) => {
   try {
     const ean = String(req.body?.ean || '').replace(/\D/g, '');
+    const skuId = Number(req.body?.sku_id) || null;
+    if (!ean && skuId) {
+      const [[s]] = await getPool().query('SELECT nome_canonico AS nome FROM sku_normalizado WHERE id = ?', [skuId]);
+      if (!s) return res.status(404).json({ erro: 'Produto não encontrado' });
+      await getPool().query(
+        'INSERT INTO despensa (sku_id, nome, utilizador) VALUES (?,?,?) ON DUPLICATE KEY UPDATE utilizador = VALUES(utilizador), atualizado_em = CURRENT_TIMESTAMP', [skuId, s.nome, req.user.id]);
+      return res.json({ ok: true, id: `s${skuId}`, nome: s.nome });
+    }
     if (!eanValido(ean)) return res.status(400).json({ erro: 'EAN inválido' });
     let nome = String(req.body?.nome || '').trim().slice(0, 200) || null;
     let marca = String(req.body?.marca || '').trim().slice(0, 120) || null;
@@ -1476,16 +1534,18 @@ produtoRouter.post('/despensa', requireAuth, async (req, res) => {
        ON DUPLICATE KEY UPDATE nome=COALESCE(VALUES(nome), nome), marca=COALESCE(VALUES(marca), marca),
          validade=COALESCE(VALUES(validade), validade), utilizador=VALUES(utilizador), atualizado_em=CURRENT_TIMESTAMP`,
       [ean, nome, marca, validade, req.user.id]);
-    res.json({ ok: true, ean, nome });
+    res.json({ ok: true, id: ean, ean, nome });
   } catch (e) {
     console.error('[produto/despensa POST] erro:', e.message);
     res.status(500).json({ erro: 'Falha a guardar na despensa' });
   }
 });
 
-// Tira um produto da despensa (já consumido / enganou-se no scan).
+// Tira um produto da despensa (já consumido / enganou-se no scan). Sem código, o id é `s<sku>`.
 produtoRouter.delete('/despensa/:ean', requireAuth, async (req, res) => {
   try {
+    const sku = /^s(\d+)$/.exec(String(req.params.ean || ''))?.[1];
+    if (sku) { await getPool().query('DELETE FROM despensa WHERE sku_id = ?', [Number(sku)]); return res.json({ ok: true }); }
     const ean = String(req.params.ean || '').replace(/\D/g, '');
     if (!ean) return res.status(400).json({ erro: 'EAN inválido' });
     await getPool().query('DELETE FROM despensa WHERE ean = ?', [ean]);

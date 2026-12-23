@@ -139,4 +139,12 @@ As 4 últimas compras em linhas ocupavam quase tanto como a lista, que é o mais
 - Sem seta de voltar em Lista e Compras (já estão na barra), sem Perfil de saúde repetido no menu da conta e sem o total do mês atual
   repetido em Compras. Cada tela tem o nome do botão que a abre (Despensa, Receitas, Compras, Nome).
 
-Por fazer (com imagem antes): Perfil de saúde mais leve; Despensa e Comparar vazias a sugerir produtos já comprados.
+### Perfil, Despensa e Comparar (2026-12-23, aprovado com imagens; versão anterior: tag `v0.0.190.112`)
+
+- **Perfil de saúde:** só o que está ativo (o × tira); "Adicionar" abre a lista com busca, com o que já se usou primeiro. Notas, idade/peso/altura
+  (agora editáveis) e importar são três linhas. Saíram as abas Ativas/Desativadas/Adicionar, os contadores e o cartão com o nome repetido.
+- **Despensa:** quadros como na Lista (ou linhas, na visão Nomes); tocar abre "Acabou" e "Ver o produto". Sugere o que veio no último talão
+  e entra só o que se toca; vazia, sugere as últimas compras. Aceita produtos sem código de barras (migr. 107). "Ler código de barras"
+  voltou a guardar na despensa: na v2 abria a ficha e não guardava nada.
+- **Comparar:** escolhe-se entre o que a casa já comprou, por tipo; o que se lê pelo código junta-se à mesma escolha. Só entram produtos
+  com código e tabela nutricional; o preço mostrado é o pago. Regras puras em `normaliza/compradosCasa.js`.

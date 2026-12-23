@@ -356,20 +356,32 @@ export async function criarMonitor({ ean, baseline, origem }) {
   return r.json(); // a linha usuario_monitor criada/atualizada
 }
 
-export async function listarDespensa() {
-  const r = await call('/api/produto/despensa');
+export async function listarDespensa({ todos } = {}) { // todos (v2): também os produtos sem código de barras
+  const r = await call(`/api/produto/despensa${todos ? '?todos=1' : ''}`);
   if (!r.ok) throw new Error(`despensa ${r.status}`);
   const { produtos } = await r.json();
   return produtos || [];
 }
 // Põe um produto (scaneado) na despensa = "tenho isto em casa". Upsert por EAN.
-export async function adicionarDespensa(ean, nome) {
+export async function adicionarDespensa(ean, nome, skuId) {
   const r = await call('/api/produto/despensa', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ean, nome }),
+    body: JSON.stringify({ ean, nome, sku_id: skuId }),
   });
   if (!r.ok) throw new Error(`despensa add ${r.status}`);
   return r.json();
+}
+// O que a casa comprou por último e ainda não está na despensa → { loja, data, itens }
+export async function sugestoesDespensa() {
+  const r = await call('/api/produto/despensa/sugestoes');
+  if (!r.ok) throw new Error(`despensa sug ${r.status}`);
+  return r.json();
+}
+// Produtos já comprados que dá para comparar, por tipo → [{ id, nome, produtos }]
+export async function comparaveisDaCasa() {
+  const r = await call('/api/produto/comparaveis');
+  if (!r.ok) throw new Error(`comparaveis ${r.status}`);
+  return (await r.json()).tipos || [];
 }
 export async function removerDespensa(ean) {
   const r = await call(`/api/produto/despensa/${encodeURIComponent(ean)}`, { method: 'DELETE' });

@@ -877,54 +877,6 @@
 
 /* ===== editor de perfil de saúde (scoped .v2 .psw) — handoff cartoon v13 ===== */
 .v2 .psw{display:flex;flex-direction:column;flex:1;min-height:0}
-.v2 .psw .who{display:flex;align-items:center;gap:12px;margin:2px 16px 4px;background:var(--card);border:2px solid #fff;border-radius:var(--r);padding:13px 15px;box-shadow:var(--sh-sm);flex:0 0 auto}
-.v2 .psw .who .av{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font:800 19px var(--disp);flex:0 0 auto}
-.v2 .psw .who .nm{font:800 17px var(--disp);color:var(--ink);line-height:1.05}
-.v2 .psw .who .sb{font:600 12px var(--font);color:var(--ink-2);margin-top:2px}
-.v2 .psw .who .cnt{margin-left:auto;text-align:center;background:var(--leaf-soft);border-radius:14px;padding:6px 12px}
-.v2 .psw .who .cnt b{display:block;font:800 19px var(--disp);color:var(--leaf-d);line-height:1}
-.v2 .psw .who .cnt span{font:700 9.5px var(--font);color:var(--leaf-d);text-transform:uppercase;letter-spacing:.04em}
-.v2 .psw .memrow{display:flex;gap:8px;overflow-x:auto;padding:6px 16px 4px;flex:0 0 auto;scrollbar-width:none}
-.v2 .psw .memrow::-webkit-scrollbar{display:none}
-.v2 .psw .mem{display:flex;flex-direction:column;align-items:center;gap:5px;background:0;border:0;cursor:pointer;flex:0 0 auto;width:62px}
-.v2 .psw .mem .mav{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font:800 18px var(--disp);background:var(--card);color:var(--ink-3);border:2px solid var(--line);transition:.14s}
-.v2 .psw .mem .mnm{font:700 11.5px var(--font);color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62px}
-.v2 .psw .mem.on .mav{border-color:var(--leaf);box-shadow:0 0 0 3px var(--leaf-soft)}
-.v2 .psw .mem.on .mnm{color:var(--ink)}
-.v2 .psw .mem.add-mem .mav{border-style:dashed;color:var(--ink-3)}
-.v2 .psw .seg{display:flex;gap:6px;margin:6px 16px 2px;background:var(--cream-2);border-radius:var(--r-pill);padding:5px;flex:0 0 auto}
-.v2 .psw .seg button{flex:1;border:0;background:0;cursor:pointer;border-radius:var(--r-pill);padding:10px 4px;font:800 12.5px var(--disp);color:var(--ink-2);display:flex;align-items:center;justify-content:center;gap:5px;transition:.14s;white-space:nowrap}
-.v2 .psw .seg button .b{min-width:22px;height:20px;padding:0 6px;border-radius:var(--r-pill);background:var(--card);color:var(--ink-3);font:800 11px var(--font);display:grid;place-items:center}
-.v2 .psw .seg button.on{background:var(--card);color:var(--leaf-d);box-shadow:var(--sh-sm)}
-.v2 .psw .seg button.on .b{background:var(--leaf-soft);color:var(--leaf-d)}
-.v2 .psw .seg button.on.off-tab{color:var(--ink)}
-.v2 .psw .seg button.on.off-tab .b{background:var(--cream-2);color:var(--ink-2)}
-.v2 .psw .seg button.add-tab.on{color:var(--amber-d)}
-.v2 .psw .seg button.add-tab.on .b{background:var(--amber-soft);color:var(--amber-d)}
-.v2 .psw .area{flex:1;overflow-y:auto;padding:8px 16px 22px;min-height:0}
-.v2 .psw .area::-webkit-scrollbar{width:0}
-.v2 .psw .grp{margin-top:16px}
-.v2 .psw .grp:first-child{margin-top:6px}
-.v2 .psw .grp-h{display:flex;align-items:center;gap:8px;margin:0 2px 10px}
-.v2 .psw .grp-h .gi{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;color:#fff;flex:0 0 auto}
-.v2 .psw .grp-h .gt{font:800 14.5px var(--disp);color:var(--ink)}
-.v2 .psw .grp-h .gn{margin-left:auto;font:700 11.5px var(--font);color:var(--ink-3)}
-.v2 .psw .pills{display:flex;flex-wrap:wrap;gap:9px}
-.v2 .psw .pill{display:inline-flex;align-items:flex-start;gap:9px;max-width:100%;padding:11px 15px 11px 13px;border-radius:18px;border:2px solid var(--line);background:var(--card);cursor:pointer;transition:.14s;text-align:left}
-.v2 .psw .pill .tx{font:700 13.5px/1.35 var(--font);color:var(--ink-2);min-width:0;overflow-wrap:anywhere}
-.v2 .psw .pill .tx small{display:block;font:600 11px var(--font);color:var(--ink-3);margin-top:1px}
-.v2 .psw .pill .mk{width:24px;height:24px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;border:2px solid var(--line);color:transparent;background:transparent;transition:.14s}
-.v2 .psw .pill:active{transform:scale(.97)}
-.v2 .psw .pill.on{border-color:var(--gc,var(--leaf));background:var(--gs,var(--leaf-soft))}
-.v2 .psw .pill.on .tx{color:var(--gd,var(--leaf-d))}
-.v2 .psw .pill.on .mk{background:var(--gc,var(--leaf));border-color:var(--gc,var(--leaf));color:#fff}
-.v2 .psw .pill.off{opacity:.62;border-style:dashed}
-.v2 .psw .pill.off .mk{color:var(--ink-3)}
-.v2 .psw .pill.add{border-style:dashed;border-color:var(--gc,var(--leaf));background:var(--card)}
-.v2 .psw .pill.add .tx{color:var(--gd,var(--leaf-d))}
-.v2 .psw .pill.add .add-mk{background:var(--gc,var(--leaf));border-color:var(--gc,var(--leaf));color:#fff}
-.v2 .psw .emptyv{text-align:center;color:var(--ink-3);font:600 13.5px/1.6 var(--font);padding:48px 24px}
-.v2 .psw .emptyv b{display:block;font:800 16px var(--disp);color:var(--ink-2);margin-bottom:4px}
 .v2 .psw .pssave{flex:0 0 auto;padding:12px 16px 16px;background:linear-gradient(180deg,rgba(238,243,226,0),var(--cream) 36%)}
 .v2 .psw .pssave .cbtn{width:100%}
 .v2 .psw .form{flex:1;overflow-y:auto;padding:6px 18px 20px;min-height:0}
@@ -945,12 +897,6 @@
 .v2 .psw .suffix{position:relative}
 .v2 .psw .suffix .u{position:absolute;right:14px;top:50%;transform:translateY(-50%);font:700 13px var(--font);color:var(--ink-3)}
 .v2 .psw .suffix input{padding-right:42px}
-.v2 .psw .notas{margin-top:20px}
-.v2 .psw .notas label{display:flex;align-items:center;gap:7px;font:800 14.5px var(--disp);color:var(--ink);margin:0 2px 9px}
-.v2 .psw .notas textarea{width:100%;min-height:130px;border:2px solid var(--line);border-radius:var(--r-sm);background:var(--card);padding:12px 14px;font:500 13.5px/1.55 var(--font);color:var(--ink);outline:0;box-sizing:border-box;resize:vertical}
-.v2 .psw .notas textarea:focus{border-color:var(--leaf)}
-.v2 .psw .notas textarea::placeholder{color:var(--ink-3)}
-.v2 .psw .notas .hint{font:600 11.5px var(--font);color:var(--ink-3);margin:6px 2px 0}
 /* tela Perfil minimalista — só o avatar (handoff: detalhe vive no editor) */
 .v2 .perfil-hero{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;background:var(--card);border:2px solid #fff;border-radius:var(--r);padding:30px 20px 26px;box-shadow:var(--sh-sm);cursor:pointer;text-align:center}
 .v2 .perfil-hero:active{transform:scale(.99)}
@@ -959,16 +905,6 @@
 .v2 .perfil-hero .ph-sb{font:600 12.5px var(--font);color:var(--ink-2)}
 .v2 .perfil-hero .ph-cta{margin-top:14px;display:inline-flex;align-items:center;gap:8px;background:var(--leaf-d);color:#fff;font:800 14px var(--disp);border-radius:var(--r-pill);padding:11px 18px}
 /* importar de texto (dentro do editor) */
-.v2 .psw .impbox{margin-top:20px}
-.v2 .psw .impbox .imp-toggle{display:inline-flex;align-items:center;gap:7px;background:var(--cream-2);border:2px dashed var(--line);border-radius:var(--r-pill);padding:10px 16px;font:800 13px var(--disp);color:var(--ink-2);cursor:pointer}
-.v2 .psw .impbox label{display:flex;align-items:center;gap:7px;font:800 14.5px var(--disp);color:var(--ink);margin:0 2px 9px}
-.v2 .psw .impbox textarea{width:100%;min-height:120px;border:2px solid var(--line);border-radius:var(--r-sm);background:var(--card);padding:12px 14px;font:500 13.5px/1.55 var(--font);color:var(--ink);outline:0;box-sizing:border-box;resize:vertical}
-.v2 .psw .impbox textarea:focus{border-color:var(--leaf)}
-.v2 .psw .impbox textarea::placeholder{color:var(--ink-3)}
-.v2 .psw .impbox .hint{font:600 11.5px var(--font);color:var(--ink-3);margin:6px 2px 9px}
-.v2 .psw .impbox .imp-acts{display:flex;gap:9px;align-items:center}
-.v2 .psw .impbox .imp-acts .cbtn{flex:1}
-.v2 .psw .impbox .imp-cancel{background:0;border:0;color:var(--ink-3);font:800 13px var(--disp);cursor:pointer;padding:10px 6px}
 
 /* ── Consultar remédio (Brasil) — preço nas farmácias ────────────────────── */
 .v2 .med-search{display:flex;align-items:center;gap:8px;background:var(--card);border:2px solid #fff;border-radius:var(--r-pill);box-shadow:var(--sh-sm);padding:4px 8px 4px 14px;margin:4px 0 10px}
@@ -1141,3 +1077,42 @@
 .v2 .bsug:active{transform:scale(.97)}
 .v2 .busca-count{font:800 11.5px var(--font);letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3);margin:2px 0 10px}
 .v2 mark.bhl{background:#cfe9bf;color:inherit;border-radius:4px;padding:0 1px;font-weight:800}
+/* Perfil de saúde (2026-12-23): só o que está ativo; o resto em painéis */
+.v2 .ps-quem{display:flex;gap:8px;margin:2px 0 6px;overflow-x:auto;scrollbar-width:none}
+.v2 .ps-quem button{display:flex;align-items:center;gap:8px;flex:none;height:48px;padding:0 16px 0 5px;border:2px solid transparent;border-radius:var(--r-pill);background:none;font:700 15px var(--font);color:var(--ink-2);cursor:pointer}
+.v2 .ps-quem .on{background:var(--card);border-color:var(--leaf-d);color:var(--ink)}
+.v2 .ps-quem button:not(.ad)>span{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;font:800 15px var(--disp)}
+.v2 .ps-quem .ad{width:48px;padding:0;justify-content:center;margin-left:auto}
+.v2 .ng{margin-top:17px}
+.v2 .ng h4{margin:0 0 8px;font:800 15px var(--disp);color:var(--gd)}
+.v2 .nps{display:flex;flex-wrap:wrap;gap:8px}
+.v2 .np{display:inline-flex;align-items:center;gap:9px;max-width:100%;min-height:44px;padding:8px 13px 8px 16px;border:1.5px solid transparent;border-radius:22px;background:var(--gs);color:var(--gd);font:700 14.5px/1.25 var(--font);text-align:left;overflow-wrap:anywhere;cursor:pointer}
+.v2 .np svg{flex:none}
+.v2 .np.mais{background:var(--card);border-color:var(--gc)}
+.v2 .np:active{transform:scale(.97)}
+.v2 .ps-mais{width:100%;margin-top:22px}
+.v2 .ps-linhas{margin-top:12px}
+.v2 .ps-linhas b+span{max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v2 .dica{margin:6px 2px 14px;font:800 19px/1.25 var(--disp);color:var(--ink)}
+.v2 .dica small{display:block;margin-top:3px;font:500 14px/1.4 var(--font);color:var(--ink-2)}
+.v2 .folha-c{overflow-y:auto;padding:6px 18px 24px;min-height:0}
+.v2 .sheet.folha.alta{height:86vh;max-height:86vh}
+.v2 .ps-busca{display:flex;align-items:center;gap:10px;height:50px;padding:0 16px;border:2px solid #a9c795;border-radius:var(--r-pill);background:#fff}
+.v2 .ps-busca input{flex:1;min-width:0;border:0;outline:0;background:none;font:500 16px var(--font);color:var(--ink)}
+.v2 .ps-busca input::placeholder{color:var(--ink-3)}
+.v2 .ps-txt{width:100%;box-sizing:border-box;min-height:170px;padding:13px 15px;border:2px solid #a9c795;border-radius:var(--r-sm);background:#fff;font:500 16px/1.45 var(--font);color:var(--ink);resize:vertical;outline:0}
+.v2 .ps-dica{margin:8px 4px 0;font:500 13.5px/1.4 var(--font);color:var(--ink-2)}
+/* Comparar e Despensa: escolher entre o que já se comprou (2026-12-23) */
+.v2 .cmpl{display:flex;align-items:center;gap:13px;width:100%;min-height:62px;margin-bottom:9px;padding:10px 14px;border:2px solid #fff;border-radius:var(--r-sm);background:var(--card);box-shadow:var(--sh-sm);text-align:left;color:var(--ink);cursor:pointer}
+.v2 .cmpl.on{border-color:var(--leaf-d)}
+.v2 .cmpl:disabled{opacity:.5}
+.v2 .cmpl .ck{flex:none;width:28px;height:28px;border-radius:9px;border:2px solid #8ba677;display:grid;place-items:center}
+.v2 .cmpl.on .ck{background:var(--leaf-d);border-color:var(--leaf-d)}
+.v2 .cmpl b{display:block;font:700 15.5px/1.25 var(--font)}
+.v2 .cmpl small{font:500 13px var(--font);color:var(--ink-2)}
+.v2 .cmp-ou{display:block;width:100%;min-height:44px;margin-top:4px;border:0;background:none;font:700 14.5px var(--font);color:var(--leaf-d);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.v2 .fq-mk{position:absolute;top:7px;right:7px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.24);color:#fff;pointer-events:none}
+.v2 .fq-mk.check{background:#fffef8;color:var(--leaf-d)}
+.v2 .desp-sug{margin:4px 0 22px}
+.v2 .fqs+.desp-sug{margin-top:26px}
+.v2 .actfoot .ps-mais{margin-top:0}
