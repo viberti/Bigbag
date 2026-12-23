@@ -97,7 +97,10 @@ const ATE_AQUI = /^(?:vinho (?:tinto|branco|rose|do porto)|espumante|(?:pasta|es
 const SOBRA = /(?: (?:sem (?:pele|osso|caroco)(?: e sem (?:pele|osso))?|em vacuo|igp|dop|doc|da argentina|do cabo|noruega|3 folhas|2 folhas|4 folhas))+$/;
 // "sobremesa láctea natural + proteínas" é o nome legal; em casa é iogurte (dono, 2026-12-23). Só para mostrar: o preço é o do produto.
 const LEGAL_IOGURTE = /^sobremesas? lacteas?(?: (?:natural|com|de|\+|proteinas?))*$/;
+// "mini stick dental" é petisco de cachorro, não fio dental (dono, 2026-12-23). O fio dentário e a escova interdental são outra coisa.
+const PETISCO_CAO = /^(?:mini )?(?:sticks?|snacks?|palitos?) denta(?:l|is|rios?)(?: (?:para )?(?:caes|cao|cachorros?)\b.*)?$/;
 function encurtar(nome) {
+  if (PETISCO_CAO.test(semAcento(nome))) return 'Biscoito de Cachorro';
   if (LEGAL_IOGURTE.test(semAcento(nome))) return 'Iogurte';
   let s = nome; const b = () => semAcento(s); // semAcento não muda o comprimento de texto já composto (NFC)
   for (const re of REPETE) { const m = re.exec(b()); if (m) s = s.slice(m[0].length); }

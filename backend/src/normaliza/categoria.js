@@ -327,7 +327,7 @@ const MAX_PALAVRAS_TIPO = Math.max(...[..._tipos.keys()].map((k) => k.split(' ')
 const RE_PEIXE = /(^| )(peixe|bacalhau|salmao|atum|truta|dourada|robalo|sardinha|cavala|pescada|panga|polvo|lula|camarao|marisco|linguado|tamboril)( |$)/;
 const RE_FRUTO_SECO = /^(miolo )?(amendoa|amendoim|caju|avela|noz|pistacio|passa|uva passa|sultana|castanha)( |$)/;
 const RE_TRANSFORMADO = /(^|\s)(desidratad\w*|liofilizad\w*|granulad\w*|moid\w+|sec[oa]s?|confitad\w*|cristalizad\w*|(em |de )?calda|(em )?conserva|em lata|em po|(em )?vinagr\w+|em oleo|em azeite)(\s|$)/;
-const RE_ANIMAL = /(^| )(para|p) (animais|caes|cao|cachorros?|gatos?)( |$)/;
+const RE_ANIMAL = /(^| )(para|p) (animais|caes|cao|cachorros?|gatos?)( |$)|(^| )(biscoitos?|petiscos?|snacks?|comida|racao) (de|do|da) (caes|cao|cachorros?|gatos?)( |$)|^(mini )?sticks? denta(l|is)$/;
 export function grupoPorTipo(nome) {
   const n = norm(nome);
   if (!n) return null;

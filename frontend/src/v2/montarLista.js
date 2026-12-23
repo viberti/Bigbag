@@ -9,7 +9,7 @@ export const MAX_HABITUAIS = 120; // quem decide é a frequência (ritmoCompra.j
 
 // A seção do quadro sai SÓ do nome: não muda quando o servidor responde, senão o quadro mudava de sítio depois do toque.
 // Nomes curtos que o vocabulário geral não conhece. Revisão: dono, 2026-12-23.
-const SECAO_DO_NOME = [['lacticinios', /\b(parmesao|parmigiano|grana padano|creme fraiche|achocolatado|kefir)\b/], ['higiene', /\b(dental|dentario|interdental)\b/], ['padaria', /\btacos?\b/]];
+const SECAO_DO_NOME = [['lacticinios', /\b(parmesao|parmigiano|grana padano|creme fraiche|achocolatado|kefir)\b/], ['higiene', /\b(fio dental|dentario|interdental)\b/], ['padaria', /\btacos?\b/]];
 export function secaoDoQuadro(nome) {
   const g = grupoGeral(nome); if (g) return secaoGeral(g);
   const s = grupoDeNome(nome); if (s !== 'outros') return s;
