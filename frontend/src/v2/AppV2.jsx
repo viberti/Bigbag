@@ -15,12 +15,12 @@ import { norm as normCat, singularizar, grupoDeNome, seccaoLista } from '../../.
 import { parseDia } from '../../../backend/src/normaliza/dia.js';
 import {
   verificarSessao, setAuth, clearAuth,
-  obterLista, listarJobsNota, repetirLeitura, detalhesNota, confirmarNota, fotoNota, resumoGastos, gastosCategoria, listarDespensa, adicionarDespensa, removerDespensa, sugestoesDespensa, comparaveisDaCasa,
+  listarJobsNota, repetirLeitura, detalhesNota, confirmarNota, fotoNota, resumoGastos, gastosCategoria, listarDespensa, adicionarDespensa, removerDespensa, sugestoesDespensa, comparaveisDaCasa,
   listarHistoricoProduto, registarHistoricoProduto, infoProduto, analiseProduto,
   avaliacaoPersonalizada, alternativasProduto, compararProdutos, consultarProdutoNome, consultarProdutoEan,
   listarPerfis, ativarPerfil, carregarPerfil, salvarSaude, matchFoto, vozParaProduto, buscarProduto, identificarProduto,
   promocoesCasa, ondeIrLista, adicionarListaLote, vozParaLista, autocompleteProduto,
-  adotarPorNome, definirPais, sugestoesLista, carregarHabituais, variantesLista,
+  adotarPorNome, definirPais, sugestoesLista, habituaisDaLista, variantesLista,
   sugerirReceitas, avaliarReceita, receitasGostei,
   importarReceitaUrl, listarReceitasImportadas, apagarReceitaImportada,
   buscarMedicamento, infoMedicamento, precosAoVivo, explicacaoMedicamento,
@@ -33,12 +33,13 @@ import { fichaLocal, sincronizarFichasBulk, registarHitLocal } from '../baseLoca
 import { sincronizarCompras, refazerCompras, buscarCompras, sugestoesCompras, normBusca } from '../compras.js';
 import { limparMarca, nomeTalao, nomeItem, nomeCurto, nomesDaLista, formatoProduto, agregarItensTalao } from '../produtoDisplay.js';
 import { setMoeda as setMoedaLista, agruparSec, fmtMedida, fmtTamanho, qtdTxt, precoLista, SEM_PRECO, promoPartes, cupomCurto, cupomQuando } from '../listaFormato.js';
-import { lerLista, lerMudancas, marcarMudanca, comOid, mudar, juntar as juntarFila, despachar, repor } from './listaFila.js';
+import { lerLista, lerMudancas, listaGuardada, marcarMudanca, comOid, mudar, juntar as juntarFila, novoTmp, despachar, repor } from './listaFila.js';
+import { gruposParaMontar } from './montarLista.js';
+import { useTelaAcesa } from './telaAcesa.js';
 import { aplicar } from '../lista/estado.js';
 import { lerMercado, gravarMercado } from './mercadoDoDia.js';
 import { partes, lerProduto, lerTexto } from './listaTexto.js';
 import { enviarTalao, repetirTalao, descartarTalao, taloesPorEnviar, reenvioAutomatico, aoMudarEnvio } from './talaoEnvio.js';
-import { comprasRecentes } from './comprasRecentes.js';
 import { notasGuardadas, atualizarNotas, talaoGuardado, esquecerNotas } from './taloesLocais.js';
 import { prepararFoto } from './talaoFoto.js';
 import { ICON } from './icons.js';
@@ -140,7 +141,7 @@ function Ctop({ title, sub, back, amber, av, action, onBack, onAv }) {
 // usada. Antes mudava com a tela; o que fazia em cada uma está em docs/UI_Simplificacao_2026-12.md.
 function Nav({ cur, go, onTalao }) {
   const fileRef = useRef(null);
-  const tabs = [['home', t('nav.inicio'), 'home'], ['list', t('nav.lista'), 'lista'], ['receipt', t('nav.compras'), 'notas'], ['more', t('nav.mais'), 'mais']];
+  const tabs = [['list', t('nav.lista'), 'lista'], ['receipt', t('nav.compras'), 'notas'], ['more', t('nav.mais'), 'mais']];
   const Tab = ([ic, lb, id]) => (
     <button key={id} className={`nb ${cur === id ? 'on' : ''}`} onClick={() => go(id)}>
       <span className="ni"><Ico name={ic} size={23} stroke={2} /></span>{lb}
@@ -148,11 +149,11 @@ function Nav({ cur, go, onTalao }) {
   );
   return (
     <div className="cnav">
-      {tabs.slice(0, 2).map(Tab)}
+      {tabs.slice(0, 1).map(Tab)}
       <button className="nb nb-talao" onClick={() => fileRef.current?.click()}>
         <span className="nb-scan"><Ico name="camera" size={28} stroke={2.2} color="#5a4410" /></span>{t('nav.lerTalao')}
       </button>
-      {tabs.slice(2).map(Tab)}
+      {tabs.slice(1).map(Tab)}
       <input ref={fileRef} type="file" accept="image/*" capture="environment" style={{ display: 'none' }}
         onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onTalao(f); }} />
     </div>
@@ -291,11 +292,11 @@ function MenuConta({ user, pais, onFechar, onSair }) {
     </div>
   );
 }
-const TABS = new Set(['home', 'lista', 'notas', 'mais']);
+const TABS = new Set(['lista', 'notas', 'mais']);
 const MAX_CMP = 6; // produtos por comparação (Comparar e Histórico)
 const COM_REGUA = new Set([...TABS, 'comparar', 'ficha', 'historico']); // + o scanner em modo consulta
 function Shell({ nome, onSair, pais }) {
-  const [view, setView] = useState({ id: 'home', p: {} });
+  const [view, setView] = useState({ id: 'lista', p: {} });
   const [nav] = useState(() => { const n = criarNavegacao(window.history, { abas: TABS, mostrar: setView }); definirNavegacao(n); return n; });
   // CESTO DE COMPARAÇÃO (vive no Shell → persiste no vai-e-volta do scan). Limpa-se ao
   // entrar numa ABA principal → a tela Comparar "começa limpa" a cada entrada deliberada,
@@ -314,6 +315,8 @@ function Shell({ nome, onSair, pais }) {
   useEffect(() => { sincronizarCompras(); }, []);
   // fotos de talão que não chegaram ao servidor: vão sozinhas quando a internet voltar, em qualquer tela
   useEffect(() => reenvioAutomatico('v2'), []);
+  // cópia dos talões no telefone: é por ela que uma foto repetida se reconhece antes de enviar (o app abre na Lista, não nas Compras)
+  useEffect(() => { atualizarNotas().catch(() => {}); }, []);
   const go = useCallback((id, p = {}, opts = {}) => {
     if (TABS.has(id)) setCmp([]); // aba principal → a comparação recomeça limpa
     nav.ir(id, p, opts); // replace: não empilha (substitui a tela atual)
@@ -339,13 +342,13 @@ function Shell({ nome, onSair, pais }) {
   const consultaScan = view.id === 'scanner' && !view.p?.itemId && !view.p?.paraLista && !view.p?.paraComparar && !view.p?.paraDespensa;
   const navCur = COM_REGUA.has(view.id) || consultaScan ? view.id : null;
   const onTalao = (f) => { if (enviarNasCompras.current) enviarNasCompras.current(f); else go('notas', { partilhado: f }); };
-  const common = { go, back, user: nome, onSair, abrirConta: () => setConta(true), cmp, addCmp, removeCmp, clearCmp, enviarNasCompras }; // `user` (não `nome`) p/ não colidir com o `nome` de produto nas params de tela
+  const common = { go, back, user: nome, onSair, abrirConta: () => setConta(true), cmp, addCmp, removeCmp, clearCmp, enviarNasCompras, onTalao }; // `user` (não `nome`) p/ não colidir com o `nome` de produto nas params de tela
   const Screen = {
-    home: Home, lista: Lista, historico: Historico, mais: Mais,
+    lista: Lista, historico: Historico, mais: Mais,
     notas: Notas, gastos: Gastos, gastoscat: GastosCat, ficha: Ficha, comparar: Comparar,
     texto: Texto, despensa: Despensa, recibo: Recibo, receitas: Receitas, promocoes: Promocoes, perfilsaude: PerfilSaude,
     scanner: Scanner, voz: Voz, busca: Busca,
-  }[view.id] || Home;
+  }[view.id] || Lista;
   return (
     <div className="v2"><Motif />
       <Screen {...common} {...view.p} />
@@ -355,97 +358,12 @@ function Shell({ nome, onSair, pais }) {
   );
 }
 
-/* ── INÍCIO ──────────────────────────────────────────────────────────────── */
-// Visão "figuras": quadros com desenho e nome curto (Início, Lista, talão). O desenho escolhe-se pelo nome COMPLETO.
+// Visão "figuras": quadros com desenho e nome curto (Lista, talão). O desenho escolhe-se pelo nome COMPLETO.
 function Desenho({ nome, grupo }) {
   const [lado, corpo] = SVG[iconeDaLista(nome, grupo)];
   return <svg viewBox={`0 0 ${lado} ${lado}`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: corpo }} />;
 }
-let _promos = []; let _paradas = []; // última resposta: o cartão não pisca ao voltar ao Início
-// Cada parte do Início tem a forma do que é (dono, 2026-12-17: "são todos cards, fica monótono"):
-// a lista é uma prancheta, as promoções são etiquetas de preço, as compras são um talão.
-function Home({ go, user, abrirConta }) {
-  const [promos, setPromos] = useState(_promos);
-  const [paradas, setParadas] = useState(_paradas);
-  const [itens, setItens] = useState(null);
-  const [notas, setNotas] = useState(notasGuardadas); // a última conhecida aparece já
-  useEffect(() => {
-    obterLista().then((d) => setItens((d.itens || []).filter((i) => i.estado !== 'carrinho'))).catch(() => setItens(null));
-    atualizarNotas().then(setNotas).catch(() => setNotas((ns) => ns || []));
-    promocoesCasa().then((d) => { _promos = d.promocoes; _paradas = d.paradas; setPromos(_promos); setParadas(_paradas); }).catch(() => {});
-  }, []);
-  const n = itens?.length;
-  const figuras = useVisao() === 'figuras';
-  // a lista fica com a altura que sobra do resto do Início (~430px): linhas de 32px, ou filas de 3 quadros de 90px
-  const sobra = window.innerHeight - 430;
-  const cabem = figuras ? 3 * Math.max(2, Math.min(5, Math.floor(sobra / 99))) : Math.max(6, Math.min(14, Math.floor(sobra / 32)));
-  const ordenados = figuras ? agruparSec(itens || []).flatMap((g) => g.itens) : itens || []; // seções (cores) juntas, como na Lista
-  const nomes = nomesDaLista(itens);
-  const aVista = n > cabem ? ordenados.slice(0, cabem - 1) : ordenados; // o último lugar diz quantos faltam
-  // uma etiqueta por tipo de produto, só o que já vale hoje
-  const etiquetas = promos.filter((p, i) => !p.comeca_depois && promos.findIndex((x) => !x.comeca_depois && x.compramos === p.compramos) === i).slice(0, 8);
-  const verPromos = () => go('promocoes', { promos, paradas });
-  return (
-    <>
-      <div className="scrollarea inicio">
-        {/* sem faixa de título: o avatar da conta fica no topo da prancheta (dono, 2026-12-19) */}
-        <div className="pr-casa">
-        <button className={`prancheta ${figuras ? 'solta' : ''}`} onClick={() => go('lista')}>
-          {!figuras && <span className="pr-mola" aria-hidden="true" />}
-          <span className="pr-topo"><b>{t('inicio.lista')}</b>{n > 0 && <i>{n}</i>}</span>
-          <span className={`pr-papel ${figuras ? 'figs' : ''}`}>
-            {n === 0 && <span className="pr-vazia">{t('inicio.listaVazia')}</span>}
-            {itens == null && <span className="pr-vazia">…</span>}
-            {n > 0 && !figuras && aVista.map((it) => <span className="pr-l" key={it.id}><em aria-hidden="true" />{nomes.get(it.id)}</span>)}
-            {!figuras && n > aVista.length && <span className="pr-l pr-mais">{t('inicio.listaMais', { n: n - aVista.length })}</span>}
-            {n > 0 && figuras && <span className="pr-quadros">
-              {aVista.map((it) => <span className="pq" key={it.id} style={{ background: corDaSecao(it.grupo) }}><Desenho nome={nomeTalao(it.nome)} grupo={it.grupo} /><b className={longa(nomes.get(it.id))}>{nomes.get(it.id)}</b></span>)}
-              {n > aVista.length && <span className="pq pq-mais"><b>{t('inicio.listaMais', { n: n - aVista.length })}</b></span>}
-            </span>}
-          </span>
-        </button>
-        <button className="pr-av" onClick={abrirConta} aria-label={t('mais.conta')}><span>{inicial(user)}</span></button>
-        </div>
-        {/* só aparece quando há promoção de algo que a casa já comprou (dono, 2026-12-16) */}
-        {promos.length > 0 && (<>
-          <div className="clabel-row"><span className="clabel">{t('promo.icone')}</span><button className="ini-ver" onClick={verPromos}>{t('inicio.verTodas', { n: promos.length })}</button></div>
-          <div className="etiquetas">
-            {etiquetas.map((p) => { const x = promoPartes(p); return (
-              <button className="etq" key={`${p.loja}|${p.nome}|${p.de}`} onClick={verPromos}>
-                <span role="img" aria-label={p.loja}><LojaLogo nome={p.loja} size={30} /></span>
-                <span className="etq-t">
-                  <span className="etq-n">{nomeTalao(p.nome)}</span>
-                  <span className="etq-p"><b>{x.preco}</b><s>{x.antes.replace('/kg', '')}</s></span>
-                </span>
-              </button>); })}
-          </div>
-        </>)}
-        <PromosParadas paradas={paradas} />
-        <div className="clabel-row"><span className="clabel">{t('inicio.mes')}</span><button className="ini-ver" onClick={() => go('notas')}>{t('inicio.verTudo')}</button></div>
-        {notas == null ? <p className="empty">…</p> : notas.length === 0 ? <p className="empty">{t('inicio.semCompras')}</p> : <MesCompras notas={notas} onClick={() => go('notas')} />}
-      </div>
-    </>
-  );
-}
-// Os mercados dos últimos 30 dias como autocolantes juntos: o maior é onde se gastou mais, "2×" se
-// se foi lá mais de uma vez (dono, 2026-12-19: a lista é o mais importante, isto é só um resumo).
-const MAX_LOJAS = 6;
-function MesCompras({ notas, onClick }) {
-  const { total, compras, lojas } = comprasRecentes(notas);
-  const mostra = lojas.length > MAX_LOJAS ? lojas.slice(0, MAX_LOJAS - 1) : lojas;
-  const cheio = lojas.length > 5; // 6 logos: um pouco menores, para caberem com o total num ecrã de 360
-  return (
-    <button className={`semana ${cheio ? 'cheio' : ''}`} onClick={onClick}>
-      {compras === 0 ? <span className="sm-nada">{t('inicio.mesNada')}</span> : (<>
-        <span className="sm-lojas">
-          {mostra.map((l, i) => <span className="sm-l" key={l.nome} role="img" aria-label={l.nome}><LojaLogo nome={l.nome} size={cheio ? (i === 0 ? 46 : 37) : (i === 0 ? 54 : 44)} />{l.vezes > 1 && <i>{l.vezes}×</i>}</span>)}
-          {lojas.length > mostra.length && <span className="sm-l sm-mais">+{lojas.length - mostra.length}</span>}
-        </span>
-        <span className="sm-v"><b>{eur(total)}</b><span>{t(compras === 1 ? 'inicio.compra1' : 'inicio.comprasN', { n: compras })}</span></span>
-      </>)}
-    </button>
-  );
-}
+let _promos = []; let _paradas = []; // última resposta: não pisca ao voltar à Lista
 // Uma compra como linha de talão (Compras): loja, dia, pontinhos, valor.
 function LinhaCompra({ n, onClick }) {
   const loja = n.loja || n.mercado || 'Outro';
@@ -709,7 +627,7 @@ function ItemLista({ it, nome, cor, onApanhar, onRemover, onAbrir, riscaCor, des
   const q = qtdLinha(it), preco = precoOuNada(it);
   const promo = it.promo && !it.promo.comeca_depois ? it.promo : null;
   const cupom = it.cupons?.find((c) => !c.comeca_depois);
-  const apanhar = () => { if (!g.current.horiz && !riscaCor && !it._otimista) onApanhar(it, true); };
+  const apanhar = () => { if (!g.current.horiz && !it._otimista) onApanhar(it, !riscaCor); };
   return (
     <div className="swrow" ref={innerRef}>
       <div className="swrow-bg" style={{ visibility: dx ? 'visible' : 'hidden' }}><Ico name="close" size={18} /></div>
@@ -722,9 +640,9 @@ function ItemLista({ it, nome, cor, onApanhar, onRemover, onAbrir, riscaCor, des
         </button>
         {riscaCor
           ? <span className="risca-tick"><Ico name="check" size={17} stroke={3} color="#fff" /></span>
-          : <button className="lin-d" disabled={it._otimista} aria-label={t('lista.detalhes', { nome })} onClick={() => { if (!g.current.horiz) onAbrir(it); }}>
+          : <button className="lin-d" disabled={it._otimista || !onAbrir} aria-label={t('lista.detalhes', { nome })} onClick={() => { if (!g.current.horiz) onAbrir(it); }}>
             {promo ? <span className="lin-promo"><LojaLogo nome={promo.loja} size={20} />{precoPromo(it, promo)}</span> : preco && <span>{preco}</span>}
-            <Ico name="more" size={19} stroke={2.4} color="#6b7a5c" />
+            {onAbrir && <Ico name="more" size={19} stroke={2.4} color="#6b7a5c" />}
           </button>}
       </div>
     </div>
@@ -741,14 +659,14 @@ function ItemFigura({ it, nome, onApanhar, onAbrir, riscaCor, destaque, innerRef
   const cupom = it.cupons?.find((c) => !c.comeca_depois);
   return (
     <div className={`fq ${riscaCor ? 'risca' : ''} ${destaque ? 'novo' : ''}`} ref={innerRef} style={{ background: riscaCor || corDaSecao(it.grupo) }}>
-      <button className="fq-a" onClick={() => { if (!riscaCor && !it._otimista) onApanhar(it, true); }}>
+      <button className="fq-a" onClick={() => { if (!it._otimista) onApanhar(it, !riscaCor); }}>
         {riscaCor ? <Ico name="check" size={42} stroke={3} color="#fff" /> : <Desenho nome={nomeTalao(it.nome)} grupo={it.grupo} />}
         <b className={longa(nome)}>{nome}</b>
         {it.la === null ? <small>{t('lista.nuncaLa')}</small> : promo ? <small className="promo"><LojaLogo nome={promo.loja} size={16} />{precoPromo(it, promo)}</small>
           : cupom ? <small className="promo">{cupomCurto(cupom)}</small> : preco && <small>{preco}</small>}
       </button>
       {q && <span className="fq-q">{q}</span>}
-      <button className="fq-d" disabled={!!riscaCor || it._otimista} aria-label={t('lista.detalhes', { nome })} onClick={() => onAbrir(it)}><Ico name="more" size={19} stroke={2.6} color="#fff" /></button>
+      {onAbrir && <button className="fq-d" disabled={!!riscaCor || it._otimista} aria-label={t('lista.detalhes', { nome })} onClick={() => onAbrir(it)}><Ico name="more" size={19} stroke={2.6} color="#fff" /></button>}
     </div>
   );
 }
@@ -799,10 +717,13 @@ function ItemCarrinho({ it, nome, cor, riscoCor, onApanhar, onRemover }) {
   );
 }
 
+// Marcado no mercado: o quadro fica com o visto e a lista só se arruma depois desta pausa sem toques; logo a seguir ignora toques um
+// instante, para o dedo que já ia a caminho não marcar o produto que ocupou o lugar.
+const PAUSA_ARRUMAR_MS = 800, DEPOIS_DE_ARRUMAR_MS = 300;
 const LISTA_POLL_MS = 4000; // com a lista aberta: o que a outra pessoa risca ou junta aparece aqui
-function Lista({ go, back, destaque, destaqueNome }) {
+function Lista({ go, destaque, destaqueNome, onTalao }) {
   const figuras = useVisao() === 'figuras';
-  const [itens, setItens] = useState(null);
+  const [itens, setItens] = useState(() => listaGuardada(lerMercado())); // a última conhecida aparece já
   const [gravando, setGravando] = useState(false);
   const [proc, setProc] = useState(false);          // a processar a voz
   const [aviso, setAviso] = useState('');           // feedback "Adicionei: …"
@@ -810,16 +731,20 @@ function Lista({ go, back, destaque, destaqueNome }) {
   const [sug, setSug] = useState([]);               // sugestões de autocomplete (genéricos primeiro)
   const sugTimer = useRef(null);
   const mrRef = useRef(null); const streamRef = useRef(null);
-  // DESCOBERTA (restaurado da v1): sugestões "talvez esteja a acabar" (cadência, zero LLM),
-  // e o catálogo de HABITUAIS (histórico da casa). Receitas: só na tela Receitas (dono, 2026-12-20).
+  // MONTAR ("O que falta?"): o que deve estar acabando (cadência, zero LLM) + o que a casa mais compra, em quadros
   const [sugCad, setSugCad] = useState([]);         // [{nome, quantidade, urgencia, ...}]
-  const [habituais, setHabituais] = useState([]);   // top compras da casa (idas DESC) — fundem-se na recomendação
-  const [habAberto, setHabAberto] = useState(false);
-  const [foco, setFoco] = useState(false);          // sugestões só ao tocar no campo: parada, a tela é da lista
+  const [habituais, setHabituais] = useState([]);   // [{produto, vezes}] na forma geral, os mais comprados primeiro
+  const [montando, setMontando] = useState(false);
+  useVoltarFecha(() => setMontando(false), montando);
+  // NO MERCADO: começa sozinho no primeiro produto marcado neste telefone; sai-se com a seta, "Terminei" ou o voltar do celular
+  const [comprando, setComprando] = useState(false);
+  const [painel, setPainel] = useState(null);       // 'carrinho' | 'fim'
   const [aberto, setAberto] = useState(null);       // id do produto com os detalhes abertos
-  const [desfazer, setDesfazer] = useState(null);   // { txt, itens } — 6 s para voltar atrás
-  useEffect(() => { if (!desfazer) return undefined; const id = setTimeout(() => setDesfazer(null), 6000); return () => clearTimeout(id); }, [desfazer]);
-  const [picando, setPicando] = useState({}); // {id: nomeDeQuemApanha} — risca-no-lugar em curso
+  const [desfazer, setDesfazer] = useState(null);   // { txt, itens } — 6 s para voltar atrás; { fica, marcado } = até marcar o próximo
+  useEffect(() => { if (!desfazer || desfazer.fica) return undefined; const id = setTimeout(() => setDesfazer(null), 6000); return () => clearTimeout(id); }, [desfazer]);
+  const [picando, setPicando] = useState({}); // {id: nomeDeQuemApanha} — marcados que ainda não saíram do lugar
+  const arrumar = useRef(null), surdoAte = useRef(0), noLugar = useRef(new Set());
+  useEffect(() => () => clearTimeout(arrumar.current), []);
   const [variantesItem, setVariantesItem] = useState(null); // item cujo seletor de variantes está aberto
   // DESTAQUE do item recém-incluído: o scan passa o EAN pela navegação (destaque prop); os adds na
   // tela marcam por nome. Ao carregar, achamos o item, fazemos scroll e damos um realce que esmaece.
@@ -833,10 +758,10 @@ function Lista({ go, back, destaque, destaqueNome }) {
   const vendo = useRef(false);   // uma pergunta ao servidor de cada vez
   const ocupado = useRef(0);     // a adicionar: os itens novos ainda só existem no ecrã
   // trocou de mercado com uma resposta a caminho: a antiga não vale
-  const carregar = useCallback(() => { const m = mercadoRef.current; return lerLista(m).then((d) => { if (m !== mercadoRef.current) return; setItens(d.itens); setSemRede(d.offline); }); }, []);
+  const carregar = useCallback(() => { const m = mercadoRef.current; return lerLista(m).then((d) => { if (m !== mercadoRef.current) return; setItens(d.itens); setSemRede(d.offline); return d; }); }, []);
   const escolherMercado = (loja) => { mercadoRef.current = loja; setMercado(loja); gravarMercado(loja); carregar(); };
   useEffect(() => {
-    carregar();
+    carregar().then((d) => { if (d && !d.offline && !d.itens.length && !destaque && !destaqueNome) setMontando(true); }); // lista vazia: abre logo para montar
     const ver = async () => {
       if (document.visibilityState !== 'visible' || vendo.current || ocupado.current) return;
       vendo.current = true;
@@ -853,8 +778,8 @@ function Lista({ go, back, destaque, destaqueNome }) {
   }, [carregar]);
   // descoberta carrega ao abrir a tela; não bloqueia a lista
   const carregarDescoberta = useCallback(() => {
-    sugestoesLista().then((s) => setSugCad(s || [])).catch(() => setSugCad([]));
-    carregarHabituais().then((h) => setHabituais(h || [])).catch(() => setHabituais([]));
+    sugestoesLista().then((s) => setSugCad(s || [])).catch(() => {});
+    habituaisDaLista().then((h) => setHabituais(h || [])).catch(() => {});
   }, []);
   useEffect(() => { carregarDescoberta(); }, [carregarDescoberta]);
   useEffect(() => { // item recém-incluído chegou à lista → acha-o (por EAN ou nome), scroll + realce
@@ -926,14 +851,16 @@ function Lista({ go, back, destaque, destaqueNome }) {
     mudar({ op: 'remover', id: it.id });
     setDesfazer({ txt: t('lista.removido', { nome: nomeItem(it.nome) }), itens: [it] });
   }
-  function tirarRiscados() { // acabou a compra: o que está no carrinho sai da lista como COMPRADO
+  function terminar() { // acabou a compra: o que está no carrinho sai da lista como COMPRADO; o que faltou fica
     const fora = (itens || []).filter((x) => x.estado === 'carrinho');
+    clearTimeout(arrumar.current); noLugar.current.clear(); setPicando({}); setPainel(null); setComprando(false);
     setItens((xs) => xs.filter((x) => x.estado !== 'carrinho'));
     mudar({ op: 'concluir' });
     setDesfazer({ txt: t('lista.riscadosFora', { n: fora.length }), itens: fora });
   }
   async function voltarAtras() {
-    const { itens: fora } = desfazer; setDesfazer(null);
+    const { itens: fora, marcado } = desfazer; setDesfazer(null);
+    if (marcado) { apanhar(marcado, false); return; }
     setItens((xs) => aplicar(xs, { op: 'restaurar', itens: fora }));
     await repor(fora); carregar();
   }
@@ -988,24 +915,19 @@ function Lista({ go, back, destaque, destaqueNome }) {
   }
   const escolherSug = (s) => juntarTexto([...lerTexto(partes(txt).slice(0, -1).join(',')), { nome: s.nome, ean: s.ean, quantidade: emEscrita.quantidade }]);
   const enviarTexto = (e) => { e?.preventDefault(); juntarTexto(lerTexto(txt)); };
-  // DESCOBERTA → adicionar: uma sugestão de cadência, todas de uma vez, ou um nome solto
-  // (item em falta de uma receita / produto habitual).
-  async function addRecomendado(r) { // chip do card de recomendação → aparece JÁ (OTIMISTA; o chip some sozinho)
-    const nome = r.nome, q = r.quantidade || 1;
-    // insere local já — o card "Será que você precisa" recalcula e tira o chip; sem esperar o round-trip.
-    setItens((xs) => [...(xs || []), { id: -Date.now(), nome, quantidade: q, estado: 'ativo', adicionado_por: ativoNome, grupo: grupoDeNome(nome), _otimista: true }]);
-    setDestaqueAlvo({ nome: nomeTalao(nome).toLowerCase() });
-    // /lote DEVOLVE a lista RESOLVIDA (com o PREÇO-FACTO casado pelo histórico) num só round-trip →
-    // o item entra COM preço, sem depender de um GET separado (que deixava a recomendação sem preço).
-    await juntarNaLista([{ nome, quantidade: q }]);
-  }
-  async function addNome(nome) {
-    setDestaqueAlvo({ nome: nomeTalao(nome).toLowerCase() });
-    await juntarNaLista([{ nome }]);
-  }
-  async function addTodosHabituais(nomes) { // estado vazio → "juntar todos" os habituais de uma vez
-    if (!nomes?.length) return;
-    await juntarNaLista(nomes.map((n) => ({ nome: n })));
+  // MONTAR: um toque põe, outro tira. Vai pela fila (guardada no telefone), por isso aguenta toques seguidos e falta de rede.
+  function tocarQuadro(q) {
+    if (q.noCarrinho) return;
+    if (q.ativos.length) {
+      const ids = new Set(q.ativos.map((x) => x.id));
+      setItens((xs) => xs.filter((x) => !ids.has(x.id)));
+      q.ativos.forEach((x) => mudar({ op: 'remover', id: x.id }));
+      setDesfazer({ txt: t('lista.removido', { nome: nomeItem(q.nome) }), itens: q.ativos });
+      return;
+    }
+    const tmp = novoTmp(); setDesfazer(null);
+    setItens((xs) => [...(xs || []), { id: tmp, nome: q.nome, quantidade: q.quantidade, estado: 'ativo', adicionado_por: ativoNome, grupo: grupoDeNome(q.nome) }]);
+    juntarFila([{ nome: q.nome, quantidade: q.quantidade, tmp }]);
   }
   // MEMBROS (perfis) → cor estável por membro; o ativo é "quem apanha".
   const [perfis, setPerfis] = useState([]);
@@ -1017,117 +939,151 @@ function Lista({ go, back, destaque, destaqueNome }) {
   }, [perfis]);
   const corDe = (nome) => corMembro.get(String(nome || '').toLowerCase()) || '#c8d3bd'; // neutro p/ desconhecido
   const ativoNome = (perfis.find((pf) => pf.ativo) || perfis[0])?.nome || null;
-  // APANHAR no mercado: o gesto-rei. RISCA NO LUGAR (risco animado na cor de quem apanha + tick a
-  // saltar) e SÓ DEPOIS (~360ms) migra p/ "No carrinho". A chamada ao servidor é DIFERIDA p/ o fim
-  // da animação → o item fica 'ativo' durante o risco e um poll a meio não o faz "saltar" (sem corrida).
-  async function apanhar(it, marcado) {
-    if (marcado) {
-      setPicando((p) => ({ ...p, [it.id]: ativoNome }));
-      setTimeout(() => {
-        setItens((xs) => xs.map((x) => (x.id === it.id ? { ...x, estado: 'carrinho', marcado_por: ativoNome } : x)));
-        setPicando((p) => { const n = { ...p }; delete n[it.id]; return n; });
-        mudar({ op: 'marcar', id: it.id, marcado: true });
-      }, 360);
-    } else { // des-marcar (tocar no item do carrinho) → volta JÁ a ativo
-      setItens((xs) => xs.map((x) => (x.id === it.id ? { ...x, estado: 'ativo', marcado_por: null } : x)));
-      mudar({ op: 'marcar', id: it.id, marcado: false });
-    }
+  // MARCAR no mercado: tocou, sai da lista (dono, 2026-12-23: "para tirá-los da lista e simplificar a visão do que falta"). O servidor
+  // sabe logo; no ecrã o quadro fica com o visto até a pausa sem toques, e só então a lista se arruma, uma vez para todos.
+  function apanhar(it, marcado) {
+    if (marcado && Date.now() < surdoAte.current) return;
+    clearTimeout(arrumar.current); noLugar.current[marcado ? 'add' : 'delete'](it.id);
+    setItens((xs) => xs.map((x) => (x.id === it.id ? { ...x, estado: marcado ? 'carrinho' : 'ativo', marcado_por: marcado ? ativoNome : null } : x)));
+    setPicando((p) => { const n = { ...p }; if (marcado) n[it.id] = ativoNome || ' '; else delete n[it.id]; return n; });
+    setDesfazer(marcado ? { txt: t('lista.foiCarrinho', { nome: nomeItem(it.nome) }), marcado: it, fica: true } : null);
+    mudar({ op: 'marcar', id: it.id, marcado });
+    arrumar.current = setTimeout(() => {
+      if (noLugar.current.size) { surdoAte.current = Date.now() + DEPOIS_DE_ARRUMAR_MS; setComprando(true); }
+      noLugar.current.clear();
+      setPicando({});
+    }, PAUSA_ARRUMAR_MS);
   }
   const carrinho = (itens || []).filter((i) => i.estado === 'carrinho');
+  const noMercado = comprando && !montando && (carrinho.length > 0 || Object.keys(picando).length > 0);
+  const sairDoMercado = () => { setComprando(false); setDesfazer(null); };
+  useVoltarFecha(sairDoMercado, noMercado);
+  useTelaAcesa(comprando && carrinho.length > 0);
+  useEffect(() => { if (comprando && !carrinho.length && !Object.keys(picando).length) setComprando(false); }, [comprando, carrinho.length, picando]); // carrinho vazio de novo
+  const aVista = (itens || []).filter((i) => i.estado !== 'carrinho' || picando[i.id]);
   const nomes = nomesDaLista(itens);
   const itemAberto = aberto != null && ativos.find((x) => x.id === aberto);
   // nas figuras não há títulos (um produto por corredor dava uma fila quase vazia), mas fica a ordem dos corredores
-  const porSec = agruparSec(ativos), grupos = figuras && ativos.length ? [{ s: '', itens: porSec.flatMap((g) => g.itens) }] : porSec;
-  // "Será que você precisa de…": a CADÊNCIA (running low) primeiro + as TOP 6 habituais da casa,
-  // sem repetir o que já está na lista nem entre si. Recalcula ao mudar a lista → o chip do item
-  // que se junta desaparece sozinho.
-  const recomendados = useMemo(() => {
-    const chave = (n) => nomeItem(String(n || '')).toLowerCase();
-    const naLista = new Set((itens || []).map((i) => chave(i.nome)));
-    const out = []; const vistos = new Set();
-    for (const s of sugCad) { const k = chave(s.nome); if (!naLista.has(k) && !vistos.has(k)) { vistos.add(k); out.push({ nome: s.nome, quantidade: s.quantidade }); } }
-    let nHab = 0;
-    for (const h of habituais) { if (nHab >= 12) break; const k = chave(h.produto); if (!naLista.has(k) && !vistos.has(k)) { vistos.add(k); out.push({ nome: h.produto }); nHab += 1; } }
-    return out;
-  }, [sugCad, habituais, itens]);
+  const porSec = agruparSec(aVista), grupos = figuras && aVista.length ? [{ s: '', itens: porSec.flatMap((g) => g.itens) }] : porSec;
+  const quadros = useMemo(() => (montando ? gruposParaMontar({ sugestoes: sugCad, habituais, itens: itens || [], chave: (n) => nomeItem(String(n || '')).toLowerCase() }) : []), [montando, sugCad, habituais, itens]);
+  const nomesQ = useMemo(() => nomesDaLista(quadros.flatMap((g) => g.produtos).map((q) => ({ id: q.chave, nome: q.nome }))), [quadros]);
+  const fechar = noMercado || montando;
   return (
     <>
-      <Ctop title={t('nav.lista')} action={itens && <OndeIr itens={ativos} mercado={mercado} onMercado={escolherMercado} />} />
-      <div className="scrollarea">
-        {itens == null ? <p className="empty">…</p> : ativos.length === 0 && carrinho.length === 0 ? <EstadoVazioHabituais onAdd={addNome} onTodos={addTodosHabituais} />
-          : (<div className={`folha ${figuras ? 'figs' : ''}`}>
+      {montando ? <div className="ctop"><div className="hi"><b>{t('montar.titulo')}</b></div><button className="pronto" onClick={() => setMontando(false)}>{t('montar.pronto')}{ativos.length > 0 && ` · ${ativos.length}`}</button></div>
+        : noMercado ? (<>
+          <div className="ctop mtop"><button className="bk" aria-label={t('mercado.sair')} onClick={sairDoMercado}><Ico name="back" size={24} stroke={2.2} /></button>
+            <div className="hi"><b aria-live="polite">{ativos.length ? t(ativos.length === 1 ? 'mercado.falta1' : 'mercado.faltam', { n: ativos.length }) : t('mercado.tudo')}</b>
+              <button className="mcar" onClick={() => setPainel('carrinho')}><Ico name="check" size={16} stroke={3} />{t('lista.noCarrinho', { n: carrinho.length })}<Ico name="chevron" size={14} stroke={2.8} /></button></div>
+            {mercado && <LojaLogo nome={mercado} size={42} />}</div>
+          <div className="mprog" aria-hidden="true"><i style={{ width: `${(carrinho.length / (carrinho.length + ativos.length)) * 100}%` }} /></div></>)
+          : <Ctop title={t('nav.lista')} action={itens && <OndeIr itens={ativos} mercado={mercado} onMercado={escolherMercado} go={go} />} />}
+      <div className="scrollarea" key={montando ? 'montar' : 'lista'}>
+        {itens == null ? <p className="empty">…</p> : montando ? (<div className="montar">
+          {quadros.map((g) => (
+            <React.Fragment key={g.id}>
+              <h3>{t(`montar.${g.id}`)}</h3>
+              <div className="fqs">{g.produtos.map((q) => { const grupo = q.ativos[0]?.grupo || grupoDeNome(q.nome), tem = q.ativos.length > 0 || q.noCarrinho, nome = nomesQ.get(q.chave); return (
+                <button key={q.chave} className={`fq fq-a ${tem ? 'sim' : 'nao'}`} style={{ '--c': corDaSecao(grupo) }} aria-pressed={tem} disabled={q.noCarrinho} onClick={() => tocarQuadro(q)}>
+                  <Desenho nome={nomeTalao(q.nome)} grupo={grupo} /><b className={longa(nome)}>{nome}</b>
+                  <span className={`fq-mk ${tem ? 'check' : ''}`}><Ico name={tem ? 'check' : 'plus'} size={16} stroke={2.9} /></span>
+                </button>); })}</div>
+            </React.Fragment>))}
+          {!quadros.length && <p className="empty">{t('montar.vazio')}</p>}
+        </div>) : (<>
+          {!noMercado && <button className="montar-b" onClick={() => { setMontando(true); carregarDescoberta(); }}><Ico name="plus" size={22} stroke={2.8} /><span><b>{t('montar.abrir')}</b><small>{t('montar.abrirSub')}</small></span></button>}
+          {!noMercado && carrinho.length > 0 && !Object.keys(picando).length && <button className="mcar linha" onClick={() => setPainel('carrinho')}><Ico name="check" size={17} stroke={3} />{t('lista.noCarrinho', { n: carrinho.length })}<Ico name="chevron" size={15} stroke={2.8} /></button>}
+          {!aVista.length && <p className="empty">{t(noMercado ? 'mercado.tudoSub' : 'lista.vazia')}</p>}
+          {aVista.length > 0 && (<div className={`folha ${figuras ? 'figs' : ''}`}>
             {grupos.map((g) => (
               <React.Fragment key={g.s}>
                 {g.s && <div className="sec">{g.s}</div>}
-                {/* quadradinho = cor de QUEM ADICIONOU. Tocar no nome APANHA; "⋯" abre os detalhes;
+                {/* quadradinho = cor de QUEM ADICIONOU. Tocar no nome MARCA; "⋯" abre os detalhes (no mercado não há: só se marca);
                     ARRASTAR para a direita apaga (também há "Apagar da lista" nos detalhes). */}
                 <div className={figuras ? 'fqs' : undefined}>{g.itens.map((it) => {
                   const Item = figuras ? ItemFigura : ItemLista;
                   return (<Item key={it.id} it={it} nome={nomes.get(it.id)} cor={corDe(it.adicionado_por)}
                     riscaCor={picando[it.id] ? corDe(picando[it.id]) : null}
                     destaque={it.id === destaqueId} innerRef={it.id === destaqueId ? destRef : null}
-                    onApanhar={apanhar} onRemover={remover} onAbrir={(x) => setAberto(x.id)} />);
+                    onApanhar={apanhar} onRemover={remover} onAbrir={noMercado ? null : (x) => setAberto(x.id)} />);
                 })}</div>
               </React.Fragment>
             ))}
             {ativos.length > 0 && <div className="folha-tot"><span>{t('lista.nProdutos', { n: ativos.length })}{total > 0 && ` · ${t('lista.total')}`}</span>{total > 0 && <b>{eur(total)}</b>}</div>}
             {mercado && semPrecoLa > 0 && <div className="folha-nota">{t('lista.semPrecoLa', { n: semPrecoLa })}</div>}
-            {carrinho.length > 0 && (<>
-              <div className="sec boughtsec"><span>{t('lista.noCarrinho', { n: carrinho.length })}</span><button onClick={tirarRiscados}>{t('lista.tirarRiscados')}</button></div>
-              {figuras ? <div className="fqs">{carrinho.map((it) => (
-                <button className="fq fq-a feito" key={it.id} onClick={() => apanhar(it, false)}>
-                  <Desenho nome={nomeTalao(it.nome)} grupo={it.grupo} /><b className={longa(nomes.get(it.id))}>{nomes.get(it.id)}</b>
-                  <span className="fq-ok" style={{ background: corDe(it.marcado_por) }}><Ico name="check" size={14} stroke={3.4} color="#fff" /></span>
-                </button>))}</div> : carrinho.map((it) => (
-                <ItemCarrinho key={it.id} it={it} nome={nomes.get(it.id)} cor={corDe(it.adicionado_por)} riscoCor={corDe(it.marcado_por)}
-                  onApanhar={apanhar} onRemover={remover} />
-              ))}
-            </>)}
           </div>)}
+        </>)}
       </div>
-      {/* ADICIONAR: uma faixa só. Sugestões só com o campo tocado; campo com o código de barras dentro; o
-          microfone vira "adicionar" quando há texto. `mouseDown` evita que tocar numa sugestão feche o teclado. */}
-      <div className="actfoot listape">
+      {/* ADICIONAR: campo com o código de barras dentro; o microfone vira "adicionar" quando há texto. `mouseDown` evita que tocar
+          numa sugestão feche o teclado. No mercado o campo e a régua dão lugar a dois botões ("Juntar" abre "O que falta?"). */}
+      <div className={`actfoot listape ${fechar ? 'semregua' : ''}`}>
         {(aviso || semRede) && <div className="lp-aviso" role="status">{aviso || t('lista.semRede')}</div>}
-        {desfazer ? <div className="lp-desfaz" role="status"><span>{desfazer.txt}</span><button onClick={voltarAtras}>{t('lista.desfazer')}</button></div>
-          : emEscrita.nome.length >= 2 ? sug.length > 0 && (
-            <div className="acdrop" onMouseDown={(e) => e.preventDefault()}>
-              {sug.map((s, i) => (
-                <button type="button" className={`acitem ${s.generico ? 'gen' : ''}`} key={`${s.nome}-${s.ean || i}`} onClick={() => escolherSug(s)}>
-                  <span className="acnome">{nomeTalao(s.nome)}</span>
-                  {(s.marca || s.tamanho) && <span className="acsub">{[s.marca && limparMarca(s.marca), fmtTamanho(s.tamanho)].filter(Boolean).join(' · ')}</span>}
-                </button>
-              ))}
-            </div>)
-            : foco && recomendados.length > 0 && (ativos.length > 0 || carrinho.length > 0) && !gravando && !proc && (
-              <div className="lp-sug" onMouseDown={(e) => e.preventDefault()}>
-                {recomendados.map((r) => (
-                  <button key={r.nome} onClick={() => addRecomendado(r)}><Ico name="plus" size={13} stroke={2.8} />{nomeTalao(r.nome)}{r.quantidade > 1 ? ` ×${r.quantidade}` : ''}</button>
-                ))}
-                <button className="todos" onClick={() => { document.activeElement?.blur(); setHabAberto(true); }}>{t('lista.verHabituais')}</button>
-              </div>)}
-        <form className="lp-barra" onSubmit={enviarTexto}>
-          {gravando || proc
-            ? <button type="button" className="lp-campo lp-ouve" disabled={proc} onClick={alternarVoz}>{t(proc ? 'lista.vozAPensar' : 'lista.vozAOuvir')}</button>
-            : <div className="lp-campo">
-              <input placeholder={t('lista.campo')} aria-label={t('lista.adicionar')} value={txt} onChange={(e) => onTxt(e.target.value)} onFocus={() => setFoco(true)} onBlur={() => setFoco(false)} enterKeyHint="done" autoComplete="off" />
-              {!txt && <button type="button" aria-label={t('lista.lerCodigo')} onClick={() => go('scanner', { paraLista: true })}><Ico name="scan" size={24} stroke={2} /></button>}
-            </div>}
-          {txt.trim() ? <button className="lp-mic" aria-label={t('lista.adicionar')} onMouseDown={(e) => e.preventDefault()}><Ico name="plus" size={27} stroke={2.8} color="#f4fff0" /></button>
-            : <button type="button" className={`lp-mic ${gravando ? 'rec' : ''}`} aria-label={t('lista.ditar')} disabled={proc} onClick={alternarVoz}>{proc ? <span className="jc-spin" /> : <Ico name={gravando ? 'check' : 'mic'} size={27} stroke={2.2} color="#f4fff0" />}</button>}
-        </form>
+        {!noMercado && emEscrita.nome.length >= 2 ? sug.length > 0 && (
+          <div className="acdrop" onMouseDown={(e) => e.preventDefault()}>
+            {sug.map((s, i) => (
+              <button type="button" className={`acitem ${s.generico ? 'gen' : ''}`} key={`${s.nome}-${s.ean || i}`} onClick={() => escolherSug(s)}>
+                <span className="acnome">{nomeTalao(s.nome)}</span>
+                {(s.marca || s.tamanho) && <span className="acsub">{[s.marca && limparMarca(s.marca), fmtTamanho(s.tamanho)].filter(Boolean).join(' · ')}</span>}
+              </button>
+            ))}
+          </div>)
+          : desfazer && <div className="lp-desfaz" role="status"><span>{desfazer.txt}</span><button onClick={voltarAtras}>{t('lista.desfazer')}</button></div>}
+        {noMercado ? (
+          <div className="mpe"><button className="cbtn mj" onClick={() => { setDesfazer(null); setMontando(true); carregarDescoberta(); }}><Ico name="plus" size={21} stroke={2.8} /> {t('mercado.juntar')}</button>
+            <button className="cbtn cbtn-leaf" onClick={() => setPainel('fim')}>{t('mercado.terminei')}</button></div>
+        ) : (
+          <form className="lp-barra" onSubmit={enviarTexto}>
+            {gravando || proc
+              ? <button type="button" className="lp-campo lp-ouve" disabled={proc} onClick={alternarVoz}>{t(proc ? 'lista.vozAPensar' : 'lista.vozAOuvir')}</button>
+              : <div className="lp-campo">
+                <input placeholder={t('lista.campo')} aria-label={t('lista.adicionar')} value={txt} onChange={(e) => onTxt(e.target.value)} enterKeyHint="done" autoComplete="off" />
+                {!txt && <button type="button" aria-label={t('lista.lerCodigo')} onClick={() => go('scanner', { paraLista: true })}><Ico name="scan" size={24} stroke={2} /></button>}
+              </div>}
+            {txt.trim() ? <button className="lp-mic" aria-label={t('lista.adicionar')} onMouseDown={(e) => e.preventDefault()}><Ico name="plus" size={27} stroke={2.8} color="#f4fff0" /></button>
+              : <button type="button" className={`lp-mic ${gravando ? 'rec' : ''}`} aria-label={t('lista.ditar')} disabled={proc} onClick={alternarVoz}>{proc ? <span className="jc-spin" /> : <Ico name={gravando ? 'check' : 'mic'} size={27} stroke={2.2} color="#f4fff0" />}</button>}
+          </form>)}
       </div>
       {itemAberto && <ItemSheet it={itemAberto} mercado={mercado} onFechar={() => setAberto(null)} onDelta={delta} onDeltaMedida={deltaMedida} onLevar={levar}
         onFormas={(x) => { setAberto(null); setVariantesItem(x); }} onRemover={remover} />}
-      {habAberto && <HabituaisSheet onFechar={() => setHabAberto(false)} onAdd={addNome} />}
       {variantesItem && <VariantesSheet it={variantesItem} onFechar={() => setVariantesItem(null)} onEscolher={(v) => escolherVariante(variantesItem, v)} />}
+      {painel === 'carrinho' && (
+        <Folha titulo={t('lista.noCarrinho', { n: carrinho.length })} onFechar={() => setPainel(null)}>
+          <p className="fsub">{t('mercado.carrinhoSub')}</p>
+          {figuras ? <div className="fqs">{carrinho.map((it) => (
+            <button className="fq fq-a feito" key={it.id} onClick={() => apanhar(it, false)}>
+              <Desenho nome={nomeTalao(it.nome)} grupo={it.grupo} /><b className={longa(nomes.get(it.id))}>{nomes.get(it.id)}</b>
+              <span className="fq-ok" style={{ background: corDe(it.marcado_por) }}><Ico name="check" size={14} stroke={3.4} color="#fff" /></span>
+            </button>))}</div> : carrinho.map((it) => (
+            <ItemCarrinho key={it.id} it={it} nome={nomes.get(it.id)} cor={corDe(it.adicionado_por)} riscoCor={corDe(it.marcado_por)} onApanhar={apanhar} onRemover={remover} />))}
+          {!noMercado && carrinho.length > 0 && <button className="cbtn cbtn-leaf fbt" onClick={() => setPainel('fim')}>{t('mercado.terminar')}</button>}
+        </Folha>)}
+      {painel === 'fim' && <FimDaCompra faltam={ativos} nomes={nomes} onFechar={() => setPainel(null)} onSem={terminar} onLer={(f) => { terminar(); onTalao(f); }} />}
     </>
+  );
+}
+
+// "Terminei": o que faltou (fica para a próxima) e o talão, que é o que guarda os preços.
+const MAX_FALTAM = 6;
+function FimDaCompra({ faltam, nomes, onFechar, onSem, onLer }) {
+  const foto = useRef(null);
+  const ver = faltam.length > MAX_FALTAM ? faltam.slice(0, MAX_FALTAM - 1) : faltam;
+  return (
+    <Folha titulo={faltam.length ? t(faltam.length === 1 ? 'mercado.faltou1' : 'mercado.faltaram', { n: faltam.length }) : t('mercado.completa')} onFechar={onFechar}>
+      {faltam.length > 0 && <><p className="fsub">{t(faltam.length === 1 ? 'mercado.faltou1Sub' : 'mercado.faltaramSub')}</p>
+        <div className="fqs">{ver.map((it) => <div className="fq fq-a" key={it.id} style={{ background: corDaSecao(it.grupo) }}><Desenho nome={nomeTalao(it.nome)} grupo={it.grupo} /><b className={longa(nomes.get(it.id))}>{nomes.get(it.id)}</b></div>)}
+          {faltam.length > ver.length && <div className="fq fq-a feito resto"><b>{t('inicio.listaMais', { n: faltam.length - ver.length })}</b></div>}</div></>}
+      <button className="cbtn cbtn-amber fbt" onClick={() => foto.current?.click()}><Ico name="camera" size={22} stroke={2.2} /> {t('mercado.lerTalao')}</button>
+      <button className="fsem" onClick={onSem}>{t('mercado.semTalao')}</button>
+      <input ref={foto} type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onLer(f); }} />
+    </Folha>
   );
 }
 
 // ONDE IR HOJE? — com esta lista, que mercado compensa (backend normaliza/ondeIr.js: talões da casa +
 // promoções em vigor, nunca o preço de catálogo). Faixa na lista → folha com a comparação.
-function OndeIr({ itens, mercado, onMercado }) {
+function OndeIr({ itens, mercado, onMercado, go }) {
+  const [promos, setPromos] = useState(_promos), [paradas, setParadas] = useState(_paradas);
+  useEffect(() => { promocoesCasa().then((d) => { _promos = d.promocoes; _paradas = d.paradas; setPromos(_promos); setParadas(_paradas); }).catch(() => {}); }, []);
   const [r, setR] = useState(null); const [aberto, setAberto] = useState(false);
   // só volta a perguntar quando muda o que se compra, e depois de a lista sossegar
   const chave = itens.filter((i) => !i._otimista).map((i) => `${i.id}:${i.nome}:${i.quantidade}:${i.qtd_medida || ''}`).sort().join('|');
@@ -1138,9 +1094,9 @@ function OndeIr({ itens, mercado, onMercado }) {
   }, [chave]);
   const ativas = r?.ativas || [];
   // sem rede ou poucos produtos conhecidos não aconselha, mas dá para escolher (ou largar) o mercado
-  if (!mercado && r && !ativas.length) return null;
+  if (!mercado && r && !ativas.length && !promos.length) return null;
   const m = r?.mercados[0], escolher = (loja) => { setAberto(false); onMercado(loja); };
-  const folha = aberto && createPortal(<OndeIrSheet r={r || { mercados: [], sem_dados: [] }} ativas={ativas} mercado={mercado} onEscolher={escolher} onFechar={() => setAberto(false)} />, document.querySelector('.v2'));
+  const folha = aberto && createPortal(<OndeIrSheet promos={promos} paradas={paradas} verPromos={() => go('promocoes', { promos, paradas })} r={r || { mercados: [], sem_dados: [] }} ativas={ativas} mercado={mercado} onEscolher={escolher} onFechar={() => setAberto(false)} />, document.querySelector('.v2'));
   // vive na barra do título, ao lado de "Minha lista": uma linha própria custava um produto à vista
   const logos = mercado ? [mercado] : m ? [m.loja, r.empate].filter(Boolean) : ativas.slice(0, 3);
   return (
@@ -1155,12 +1111,14 @@ function OndeIr({ itens, mercado, onMercado }) {
     </>
   );
 }
-function OndeIrSheet({ r, ativas, mercado, onEscolher, onFechar }) {
+function OndeIrSheet({ promos, paradas, verPromos, r, ativas, mercado, onEscolher, onFechar }) {
   useVoltarFecha(onFechar);
   const outras = [...new Set([...ativas, ...(mercado ? [mercado] : [])])].filter((l) => !r.mercados.some((x) => x.loja === l));
   const [sel, setSel] = useState(mercado || r.mercados[0]?.loja || outras[0]);
   const m = r.mercados.find((x) => x.loja === sel); // undefined: mercado da casa sem nada desta lista
   const n = r.com_dados, d = r.dupla;
+  // promoções de tipos que a casa compra: uma etiqueta por tipo, só o que já vale hoje
+  const etiquetas = promos.filter((p, i) => !p.comeca_depois && promos.findIndex((x) => !x.comeca_depois && x.compramos === p.compramos) === i).slice(0, 8);
   const la = m ? m.itens.filter((x) => !x.falta) : [], fora = m ? m.itens.filter((x) => x.falta) : [];
   const nota = (x) => (x.promo ? t('ir.promo', { ate: String(x.promo.ate).slice(5, 10).split('-').reverse().join('/') })
     : !x.compara ? t('ir.naoCompara') : Math.abs(x.custo - x.habitual) >= 0.05 ? t('ir.costuma', { v: eur(x.habitual) }) : null);
@@ -1169,14 +1127,22 @@ function OndeIrSheet({ r, ativas, mercado, onEscolher, onFechar }) {
       <div className="sheet irsheet" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-h"><b>{t('ir.titulo')}</b><button className="sheet-x" aria-label={t('lista.fechar')} onClick={onFechar}><Ico name="close" size={18} /></button></div>
         <div className="sheet-body">
-          <div className="ir-loja">
+          {sel && <div className="ir-loja">
             <div className="ir-toldo" />
             <div className="ir-cab"><LojaLogo nome={sel} size={58} /><div><b>{sel}</b>{m && <span><strong>{eur(m.total)}</strong> {t('ir.estimado')}</span>}</div></div>
             {m && <div className="ir-nums"><span><b>{m.tem}</b>/{n} {t('ir.tem')}</span><span><b>{m.mais_barato}</b> {t('ir.barato')}</span></div>}
             {sel === mercado ? <button className="ir-vai volta" onClick={() => onEscolher(null)}>{t('ir.voltar')}</button>
               : <><button className="ir-vai" onClick={() => onEscolher(sel)}>{t('ir.escolher', { loja: sel })}</button><p>{t('ir.escolherNota')}</p></>}
             {r.empate && m === r.mercados[0] && <p>{t('ir.empateNota')}</p>}
-          </div>
+          </div>}
+          {etiquetas.length > 0 && (<>
+            <div className="clabel-row"><span className="clabel">{t('promo.icone')}</span><button className="ini-ver" onClick={verPromos}>{t('inicio.verTodas', { n: promos.length })}</button></div>
+            <div className="etiquetas">{etiquetas.map((p) => { const x = promoPartes(p); return (
+              <button className="etq" key={`${p.loja}|${p.nome}|${p.de}`} onClick={verPromos}>
+                <span role="img" aria-label={p.loja}><LojaLogo nome={p.loja} size={30} /></span>
+                <span className="etq-t"><span className="etq-n">{nomeTalao(p.nome)}</span><span className="etq-p"><b>{x.preco}</b><s>{x.antes.replace('/kg', '')}</s></span></span>
+              </button>); })}</div></>)}
+          <PromosParadas paradas={paradas} />
           <div className="sec">{t('ir.outros')}</div>
           <div className="ir-lista">{r.mercados.map((x) => (
             <button key={x.loja} className={x.loja === sel ? 'on' : ''} aria-pressed={x.loja === sel} onClick={() => setSel(x.loja)}>
@@ -1228,64 +1194,6 @@ function VariantesSheet({ it, onFechar, onEscolher }) {
                 <Ico name="chevron" size={16} stroke={2.4} color="var(--ink-3)" />
               </button>
             ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ESTADO VAZIO: em vez de "Lista vazia", arranca pelos HABITUAIS da casa como chips "+" (1 toque
-// junta; ao juntar o 1.º, a lista deixa de estar vazia e o item aparece JÁ em destaque). Sem histórico
-// → mensagem de arranque (voz/scan/escrever). Reusa /api/habituais (cache stale-while-revalidate).
-function EstadoVazioHabituais({ onAdd, onTodos }) {
-  const [prods, setProds] = useState(null);
-  useEffect(() => { carregarHabituais().then((p) => setProds((p || []).slice(0, 8))).catch(() => setProds([])); }, []);
-  if (prods == null) return <p className="empty">…</p>;
-  if (!prods.length) return <p className="empty">A sua lista está vazia.<br />Toque no microfone, escaneie um código ou escreva para começar.</p>;
-  return (
-    <div className="vazio-hab">
-      <div className="vh-t"><b>Comece pelos seus habituais</b><small>1 toque para juntar — os produtos que costuma comprar</small></div>
-      <div className="disc-chips">
-        {prods.map((p) => (
-          <button className="disc-chip" key={p.produto} onClick={() => onAdd(p.produto)}>
-            <Ico name="plus" size={12} stroke={2.8} color="var(--leaf-d)" />{nomeTalao(p.produto)}
-          </button>
-        ))}
-      </div>
-      {prods.length > 1 && <button className="vh-todos" onClick={() => onTodos(prods.map((p) => p.produto))}><Ico name="plus" size={14} stroke={2.6} color="var(--leaf-d)" /> juntar todos</button>}
-    </div>
-  );
-}
-
-// SHEET de HABITUAIS (restaurado da v1): produtos que a casa costuma comprar (histórico,
-// ≥2 idas em 60 dias). Toca-se em + para adicionar à lista; carrega lazy ao abrir.
-function HabituaisSheet({ onFechar, onAdd }) {
-  useVoltarFecha(onFechar);
-  const [prods, setProds] = useState(null);
-  const [feitos, setFeitos] = useState(() => new Set());
-  useEffect(() => { carregarHabituais().then((p) => setProds(p || [])).catch(() => setProds([])); }, []);
-  const add = (p) => { setFeitos((s) => new Set(s).add(p.produto)); onAdd(p.produto); };
-  return (
-    <div className="sheet-bg" onClick={onFechar}>
-      <div className="sheet" onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-h"><b>Habituais</b><button className="sheet-x" onClick={onFechar}><Ico name="close" size={18} /></button></div>
-        <div className="sheet-sub">Os produtos que costuma comprar. Toque em + para juntar à lista.</div>
-        <div className="sheet-body">
-          {prods == null ? <p className="empty">…</p> : prods.length === 0 ? <p className="empty">Ainda sem histórico de compras.</p>
-            : prods.map((p) => {
-              const ok = feitos.has(p.produto);
-              return (
-                <div className="hab-row" key={p.produto}>
-                  <div className="hr-b">
-                    <div className="hr-n">{nomeTalao(p.produto)}</div>
-                    <div className="hr-s">{p.idas}× comprado{p.ultimo_preco != null ? ` · ${eur(p.ultimo_preco)}${p.unidade ? `/${p.unidade}` : ''}` : ''}</div>
-                  </div>
-                  <button className={`hr-add ${ok ? 'done' : ''}`} onClick={() => !ok && add(p)} disabled={ok}>
-                    <Ico name={ok ? 'check' : 'plus'} size={16} stroke={2.6} color={ok ? '#fff' : 'var(--leaf-d)'} />
-                  </button>
-                </div>
-              );
-            })}
         </div>
       </div>
     </div>

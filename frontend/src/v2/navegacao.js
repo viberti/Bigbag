@@ -1,8 +1,8 @@
 // O VOLTAR DO CELULAR (2026-12-23): o botão/gesto do Android fechava o app em qualquer tela, porque as telas da v2 não passavam pelo
 // histórico do navegador. Aqui cada passo (abrir uma tela ou um painel por cima dela) vale uma entrada do histórico, e voltar desfaz um
-// passo: fecha o painel, senão volta à tela anterior. Nas abas volta ao Início; no Início sai do app.
+// passo: fecha o painel, senão volta à tela anterior. Nas abas volta à Lista (onde o app abre); na Lista sai do app.
 // Lógica pura (recebe o `history`), testada em backend/test/navegacao.test.mjs.
-export function criarNavegacao(historia, { abas, inicio = 'home', mostrar }) {
+export function criarNavegacao(historia, { abas, inicio = 'lista', mostrar }) {
   let atual = { id: inicio, p: {} };
   let pilha = [];      // o que cada "voltar" desfaz: { vista } = tela anterior · { fechar } = painel aberto
   let nivel = 0;       // entradas nossas no histórico

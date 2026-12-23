@@ -464,6 +464,12 @@ export async function adicionarListaItem({ nome, quantidade, categoria, somar, e
   return r.json();
 }
 // Sugestões por cadência ("provavelmente está a acabar") — determinístico.
+// O que a casa mais compra e mais põe na lista, na forma geral ("iogurte grego", sem marca): [{ produto, vezes }]
+export async function habituaisDaLista() {
+  const r = await call('/api/lista/habituais');
+  if (!r.ok) throw new Error(`lista/habituais ${r.status}`);
+  return (await r.json()).produtos || [];
+}
 export async function sugestoesLista() {
   const r = await call('/api/lista/sugestoes');
   if (!r.ok) throw new Error(`sugestoes ${r.status}`);

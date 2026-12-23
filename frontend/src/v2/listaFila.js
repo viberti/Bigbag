@@ -76,7 +76,7 @@ export const juntar = (produtos) => {
   for (const p of produtos) {
     // com `oid` já se tentou enviar pelo /lote e pode ter ficado gravado: segue como tentada
     const ja = p.oid ? { oid: p.oid, tentada: true } : {};
-    fila = enfileirar(fila, { op: 'add', tmp: novoTmp(), nome: p.nome, quantidade: p.quantidade || 1, ean: p.ean || null, ...ja }, aEnviar);
+    fila = enfileirar(fila, { op: 'add', tmp: p.tmp || novoTmp(), nome: p.nome, quantidade: p.quantidade || 1, ean: p.ean || null, ...ja }, aEnviar);
   }
   mudancas += 1;
   gravar(K_FILA, fila);
@@ -109,6 +109,14 @@ export async function lerLista(mercado = null) {
     const guardada = ler(K_CACHE);
     return { itens: comPendentes((ler(K_MERCADO).loja || null) === mercado ? guardada : guardada.map(semPrecos)), offline: true };
   }
+}
+
+// A última lista vista neste telefone, já, enquanto a do servidor não chega (o app abre na Lista). null = nunca houve.
+export function listaGuardada(mercado = null) {
+  let tem = null; try { tem = localStorage.getItem(K_CACHE); } catch { /* privado */ }
+  if (tem == null) return null;
+  const g = ler(K_CACHE);
+  return comPendentes((ler(K_MERCADO).loja || null) === mercado ? g : g.map(semPrecos));
 }
 
 // Mudanças feitas por OUTRA pessoa, com a lista aberta (pergunta-se de poucos em poucos segundos; sem
