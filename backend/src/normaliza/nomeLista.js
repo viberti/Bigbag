@@ -57,7 +57,11 @@ const DETALHE = [
   [/^cafe$/, 1, palavras('moido intenso fortissimo fortissim platinum forte normal gold brasil colombia do torrado braseado ristretto soluvel instantaneo descafeinado em capsulas capsula'),
     (t) => { const c = tipoCafe(t.join(' ')); return `Café${c.includes('soluvel') ? ' Solúvel' : ''}${c.includes('descafeinado') ? ' Descafeinado' : ''}${c.includes('capsulas') ? ' em Cápsulas' : ''}`; }],
   // Pedidos em que a casa diz só o nome curto (dono, 2026-12-22: "hambúrguer da vazia deve ser só hambúrguer"). Fica o que muda
-  // o que se põe no carrinho: hambúrguer DE FRANGO, manteiga SEM sal, carne DE PORCO, sal GROSSO, leite magro/meio gordo.
+  // o que se põe no carrinho: hambúrguer DE FRANGO, manteiga SEM sal, carne DE PORCO, sal GROSSO.
+  // leite: o de sempre (dono, 2026-12-23); sem lactose, com proteína, em pó, de coco ou condensado é outro pedido
+  [/^leites?$/, 1, palavras('uht magro m/gordo m/magro meio gordo meio-gordo desnatado semidesnatado inteiro integral fresco pasteurizado de vaca'), () => 'Leite'],
+  // croissant de manteiga é o croissant de sempre (dono, 2026-12-23); com chocolate, integral ou mini é outro pedido
+  [/^croissants?$/, 1, palavras('de com manteiga simples frances'), cabeca(1)],
   [/^hamburguer(es)?$/, 1, palavras('de da do vazia bovino bovina vaca novilho carne angus classico contrafile'), cabeca(1)],
   [/^pao de forma$/, 3, palavras('integral escuro shape familiar com de e cereais sementes'), cabeca(3)],
   [/^iogurte grego$/, 2, palavras('natural'), cabeca(2)], [/^queijo minas$/, 2, palavras('frescal'), cabeca(2)],
@@ -78,8 +82,8 @@ export function semDetalheNaLista(nome) {
   return nome;
 }
 // Nestes o nome geral é só um jeito curto de escrever o que a casa compra sempre (requeijão = o de ovelha; skyr = o
-// natural): o preço é o desse produto, não o da variante mais barata (dono, 2026-12-20).
-export const pedeHabitual = (nome) => /^(requeij(ao|oes)|skyr|hamburguer(es)?|pao de forma|peito de frango|fiambre|azeite|mel)$/.test(semAcento(String(nome || '').trim()));
+// natural; leite = o que mais se leva): o preço é o desse produto, não o da variante mais barata (dono, 2026-12-20).
+export const pedeHabitual = (nome) => /^(requeij(ao|oes)|skyr|leite|hamburguer(es)?|pao de forma|peito de frango|fiambre|azeite|mel)$/.test(semAcento(String(nome || '').trim()));
 // O nome como se MOSTRA na lista. O guardado fica inteiro (é com ele que se acha o preço); quem compara itens da lista usa este.
 // Além do detalhe, sai o que só repete ou só localiza (dono, 2026-12-22: "simplifica os nomes"): o tipo antes do nome próprio
 // ("Queijo Gouda" → "Gouda"), "sem pele", a região, e a gama em coisas que se pedem sempre do mesmo jeito (pasta de dentes…).
@@ -98,6 +102,48 @@ function encurtar(nome) {
 }
 export const nomeLista = (nome) => { const n = String(nome || '').normalize('NFC'); return encurtar(semDetalheNaLista(frescoGeral(limparFormaGeral(n) || n))); };
 
+// O PEDIDO EM UMA OU DUAS PALAVRAS (dono, 2026-12-23: "se o nome tiver mais de uma palavra, simplifica se possível"; feito sobre tudo o que a
+// casa já comprou). Vale na lista e no talão, SÓ para mostrar: preço, busca e comparação usam o nome guardado, que se vê ao abrir o item.
+// Cada linha: quem é, o que se mostra ($1 = como está escrito). Fica o que muda a escolha (peito de frango, muçarela de búfala, skyr de
+// morango, carne de porco). Tabela de juízo humano. Revisão: dono, 2026-12-23.
+const MASSAS = 'gnocchi|raviolis?|tagliatelle|spaghetti|esparguete|espaguete|paccheri|cappelletti|girasoli|lasanha';
+const PEDIDO = [
+  [/^((?:mini )?croissants?) (?:de manteiga|folhado|brioche|pequeno|simples|frances)\b(?!.*chocolate).*$/], [/^croissants? folhado com chocolate.*$/, 'Croissant de Chocolate'], [/^(croissants? de chocolate) .*$/],
+  [/^(alcatra|maminha|picanha|fraldinha) (?:de )?(?:bovino|novilho|vaca).*$/], [/^bovino (fraldinha|maminha|alcatra|picanha)$/], [/^(bifes?) (?:de (?:novilho|bovino|vaca|vitela|vitelo)|extra tenro)$/],
+  [/^(gouda|emmental|edam|flamengo|havarti|gorgonzola|provolone|pecorino|parmigiano|scamorza) .*$/], [/^(m(?:ozz?arell?a|ucarela|ussarela)) (?:fatiad[ao]|light|magr[ao])$/],
+  [/^queijo fresco (quark)$/], [/^(queijo (?:de cabra|de ovelha|fresco|creme)) (?:mini|light|magro|barrado|amanteigado)$/],
+  [/^leite (?:achocolatado|com aroma a chocolate|com cacau)$/, 'Achocolatado'], [/^(achocolatado) .*$/], [/^(iogurte grego) (?:natural )?(?:ligeiro|light)$/],
+  [/^(atum|cavala|sardinhas?) (?:em|ao) .*$/], [/^filetes? de (atum|anchovas?|pescada|panga)\b.*$/], [/^(?:lombos?|medalh(?:ao|oes)|postas?) de (salmao|bacalhau)$/], [/^(bacalhau) em postas$/],
+  [/^(mortadela|salame|kefir|tofu|muesli|ketchup|mostarda|cerveja|tortilhas?|wraps?|canela|malagueta|gengibre|manjericao|tomilho) .*$/],
+  [new RegExp(`^(${MASSAS}) .*$`)], [/^(penne|fusilli) rigat[ei]$/], [/^(passata) de tomate.*$/], [/^(pa(?:o|es) (?:de|para) hamburguer) .*$/], [/^(pa(?:o|es) de centeio) .*$/], [/^pao forma proteico$/, 'Pão Proteico'],
+  [/^(pao com nozes) .*$/], [/^(saladas?) (?:gourmet|iberica|aromatica|exotica|riva|variada|lolo.*|4 estacoes)$/], [/^(tomates? cherry) .*$/], [/^(cogumelos?) (?:portobello|laminados?|marron|brancos?)$/],
+  [/^(azeitonas?) (?:verdes?|pretas?|gigantes|rodelas|chupadedos)$/], [/^(caju|avela) (?:frito|torrad[ao]).*$/], [/^(amendoas?) (?:com pele|laminadas?|palitadas?|moid[ao])$/], [/^(noz(?:es)?) em pedacos$/],
+  [/^(tamaras?) .*$/], [/^sementes? de (chia|linhaca)\b.*$/], [/^(linhaca) .*$/], [/^flocos de (aveia)\b.*$/], [/^(milho) doce$/], [/^(peras?) (?:abate.*|rocha|conference)$/], [/^(batata doce) laranja$/],
+  [/^(grao de bico) cozido$/], [/^(?:sumo|suco) 100% laranja$/, 'Suco de Laranja'], [/^(cafe) (?:encorpado|qualita oro|para maquina)$/], [/^(cha preto) .*$/], [/^(cereais) (?:especial|fitness|frosties|linha|multicereais$).*$/],
+  [/^(bombons?|bombom) .*$/], [/^(chocolate) (?:com (?:coco|amendoas|avelas)|ferrero)$/], [/^(bolachas? digestive) .*$/], [/^(bolachas?) (?:francesa|integral|suecas|recheadas?|biscuits|de|com)\b.*$/], [/^(cookies?) .*$/],
+  [/^((?:gelado|sorvete)) .*$/], [/^(agua com gas) .*$/], [/^(?:champo|xampu) .*$/, 'Xampu'], [/^(amaciador|amaciante)(?! de cabelo) .*$/], [/^(?:condicionador|amaciador de cabelo)\b.*$/, 'Condicionador'],
+  [/^creme solar .*$/, 'Protetor Solar'], [/^leite de protecao solar.*$/, 'Protetor Solar'], [/^(caderno) .*$/], [/^(gel sanitario) .*$/], [/^(lixivia|agua sanitaria) .*$/], [/^(detergente) roupa .*$/, '$1 para Roupa'],
+  [/^(creme de limpeza) .*$/], [/^(?:capsulas?|pastilhas?|detergente em pastilhas para) maquina (?:de )?(?:lavar )?(?:loica|louca).*$/, 'Pastilhas para Louça'], [/^(limpador) multiusos?\b.*$/],
+];
+// dieta, criança e bicho nunca saem do nome: aí não é o mesmo pedido
+const NUNCA = /\b(?:sem (?:lactose|gluten|alcool|acucar)|bebes?|crian|infantil|caes|gatos?|bufala|vegan|vegetal|lentilhas?)/;
+function pedidoCurto(nome) {
+  const b = semAcento(nome); if (NUNCA.test(b)) return nome;
+  for (const [re, fixo] of PEDIDO) {
+    const m = re.exec(b); if (!m) continue;
+    if (fixo && !fixo.includes('$1')) return fixo;
+    const i = b.indexOf(m[1]), curto = nome.slice(i, i + m[1].length); // semAcento não muda o comprimento
+    const out = fixo ? fixo.replace('$1', curto) : curto; return out.charAt(0).toUpperCase() + out.slice(1);
+  }
+  return nome;
+}
+// Na lista ainda se vai escolher: "light" e "zero" ficam ("Muçarela Light"); no talão, já comprado, saem.
+function pedidoNaLista(nome) {
+  const curto = pedidoCurto(nome), b = semAcento(nome); if (curto === nome) return nome;
+  const tipo = /\b(?:light|ligeir[oa])\b/.test(b) ? ' Light' : /\bzero\b/.test(b) ? ' Zero' : '';
+  return curto.endsWith(tipo) ? curto : curto + tipo;
+}
+
 // O NOME NO QUADRO DO TALÃO: ainda mais curto do que na lista (dono, 2026-12-22). Ali a compra já está feita e o nome completo
 // abre-se com um toque; na lista "muçarela para pizza" ainda ajuda a escolher. SÓ para mostrar: nunca para comparar nem procurar.
 // Fica o produto; sai para que serve, com que vem, a percentagem, o corte e a gama. Tabelas de juízo humano. Revisão: dono, 2026-12-22.
@@ -110,8 +156,11 @@ const PREFIXO = /^(?:miolo de |bolachas? (?=(?:cream cracker|cookies?)\b)|tablet
 // aqui a palavra é o produto, não a gama: leite magro, carne picada, sabonete líquido
 const E_O_PRODUTO = /^(leite (magro|inteiro|meio gordo)|carne (picada|moida)|sabonete liquido|ovos? liquidos?)$/;
 const FIM_SOLTO = /^(de|do|da|dos|das|fps|no\.?)$/;
+// "Leite Magro com Proteínas" → "Leite com Proteínas": a gordura sai, o que o distingue fica
+const leiteCom = (s) => s.replace(/^(leite)(?: uht)?(?: (?:magro|meio[ -]gordo|desnatado|semidesnatado|inteiro|integral))(?= (?:com|sem) )/i, '$1');
 export function nomeQuadro(nome) {
-  let s = nomeLista(nome); const pre = PREFIXO.exec(semAcento(s)); if (pre) s = s.slice(pre[0].length);
+  const inteiro = leiteCom(nomeLista(nome)), curto = pedidoCurto(inteiro); if (curto !== inteiro) return curto;
+  let s = inteiro; const pre = PREFIXO.exec(semAcento(s)); if (pre) s = s.slice(pre[0].length);
   let toks = s.replace(/ (?:do campo|da avo|da avó)\b.*$/i, '').split(/\s+/); const t = () => toks.map(semAcento);
   const num = toks.findIndex((w, i) => i > 0 && /^[a-z]?\d/i.test(w)); if (num > 0) toks = toks.slice(0, num);
   if (!NAO_CORTA.test(semAcento(s))) {
@@ -123,7 +172,7 @@ export function nomeQuadro(nome) {
   const v = toks.findIndex((w) => w.endsWith(',')); if (v >= 0) toks = [...toks.slice(0, v), toks[v].slice(0, -1)];
   while (toks.length > 1 && !E_O_PRODUTO.test(t().join(' ')) && (GAMA.has(t().at(-1)) || FIM_SOLTO.test(t().at(-1)))) toks = toks.slice(0, -1);
   s = nomeLista(toks.join(' '));
-  return s.charAt(0).toUpperCase() + s.slice(1);
+  return pedidoCurto(s.charAt(0).toUpperCase() + s.slice(1));
 }
 
 // O NOME QUE SE LÊ NA LISTA (dono, 2026-12-22: "simplifica os nomes na lista também"). Corta menos do que o quadro do talão, porque
@@ -132,12 +181,13 @@ export function nomeQuadro(nome) {
 const GAMA_LISTA = new Set(`natural naturais tradicional tradicionais inteiro inteira compacto pasteurizada pasteurizado liquida liquido original classico classica
   premium extra regular sortidos sortidas industrializado selecionado selecao finos`.split(/\s+/));
 export function nomeNaLista(nome) {
-  const base = nomeLista(nome); let s = base; const b = () => semAcento(s);
+  const base = leiteCom(nomeLista(nome)), curto = pedidoNaLista(base); if (curto !== base) return curto;
+  let s = base; const b = () => semAcento(s);
   const pre = PREFIXO.exec(b()); if (pre && !/ moido$/.test(b())) s = s.slice(pre[0].length);
   s = s.replace(/ UHT\b/, '').replace(/ \+ .*$/, '').replace(/ do campo$/i, '');
   for (const re of [/ para (?:barrar|cozinhar|culinaria|bater|assar|cozer)\b.*$/, /(?<=^\S+ \S+.*) com .*$/, /(?<=^\S+ de \S+.*) e .*$/]) { const m = re.exec(b()); if (m && !/ sem /.test(m[0]) && !/^chocolate para/.test(b())) s = s.slice(0, m.index); }
   const toks = s.split(' ');
   while (toks.length > 1 && !/^(sabao|sabonete|detergente|ovos?|leite)$/.test(semAcento(toks[0])) && semAcento(toks.at(-2)) !== 'ao' && GAMA_LISTA.has(semAcento(toks.at(-1)))) toks.pop();
   s = nomeLista(toks.join(' ')) || base;
-  return s.charAt(0).toUpperCase() + s.slice(1);
+  return pedidoNaLista(s.charAt(0).toUpperCase() + s.slice(1));
 }

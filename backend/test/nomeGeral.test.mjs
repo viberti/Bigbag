@@ -31,11 +31,11 @@ test('fruta e legumes: a variedade sai, outro produto fica', () => {
 });
 test('nome curto na lista: sai o detalhe, fica o que é outro produto', async () => {
   const { nomeLista } = await import('../src/normaliza/nomeLista.js');
-  for (const [a, b] of [['Hambúrguer da Vazia', 'Hambúrguer'], ['Pão de Forma Integral', 'Pão de Forma'], ['Peito de Frango do Campo', 'Peito de Frango'], ['Carne Picada Bovina', 'Carne Picada'],
+  for (const [a, b] of [['Hambúrguer da Vazia', 'Hambúrguer'], ['Croissant de Manteiga', 'Croissant'], ['Leite Meio Gordo', 'Leite'], ['Leite UHT Magro', 'Leite'], ['Leite Desnatado', 'Leite'], ['Pão de Forma Integral', 'Pão de Forma'], ['Peito de Frango do Campo', 'Peito de Frango'], ['Carne Picada Bovina', 'Carne Picada'],
     ['Azeite Virgem Extra', 'Azeite'], ['Mel de Rosmaninho', 'Mel'], ['Iogurte Grego Natural', 'Iogurte Grego'], ['Fiambre de Perna', 'Fiambre'], ['Tomate Chucha', 'Tomate'], ['Ovos Classe M', 'Ovos'], ['Detergente concentrado', 'Detergente'],
     ['Queijo Mozzarella de Búfala', 'Mozzarella de Búfala'], ['Queijo Mozzarella Fatiado', 'Mozzarella Fatiada'], ['Iogurte Skyr de Morango', 'Skyr de Morango'], ['Sacos do Lixo 30 L', 'Sacos do Lixo'], ['Vinho Tinto Douro DOC', 'Vinho Tinto'], ['Lombos de Salmão sem Pele', 'Lombos de Salmão'], ['Papel Higiénico 3 Folhas', 'Papel Higiénico'], ['Massa Penne Rigati', 'Penne Rigati']])
     assert.equal(nomeLista(a), b);
-  for (const n of ['Hambúrguer de Frango', 'Pão para Hambúrguer', 'Manteiga sem Sal', 'Carne moída de porco', 'Sal Grosso', 'Leite Meio Gordo', 'Leite Magro', 'Queijo de Cabra', 'Queijo Fresco', 'Massa de Alho', 'Farinha de Aveia', 'Água com Gás', 'Azeite Biológico',
+  for (const n of ['Hambúrguer de Frango', 'Pão para Hambúrguer', 'Croissant com Chocolate', 'Mini Croissant de Manteiga', 'Manteiga sem Sal', 'Carne moída de porco', 'Sal Grosso', 'Leite de Coco', 'Leite em Pó', 'Leite Magro sem Lactose', 'Leite Condensado Magro', 'Queijo de Cabra', 'Queijo Fresco', 'Massa de Alho', 'Farinha de Aveia', 'Água com Gás', 'Azeite Biológico',
     'Detergente para Roupa', 'Iogurte Grego', 'Arroz Basmati', 'Peito de Peru', 'Mozzarella de búfala', 'Queijo para o café da manhã', 'Chocolate 85% culinário', 'Açúcar de Coco'])
     assert.equal(nomeLista(n), n);
 });
@@ -43,20 +43,31 @@ test('nome curto na lista: sai o detalhe, fica o que é outro produto', async ()
 test('nomeQuadro: no quadro do talão fica só o produto, sem perder o que ele é', () => {
   for (const [a, b] of [['Queijo Ralado para Pizza Light', 'Queijo Ralado'], ['Pão com Nozes de Trigo Sarraceno', 'Pão com Nozes'], ['Miolo de Amêndoa Laminada', 'Amêndoa'],
     ['Sobremesa Láctea Natural + Proteínas', 'Sobremesa Láctea'], ['Chocolate Culinário 70%', 'Chocolate Culinário'], ['Coxas de Frango do Campo', 'Coxas de Frango'], ['Skyr Natural', 'Skyr']]) assert.equal(nomeQuadro(a), b);
-  for (const n of ['Leite Magro', 'Peito Familiar', 'Leite Meio Gordo', 'Carne Picada', 'Saco para Lixo', 'Lima para Unhas', 'Sabonete Líquido', 'Água com Gás', 'Manteiga sem Sal', 'Café em Cápsulas', 'Cebola em Pó', 'Bolacha Maria', 'Feijão Preto', 'Queijo de Cabra'])
+  for (const n of ['Leite', 'Peito Familiar', 'Carne Picada', 'Saco para Lixo', 'Lima para Unhas', 'Sabonete Líquido', 'Água com Gás', 'Manteiga sem Sal', 'Café em Cápsulas', 'Cebola em Pó', 'Bolacha Maria', 'Feijão Preto', 'Queijo de Cabra'])
     assert.equal(nomeQuadro(n), n);
 });
 
+test('o pedido em uma ou duas palavras, na lista e no talão; o que muda a escolha fica', () => {
+  for (const [a, b] of [['Alcatra de Bovino', 'Alcatra'], ['Bovino Fraldinha', 'Fraldinha'], ['Queijo Gouda Fatiado', 'Gouda'], ['Atum em Azeite', 'Atum'], ['Lombos de Salmão sem Pele', 'Salmão'],
+    ['Tortilhas de Trigo', 'Tortilhas'], ['Noz em Pedaços', 'Noz'], ['Salada Gourmet', 'Salada'], ['Mini Croissant de Manteiga', 'Mini Croissant'], ['Croissant Folhado com Chocolate', 'Croissant de Chocolate'], ['Leite com Aroma a Chocolate', 'Achocolatado'],
+    ['Bombons de Chocolate Amargo', 'Bombons'], ['Pão de Hambúrguer Brioche', 'Pão de Hambúrguer'], ['Leite Magro sem Lactose', 'Leite sem Lactose']])
+    assert.deepEqual([nomeNaLista(a), nomeQuadro(a)], [b, b]);
+  for (const [a, l, q] of [['Queijo Mozzarella Light', 'Mozzarella Light', 'Mozzarella'], ['Iogurte Grego Natural Ligeiro', 'Iogurte Grego Light', 'Iogurte Grego'], ['Ketchup Zero', 'Ketchup Zero', 'Ketchup']])
+    assert.deepEqual([nomeNaLista(a), nomeQuadro(a)], [l, q]);
+  for (const n of ['Peito de Frango', 'Bife de Frango', 'Bife de Alcatra', 'Mozzarella de Búfala', 'Skyr de Morango', 'Salada de Frutas', 'Batata Doce', 'Feijão Preto', 'Cerveja sem Álcool', 'Queijo de Cabra', 'Gelado sem Lactose', 'Arroz Basmati', 'Coco Ralado', 'Sabonete Líquido', 'Filme Plástico', 'Caderneta'])
+    assert.equal(nomeNaLista(n), n);
+});
+
 test('nomeNaLista: tira o enfeite, nunca o que é preciso saber para comprar nem o que se escreveu à mão', () => {
-  for (const [a, b] of [['Natas para Culinária', 'Natas'], ['Palmito Natural Inteiro', 'Palmito'], ['Leite Magro com Proteínas', 'Leite Magro'], ['Muesli de Fruta e Sementes', 'Muesli de Fruta'],
-    ['Leite UHT Meio Gordo', 'Leite Meio Gordo'], ['Queijo Fresco para Barrar Light', 'Queijo Fresco']]) assert.equal(nomeNaLista(a), b);
+  for (const [a, b] of [['Natas para Culinária', 'Natas'], ['Palmito Natural Inteiro', 'Palmito'], ['Leite Magro com Proteínas', 'Leite com Proteínas'], ['Muesli de Fruta e Sementes', 'Muesli'],
+    ['Leite UHT Meio Gordo', 'Leite'], ['Queijo Fresco para Barrar Light', 'Queijo Fresco']]) assert.equal(nomeNaLista(a), b);
   for (const n of ['Sabão para máquina de lavar louça', 'Sabão para máquina de lavar roupa', 'Papel para forno', 'Fermento para bolo', 'Pasta de dente para Gabriel', 'Arroz e feijão', 'Mozzarella Light', 'Legumes congelados',
-    'Queijo sem Lactose', 'Leite Magro com Proteína sem Lactose', 'Leite com proteína', 'Atum em Azeite', 'Atum ao Natural', 'Leite Inteiro', 'Sabonete Líquido', 'Chocolate para Culinária', 'Pão de Queijo'])
+    'Queijo sem Lactose', 'Leite com proteína',  'Sabonete Líquido', 'Chocolate para Culinária', 'Pão de Queijo'])
     assert.equal(nomeNaLista(n), n);
 });
 test('nomesDaLista: sem a marca; dois itens que ficariam iguais mostram o nome maior', () => {
   const m = nomesDaLista([{ id: 1, nome: 'Massa Penne Rigate Barilla', marca: 'Barilla' }, { id: 2, nome: 'Queijo Fresco' }, { id: 3, nome: 'Queijo Fresco para Saladas com Ervas' }, { id: 4, nome: 'Leite Magro' }, { id: 5, nome: 'Leite Magro com Proteínas' }]);
-  assert.equal(m.get(1), 'Penne Rigate');
-  assert.equal(m.get(4), 'Leite Desnatado'); assert.equal(m.get(5), 'Leite Desnatado com Proteínas');
+  assert.equal(m.get(1), 'Penne');
+  assert.equal(m.get(4), 'Leite'); assert.equal(m.get(5), 'Leite com Proteínas');
   assert.notEqual(m.get(2), m.get(3));
 });

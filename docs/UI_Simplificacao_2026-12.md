@@ -160,6 +160,7 @@ simplificar a visão do que falta".
 - **No mercado**, a partir do primeiro produto marcado neste telefone: só o que falta, "Faltam 14" no topo, "Desfazer" até marcar o próximo, o marcado
   vai para o fim da lista, esmaecido (antes saía da vista; dono, 2026-12-23), e tocar nele devolve-o, a tela não apaga (`v2/telaAcesa.js`), sem campo de escrever nem régua. O marcado sai ao fim de 0,8 s sem toques
   (`PAUSA_ARRUMAR_MS`) para o quadro seguinte não fugir para debaixo do dedo. A seta ou o voltar do celular dão a lista completa.
+- **Nomes curtos** (dono, 2026-12-23): revistos todos os produtos já comprados; "Leite Desnatado" → "Leite", "Croissant de Manteiga" → "Croissant", "Queijo Gouda Fatiado" → "Gouda". Tabela `PEDIDO` em `normaliza/nomeLista.js`, só para mostrar. Figuras maiores nos quadros.
 - **Toque longo** num item (0,5 s) abre os detalhes, também no mercado e no que já está no carrinho (dono, 2026-12-23).
 - **"Terminei"** mostra o que faltou (fica na lista) e oferece ler o talão. Substitui "Tirar os riscados".
 - Só na v2; a app Lista (`/lista`) fica como estava.
