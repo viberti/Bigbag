@@ -6,10 +6,10 @@
    ────────────────────────────────────────────────────────────────────────── */
 .v2 {
   --cream:#eef3e2; --cream-2:#e7efd9; --card:#fbfdf6;
-  --ink:#3b4a30; --ink-2:#71805f; --ink-3:#9aa888;
+  --ink:#3b4a30; --ink-2:#53613f; --ink-3:#5f6e50; /* contraste ≥ 4,5 sobre todos os fundos claros (2026-12-23) */
   --line:#dfe8cf;
-  --leaf:#5a9f57; --leaf-d:#3f7a3f; --leaf-ink:#234a23; --leaf-soft:#e0efd2;
-  --amber:#e6a23c; --amber-d:#c8851f; --amber-soft:#f8ecd2;
+  --leaf:#5a9f57; --leaf-d:#39733a; --leaf-ink:#234a23; --leaf-soft:#e0efd2;
+  --amber:#e6a23c; --amber-d:#96600f; --amber-soft:#f8ecd2;
   --coral:#e0734f; --coral-soft:#f8e2d8;
   --sky:#cfe6e0;
   --disp:"Baloo 2",system-ui,sans-serif;
@@ -60,7 +60,7 @@
 .v2 .gbars{display:flex;align-items:flex-end;gap:11px;height:150px;padding:20px 6px 4px}
 .v2 .gcol{flex:1;display:flex;flex-direction:column;align-items:center;height:100%;justify-content:flex-end;position:relative}
 .v2 .gcol .gv{font:800 11px var(--disp);color:var(--ink-2);margin-bottom:4px}
-.v2 .gbar{width:100%;background:var(--card);border:2px solid #fff;border-radius:10px 10px 5px 5px;box-shadow:var(--sh-sm);min-height:8px}
+.v2 .gbar{width:100%;background:var(--card);border:2px solid #fff;border-radius:10px 10px 5px 5px;box-shadow:var(--sh-sm);min-height:8px;flex:none;height:calc((100% - 44px) * var(--h,0))}
 .v2 .gbar.on{background:linear-gradient(180deg,#67b262,#3f7a3f);border-color:#3f7a3f}
 .v2 .gcol b{font:700 11.5px var(--font);color:var(--ink-3);margin-top:7px}
 .v2 .gstore{display:grid;grid-template-columns:1fr auto;gap:5px 8px;margin-bottom:13px;align-items:baseline}
@@ -210,7 +210,7 @@
 .v2 .quick .round-act b{font-size:10.5px;letter-spacing:-.02em}
 .v2 .quick .circ{width:48px;height:48px}
 .v2 .cnav{display:flex;justify-content:space-around;align-items:center;background:var(--card);border-top:2px solid var(--line);padding:8px 6px max(12px,env(safe-area-inset-bottom));flex:0 0 auto;position:relative;overflow:visible}
-.v2 .cnav .nb{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;background:0;border:0;cursor:pointer;color:var(--ink-3);font:700 10.5px var(--font)}
+.v2 .cnav .nb{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;background:0;border:0;cursor:pointer;color:var(--ink-2);font:700 12px var(--font)}
 .v2 .cnav .nb .ni{width:50px;height:34px;display:grid;place-items:center;border-radius:var(--r-pill);transition:.15s}
 .v2 .cnav .nb.on{color:var(--leaf-d)} .v2 .cnav .nb.on .ni{background:var(--leaf-soft)}
 /* botão de scan CENTRAL elevado (Consultar produto) — o herói da navegação */
@@ -736,7 +736,10 @@
 .v2 .rg-l{font:700 13px var(--font);color:var(--ink)}
 .v2 .rg-v{font:800 13px var(--disp);color:var(--ink);text-align:right}
 .v2 .rg-bar{display:flex;gap:3px}.v2 .rg-seg{flex:1;height:9px;border-radius:5px}
-.v2 .rg-w{font:800 11px var(--font);white-space:nowrap}
+.v2 .rg-seg{background:var(--cream-2)}.v2 .rg-seg.bom{background:#5fae52}.v2 .rg-seg.medio{background:#e6a23c}.v2 .rg-seg.mau{background:#d9583a}.v2 .rg-seg.neutro{background:#a3ae95}
+.v2 .rg-w{font:800 12px var(--font);white-space:nowrap;color:var(--ink-2)}.v2 .rg-w.bom{color:var(--leaf-d)}.v2 .rg-w.medio{color:#8a5a12}.v2 .rg-w.mau{color:#a8451f}
+.v2 .ps-estado{flex:none;text-align:center;font:700 13px var(--font);color:var(--leaf-d);padding:8px 16px 14px}
+.v2 .ps-estado button{border:0;border-radius:var(--r-pill);background:var(--coral-soft);color:#a8451f;font:inherit;min-height:44px;padding:0 18px}
 .v2 .accbox{display:flex;flex-direction:column;gap:9px;margin-bottom:12px}
 .v2 .acc{display:flex;align-items:center;justify-content:space-between;width:100%;background:var(--card);border:2px solid #fff;border-radius:var(--r-sm);padding:13px 15px;font:800 14px var(--disp);color:var(--ink);box-shadow:var(--sh-sm);cursor:pointer}
 .v2 .acc svg{transition:.15s;color:var(--leaf-d)}.v2 .acc.open svg{transform:rotate(180deg)}
@@ -757,7 +760,7 @@
 .v2 .alt-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
 .v2 .ap{font:700 11.5px var(--font);border-radius:999px;padding:4px 10px;white-space:nowrap}
 .v2 .ap.good{color:var(--leaf-d);background:var(--leaf-soft)}.v2 .ap.mid{color:var(--ink-2);background:var(--cream-2)}
-.v2 .ap.warn{color:var(--amber-d);background:var(--amber-soft)}.v2 .ap.bad{color:var(--coral);background:var(--coral-soft)}
+.v2 .ap.warn{color:var(--amber-d);background:var(--amber-soft)}.v2 .ap.bad{color:#a8451f;background:var(--coral-soft)}
 
 /* comparar / scanner / voz */
 .v2 .smode{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;padding:11px;border-radius:var(--r-sm);background:var(--card);border:2px solid #fff;color:var(--ink-2);font:700 12px var(--font);box-shadow:var(--sh-sm);cursor:pointer}

@@ -8,6 +8,8 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { corDaSecao, iconeDaLista } from './iconesLista.js';
 import { SVG } from './iconesSvg.js';
 import { escolherVisao, useVisao } from './visao.js';
+import { criarNavegacao } from './navegacao.js';
+import { definirNavegacao, useVoltarFecha } from './voltarFecha.js';
 import { createPortal } from 'react-dom';
 import { norm as normCat, singularizar, grupoDeNome, seccaoLista } from '../../../backend/src/normaliza/categoria.js';
 import { parseDia } from '../../../backend/src/normaliza/dia.js';
@@ -254,7 +256,8 @@ async function lerTalaoPartilhado() {
 // Menu do avatar (topo do Início): seletor de país (PT/BR) + sair do app. Mudar o país
 // persiste (/api/me/pais) e RECARREGA a app — re-busca tudo na nova moeda/locale.
 const PAISES = [['PT', '🇵🇹', 'Portugal', '€'], ['BR', '🇧🇷', 'Brasil', 'R$']];
-function MenuConta({ user, pais, onFechar, onPerfil, onSair }) {
+function MenuConta({ user, pais, onFechar, onSair }) {
+  useVoltarFecha(onFechar);
   const [aMudar, setAMudar] = useState(null); const visao = useVisao();
   const mudar = async (p) => {
     if (p === pais || aMudar) return; setAMudar(p);
@@ -264,7 +267,6 @@ function MenuConta({ user, pais, onFechar, onPerfil, onSair }) {
     <div className="conta-bg" onClick={onFechar}>
       <div className="conta" onClick={(e) => e.stopPropagation()}>
         <div className="conta-h"><span className="conta-av">{inicial(user)}</span><b>{user}</b></div>
-        <button className="conta-pais" onClick={onPerfil}><Ico name="leaf" size={19} color="var(--leaf-d)" /><span className="conta-pn">{t('mais.saude')}</span><Ico name="chevron" size={15} color="var(--ink-3)" /></button>
         <div className="conta-cap">{t('visao.titulo')}</div>
         <div className="conta-paises">
           {[['nomes', 'list'], ['figuras', 'cart']].map(([v, ic]) => (
@@ -294,7 +296,7 @@ const MAX_CMP = 6; // produtos por comparação (Comparar e Histórico)
 const COM_REGUA = new Set([...TABS, 'comparar', 'ficha', 'historico']); // + o scanner em modo consulta
 function Shell({ nome, onSair, pais }) {
   const [view, setView] = useState({ id: 'home', p: {} });
-  const stack = useRef([]);
+  const [nav] = useState(() => { const n = criarNavegacao(window.history, { abas: TABS, mostrar: setView }); definirNavegacao(n); return n; });
   // CESTO DE COMPARAÇÃO (vive no Shell → persiste no vai-e-volta do scan). Limpa-se ao
   // entrar numa ABA principal → a tela Comparar "começa limpa" a cada entrada deliberada,
   // e enche-se com SCANS (≠ Histórico, que mostra o já-consultado).
@@ -314,15 +316,14 @@ function Shell({ nome, onSair, pais }) {
   useEffect(() => reenvioAutomatico('v2'), []);
   const go = useCallback((id, p = {}, opts = {}) => {
     if (TABS.has(id)) setCmp([]); // aba principal → a comparação recomeça limpa
-    setView((cur) => {
-      if (TABS.has(id)) stack.current = [];
-      else if (!opts.replace && cur.id !== id) stack.current.push(cur); // replace: não empilha (substitui a tela atual)
-      return { id, p };
-    });
-  }, []);
-  const back = useCallback(() => {
-    setView(() => stack.current.pop() || { id: 'home', p: {} });
-  }, []);
+    nav.ir(id, p, opts); // replace: não empilha (substitui a tela atual)
+  }, [nav]);
+  const back = useCallback(() => nav.voltar(), [nav]);
+  useEffect(() => {
+    const f = (e) => nav.aoVoltar(e.state);
+    window.addEventListener('popstate', f);
+    return () => window.removeEventListener('popstate', f);
+  }, [nav]);
   // Share Target: se viemos de /?compartilhado=1, lê o ficheiro guardado pelo SW
   // e abre as Compras a enviá-lo (a v1 fazia isto; sem isto a partilha some).
   useEffect(() => {
@@ -349,7 +350,7 @@ function Shell({ nome, onSair, pais }) {
     <div className="v2"><Motif />
       <Screen {...common} {...view.p} />
       {navCur && <Nav cur={navCur} go={go} onTalao={onTalao} />}
-      {conta && <MenuConta user={nome} pais={pais} onFechar={() => setConta(false)} onPerfil={() => { setConta(false); go('perfilsaude'); }} onSair={onSair} />}
+      {conta && <MenuConta user={nome} pais={pais} onFechar={() => setConta(false)} onSair={onSair} />}
     </div>
   );
 }
@@ -593,7 +594,7 @@ function Busca({ go, back }) {
           <div className="busca-empty">
             <span className="be-ic"><Ico name="search" size={54} stroke={1.6} color="#c2cdca" /></span>
             <div className="be-t">Busque um produto</div>
-            <div className="be-s">Digite o nome de um item para encontrá-lo em todas as suas notas — ex.: arroz, café, remédio.</div>
+            <div className="be-s">Digite o nome de um item para encontrá-lo em todas as suas compras — ex.: arroz, café, remédio.</div>
             <div className="be-chips">{chips.map((c) => (
               <button key={c} className="be-chip" onClick={() => setQ(nomeTalao(c))}>{nomeTalao(c)}</button>
             ))}</div>
@@ -754,6 +755,7 @@ function ItemFigura({ it, nome, onApanhar, onAbrir, riscaCor, destaque, innerRef
 
 // DETALHES de um produto da lista: tudo o que antes ocupava a linha.
 function ItemSheet({ it, mercado, onFechar, onDelta, onDeltaMedida, onLevar, onFormas, onRemover }) {
+  useVoltarFecha(onFechar);
   const p = it.promo && promoPartes(it.promo);
   const levar = it.qtd_habitual > 1 && (it.quantidade || 1) !== it.qtd_habitual && !it.unidade;
   const passo = (d) => (it.unidade ? onDeltaMedida : onDelta)(it, d);
@@ -1050,7 +1052,7 @@ function Lista({ go, back, destaque, destaqueNome }) {
   }, [sugCad, habituais, itens]);
   return (
     <>
-      <Ctop title={t('lista.minha')} back onBack={back} action={itens && <OndeIr itens={ativos} mercado={mercado} onMercado={escolherMercado} />} />
+      <Ctop title={t('nav.lista')} action={itens && <OndeIr itens={ativos} mercado={mercado} onMercado={escolherMercado} />} />
       <div className="scrollarea">
         {itens == null ? <p className="empty">…</p> : ativos.length === 0 && carrinho.length === 0 ? <EstadoVazioHabituais onAdd={addNome} onTodos={addTodosHabituais} />
           : (<div className={`folha ${figuras ? 'figs' : ''}`}>
@@ -1154,6 +1156,7 @@ function OndeIr({ itens, mercado, onMercado }) {
   );
 }
 function OndeIrSheet({ r, ativas, mercado, onEscolher, onFechar }) {
+  useVoltarFecha(onFechar);
   const outras = [...new Set([...ativas, ...(mercado ? [mercado] : [])])].filter((l) => !r.mercados.some((x) => x.loja === l));
   const [sel, setSel] = useState(mercado || r.mercados[0]?.loja || outras[0]);
   const m = r.mercados.find((x) => x.loja === sel); // undefined: mercado da casa sem nada desta lista
@@ -1204,6 +1207,7 @@ function OndeIrSheet({ r, ativas, mercado, onEscolher, onFechar }) {
 // → os iogurtes que costumam levar), com foto/idas/preço. Tocar concretiza o item na variante. A
 // variante habitual é uma SUGESTÃO falível → vive aqui (escolha humana), nunca como facto na linha.
 function VariantesSheet({ it, onFechar, onEscolher }) {
+  useVoltarFecha(onFechar);
   const [vars, setVars] = useState(null);
   useEffect(() => { variantesLista(it.nome).then((v) => setVars(v || [])).catch(() => setVars([])); }, [it.nome]);
   return (
@@ -1256,6 +1260,7 @@ function EstadoVazioHabituais({ onAdd, onTodos }) {
 // SHEET de HABITUAIS (restaurado da v1): produtos que a casa costuma comprar (histórico,
 // ≥2 idas em 60 dias). Toca-se em + para adicionar à lista; carrega lazy ao abrir.
 function HabituaisSheet({ onFechar, onAdd }) {
+  useVoltarFecha(onFechar);
   const [prods, setProds] = useState(null);
   const [feitos, setFeitos] = useState(() => new Set());
   useEffect(() => { carregarHabituais().then((p) => setProds(p || [])).catch(() => setProds([])); }, []);
@@ -1374,7 +1379,7 @@ function Comparar({ go, back, cmp = [], removeCmp, clearCmp }) {
   const medal = (p) => (p === 1 ? '🥇' : p === 2 ? '🥈' : p === 3 ? '🥉' : `${p}º`);
   return (
     <>
-      <Ctop title="Comparar Produtos" back onBack={back} />
+      <Ctop title={t('mais.comparar')} back onBack={back} />
       <div className="scrollarea">
         {res ? (
           res.erro ? <p className="empty">Falha ao comparar.</p> : (
@@ -1421,8 +1426,8 @@ function nivel(tipo, v) {
     gordura: [[0.5, 'sem', 0], [3, 'baixo', 1], [17.5, 'moderado', 2], [Infinity, 'alto', 3]],
     saturados: [[0.1, 'sem', 0], [1.5, 'baixo', 1], [5, 'moderado', 2], [Infinity, 'alto', 3]],
     sal: [[0.1, 'muito baixo', 0], [0.3, 'baixo', 1], [1.5, 'moderado', 2], [Infinity, 'alto', 3]],
-    fibra: [[3, 'baixo', 1], [6, 'fonte', 2], [Infinity, 'alto', 2]],
-    proteina: [[12, 'baixo', 1], [20, 'fonte', 2], [Infinity, 'alto', 2]],
+    fibra: [[3, 'baixo', 1], [6, 'fonte', 2], [Infinity, 'alto', 3]],
+    proteina: [[12, 'baixo', 1], [20, 'fonte', 2], [Infinity, 'alto', 3]],
   }[tipo];
   for (const [lim, w, lvl] of T) if (v <= lim) return [lvl, w];
   return [3, 'alto'];
@@ -1433,7 +1438,8 @@ const fmtNut = (v) => {
   return String(Math.round(Number(v)));
 };
 function Regua({ label, val, tipo }) {
-  const cols = ['#7ec46a', '#cdb83e', '#e6a23c', '#e0734f'];
+  // a cor diz se é BOM (verde), assim-assim (âmbar) ou a evitar (vermelho): pouco açúcar é bom; pouca fibra é só pouco (cinza)
+  const cor = ['fibra', 'proteina'].includes(tipo) ? ['neutro', 'neutro', 'bom', 'bom'] : ['bom', 'bom', 'medio', 'mau'];
   const n = nivel(tipo, val);
   const lvl = n ? n[0] : -1;
   // SAL: a sub-grama importa (banda muda em 0,3/1,5) → 1 casa decimal, senão "0,35 g" virava "0 g"
@@ -1444,8 +1450,8 @@ function Regua({ label, val, tipo }) {
     <div className="rgrow">
       <span className="rg-l">{label}</span>
       <span className="rg-v">{txt == null ? '—' : `${txt} g`}</span>
-      <span className="rg-bar">{[0, 1, 2, 3].map((i) => <span key={i} className="rg-seg" style={{ background: i === lvl ? cols[lvl] : 'var(--cream-2)' }} />)}</span>
-      <span className="rg-w" style={{ color: n ? cols[lvl] : 'var(--ink-3)' }}>{n ? n[1] : ''}</span>
+      <span className="rg-bar">{[0, 1, 2, 3].map((i) => <span key={i} className={`rg-seg ${i === lvl ? cor[lvl] : ''}`} />)}</span>
+      <span className={`rg-w ${n ? cor[lvl] : ''}`}>{n ? n[1] : ''}</span>
     </div>
   );
 }
@@ -1608,8 +1614,8 @@ function Ficha({ go, back, ean, sku_id, nome }) {
                 <div className="sug-d">{[fmtTamanho(sug.tamanho), sug.nutricao_100g ? 'com tabela nutricional' : null, (sug.confirmada_imagem && sug.imagem_url) ? 'foto confirmada' : null].filter(Boolean).join(' · ')}</div>
               </div>
             </div>
-            <button className="sug-btn" disabled={adotando} onClick={adotar}>{adotando ? 'A aplicar…' : (sug.confirmada_imagem ? 'Usar a nutrição e a foto deste' : 'Usar a nutrição deste')}</button>
-            <div className="sug-x">É o mesmo produto (talvez noutro tamanho). A nutrição é por 100 g — não muda com a embalagem.</div>
+            <button className="sug-btn" disabled={adotando} onClick={adotar}>{adotando ? 'Aplicando…' : (sug.confirmada_imagem ? 'Usar a nutrição e a foto deste' : 'Usar a nutrição deste')}</button>
+            <div className="sug-x">É o mesmo produto (talvez em outro tamanho). A nutrição é por 100 g — não muda com a embalagem.</div>
           </div>
         )}
 
@@ -1667,7 +1673,7 @@ function Ficha({ go, back, ean, sku_id, nome }) {
           {(() => { const ing = info?.ingredientes || info?.vlm?.ingredientes || info?.off?.ingredientes; return ing ? (
             <>
               <button className={`acc ${open.ing ? 'open' : ''}`} onClick={() => setOpen((o) => ({ ...o, ing: !o.ing }))}><span>Ingredientes</span><Ico name="chevron" size={16} stroke={2.6} /></button>
-              {open.ing && <div className="acc-body"><p>{ing}</p>{(info?.alergenios || info?.vlm?.alergenios || info?.off?.alergenios) && <div className="alerg">⚠ Alergénios: <b>{info?.alergenios || info?.vlm?.alergenios || info?.off?.alergenios}</b></div>}</div>}
+              {open.ing && <div className="acc-body"><p>{ing}</p>{(info?.alergenios || info?.vlm?.alergenios || info?.off?.alergenios) && <div className="alerg">⚠ Alergênicos: <b>{info?.alergenios || info?.vlm?.alergenios || info?.off?.alergenios}</b></div>}</div>}
             </>
           ) : null; })()}
           {ehAlimento && <>
@@ -1760,7 +1766,7 @@ function Despensa({ go, back }) {
   const grupos = agruparDespensa(itens || []); // despensa = classificação MAIS FINA que a lista
   return (
     <>
-      <Ctop title="Tenho em casa" sub={itens ? `${itens.length} itens` : ''} back onBack={back} amber />
+      <Ctop title={t('mais.despensa')} sub={itens ? `${itens.length} itens` : ''} back onBack={back} amber />
       <div className="scrollarea">
         {itens == null ? <div className="desp-sk">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="sk-row" />)}</div>
           : itens.length === 0 ? <p className="empty">Despensa vazia. Escaneie um produto.</p>
@@ -1856,6 +1862,7 @@ function Notas({ go, back, partilhado, enviarNasCompras }) {
     URL.revokeObjectURL(url); setCortada(null);
     if (acao === 'enviar') enviarPronta(p); else if (acao === 'outra') outraRef.current?.click();
   };
+  useVoltarFecha(() => decidirCortada(null), !!cortada);
   const repetir = useCallback(async (id, local) => {
     setJobs((js) => js.map((j) => (j.id === id ? { ...j, estado: 'em_analise' } : j)));
     try { await (local ? repetirTalao(id, 'v2') : repetirLeitura(id)); } catch { /* noop */ }
@@ -1890,7 +1897,7 @@ function Notas({ go, back, partilhado, enviarNasCompras }) {
   const heroLine = grupos.length > 1 ? (pct >= 0 ? `${pct}% menos que em ${grupos[1].l}` : `${-pct}% mais que em ${grupos[1].l}`) : '';
   return (
     <>
-      <Ctop title="Minhas compras" sub={filtro === 'todas' ? 'todos os mercados' : filtro} back onBack={back}
+      <Ctop title={t('compras.titulo')} sub={filtro === 'todas' ? '' : filtro}
         action={<button className="hist-cmp" title={t('compras.buscar')} aria-label={t('compras.buscar')} onClick={() => go('busca')}><Ico name="search" size={20} stroke={2.2} /></button>} />
       <div className="scrollarea">
         <div className="herolist" onClick={() => go('gastos')}>
@@ -1950,7 +1957,7 @@ function Notas({ go, back, partilhado, enviarNasCompras }) {
         {notas == null ? <p className="empty">…</p> : filt.length === 0 && !jobs.length ? <p className="empty">Sem talões ainda.</p>
           : grupos.map((g) => (
             <React.Fragment key={g.k}>
-              <div className="monthsep-retro"><span className="ms-month">{g.l}</span><span className="ms-rule" /><span className="ms-badge"><b>{eur(g.total)}</b></span></div>
+              <div className="monthsep-retro"><span className="ms-month">{g.l}</span><span className="ms-rule" />{g !== grupos[0] && <span className="ms-badge"><b>{eur(g.total)}</b></span>}</div>
               <div className="papel"><div className="papel-in">{g.itens.map((n) => <LinhaCompra key={n.id} n={n} onClick={n.aLer ? undefined : () => go('recibo', { id: n.id })} />)}</div></div>
             </React.Fragment>
           ))}
@@ -2010,7 +2017,7 @@ function Gastos({ go, back }) {
               <div className="sec">Últimos meses</div>
               <div className="gbars">{serie.slice(-4).map((s, i, a) => (
                 <div className="gcol" key={i}><span className="gv">{Math.round(s.total || 0)}</span>
-                  <div className={`gbar ${i === a.length - 1 ? 'on' : ''}`} style={{ height: `${Math.max(8, Math.round((s.total || 0) / max * 92))}%` }} /><b>{mesCurto(s.mes)}</b></div>
+                  <div className={`gbar ${i === a.length - 1 ? 'on' : ''}`} style={{ '--h': (s.total || 0) / max }} /><b>{mesCurto(s.mes)}</b></div>
               ))}</div>
             </>}
             {cats.length > 0 && <>
@@ -2056,6 +2063,7 @@ function agruparTipo(prods) {
 function GastosCat({ go, back, label, grupos, total, cor }) {
   const [prods, setProds] = useState(null);
   const [tipo, setTipo] = useState(null); // null = ver TIPOS · string = ver produtos do tipo
+  useVoltarFecha(() => setTipo(null), !!tipo);
   useEffect(() => { gastosCategoria(grupos || []).then((d) => setProds(d.produtos || [])).catch(() => setProds([])); }, [grupos]);
   const tipos = useMemo(() => agruparTipo(prods || []), [prods]);
   const atual = tipos.find((t) => t.tipo === tipo);
@@ -2222,6 +2230,7 @@ function subDemografia(d) {
 function PerfilSaude({ back }) {
   const [perfis, setPerfis] = useState(null);
   const [curId, setCurId] = useState(null);
+  const gravarRef = useRef(null);
   const [view, setView] = useState('on');       // on | off | add
   const [screen, setScreen] = useState('edit');  // edit | novo
   const [estado, setEstado] = useState({});      // { key: { ativas:[], inativas:[] } }
@@ -2244,8 +2253,9 @@ function PerfilSaude({ back }) {
     return e;
   }
   const selecionar = useCallback((p) => {
+    gravarRef.current?.();
     setCurId(p.id); setEstado(estadoDe(p)); setNotas(typeof p.resumo?.notas === 'string' ? p.resumo.notas : ''); setScreen('edit'); setView('on'); setMsg('');
-    if (!p.ativo) ativarPerfil(p.id).then(() => listarPerfis().then(setPerfis).catch(() => {})).catch(() => {});
+    if (!p.ativo) { setPerfis((ps) => (ps || []).map((x) => ({ ...x, ativo: x.id === p.id }))); ativarPerfil(p.id).catch(() => {}); }
   }, []);
   useEffect(() => { carregar().then((ps) => { const a = ps.find((p) => p.ativo) || ps[0]; if (a) selecionar(a); else setScreen('novo'); }); }, [carregar, selecionar]);
 
@@ -2259,22 +2269,47 @@ function PerfilSaude({ back }) {
     for (const g of GRUPOS_SAUDE) { a += estado[g.key]?.ativas.length || 0; i += estado[g.key]?.inativas.length || 0; cat += catalogoDe(g.key).length; }
     return { a, i, cat };
   }, [estado]); // eslint-disable-line react-hooks/exhaustive-deps
-  const mut = (fn) => setEstado((e) => { const n = {}; for (const k of Object.keys(e)) n[k] = { ativas: [...e[k].ativas], inativas: [...e[k].inativas] }; fn(n); return n; });
+  // GRAVA SOZINHO (2026-12-23; antes, sair sem tocar em "Guardar perfil" perdia tudo): pouco depois da última mudança, e já ao trocar
+  // de pessoa, sair da tela ou do app. Um pedido de cada vez, para o último valer.
+  const porGravar = useRef(null), relogio = useRef(null), emFila = useRef(Promise.resolve());
+  const gravarJa = useCallback(() => {
+    clearTimeout(relogio.current);
+    const g = porGravar.current; if (!g) return emFila.current;
+    porGravar.current = null; setMsg('gravando');
+    emFila.current = emFila.current.then(() => salvarSaude(g.id, g.dados)).then(() => { if (!porGravar.current) setMsg('gravado'); })
+      .catch(() => { if (!porGravar.current) porGravar.current = g; setMsg('falhou'); });
+    return emFila.current;
+  }, []);
+  useEffect(() => {
+    const aoEsconder = () => { if (document.visibilityState === 'hidden') gravarJa(); };
+    document.addEventListener('visibilitychange', aoEsconder);
+    return () => { document.removeEventListener('visibilitychange', aoEsconder); gravarJa(); };
+  }, [gravarJa]);
+  const mudou = (e, txt) => {
+    const lado = (l) => Object.fromEntries(GRUPOS_SAUDE.map((g) => [g.key, e[g.key]?.[l] || []]));
+    const dados = { ativas: lado('ativas'), inativas: lado('inativas'), notas: txt };
+    // a cópia local acompanha: trocar de pessoa e voltar mostra o que acabou de mudar
+    setPerfis((ps) => (ps || []).map((p) => (p.id !== curId ? p : { ...p, saude_estado: { ...p.saude_estado, inativas: dados.inativas },
+      resumo: { ...p.resumo, notas: txt, ...Object.fromEntries(GRUPOS_SAUDE.map((g) => [g.campo, dados.ativas[g.key]])) } })));
+    porGravar.current = { id: curId, dados };
+    clearTimeout(relogio.current); relogio.current = setTimeout(gravarJa, 900);
+  };
+  const mut = (fn) => {
+    const n = {}; for (const k of Object.keys(estado)) n[k] = { ativas: [...estado[k].ativas], inativas: [...estado[k].inativas] };
+    fn(n); setEstado(n); mudou(n, notas);
+  };
+  gravarRef.current = gravarJa;
+  const escreverNotas = (txt) => { setNotas(txt); mudou(estado, txt); };
+  useVoltarFecha(() => setScreen('edit'), screen === 'novo' && !!perfis?.length);
   const desativar = (key, s) => mut((n) => { n[key].ativas = n[key].ativas.filter((x) => x !== s); if (!n[key].inativas.includes(s)) n[key].inativas.push(s); });
   const reativar = (key, s) => mut((n) => { n[key].inativas = n[key].inativas.filter((x) => x !== s); if (!n[key].ativas.includes(s)) n[key].ativas.push(s); });
   const adicionar = (key, s) => mut((n) => { if (!n[key].ativas.includes(s)) n[key].ativas.push(s); });
 
-  async function guardar() {
-    if (!curId || saving) return; setSaving(true); setMsg('');
-    const ativas = {}, inativas = {};
-    for (const g of GRUPOS_SAUDE) { ativas[g.key] = estado[g.key]?.ativas || []; inativas[g.key] = estado[g.key]?.inativas || []; }
-    try { await salvarSaude(curId, { ativas, inativas, notas }); setMsg('Perfil guardado.'); carregar(); }
-    catch { setMsg('Falha ao guardar.'); } finally { setSaving(false); }
-  }
   // IMPORTAR DE TEXTO: cola o perfil gerado pelo assistente → o LLM extrai as características em
   // pílulas + demografia + notas, SOBRESCREVENDO o que cá está (ação explícita). Re-popula o editor.
   async function importar() {
-    if (!membro || impBusy || !imp.trim()) return; setImpBusy(true); setMsg('');
+    if (!membro || impBusy || !imp.trim()) return; setImpBusy(true);
+    await gravarJa(); setMsg('');
     try {
       await carregarPerfil({ nome: membro.nome, texto: imp.trim() });
       const ps = await carregar();
@@ -2359,7 +2394,7 @@ function PerfilSaude({ back }) {
         {blocos.length ? blocos : null}
         <div className="notas">
           <label><Ico name="list" size={16} stroke={2.2} color="var(--leaf-d)" /> Notas / observações</label>
-          <textarea value={notas} onChange={(e) => setNotas(e.target.value)} maxLength={4000}
+          <textarea value={notas} onChange={(e) => escreverNotas(e.target.value)} maxLength={4000}
             placeholder="O que não cabe em pílula — plano de refeições, horários de treino, valores de exames, observações do nutricionista…" />
           <div className="hint">Texto livre. Entra na avaliação tal como as características acima.</div>
         </div>
@@ -2409,10 +2444,9 @@ function PerfilSaude({ back }) {
           <button className={`add-tab ${view === 'add' ? 'on' : ''}`} onClick={() => setView('add')}><Ico name="plus" size={16} stroke={2.8} /> Adicionar <span className="b">{counts.cat}</span></button>
         </div>
         <div className="area">{area}</div>
-        <div className="pssave">
-          {msg && <div style={{ font: '700 12.5px var(--font)', color: 'var(--leaf-d)', textAlign: 'center', margin: '0 0 8px' }}>{msg}</div>}
-          <button className="cbtn cbtn-leaf" disabled={saving || !curId} onClick={guardar}>{saving ? '…' : 'Guardar perfil'}</button>
-        </div>
+        {msg && <div className={`ps-estado ${msg === 'falhou' ? 'mau' : ''}`} role="status">
+          {msg === 'falhou' ? <button onClick={gravarJa}>{t('saude.falhou')}</button> : ['gravando', 'gravado'].includes(msg) ? t(`saude.${msg}`) : msg}
+        </div>}
       </div>
     </>
   );
@@ -2577,6 +2611,7 @@ function Receitas({ back }) {
   const [busca, setBusca] = useState('');      // busca nas Guardadas (nome/ingredientes)
   const [importadas, setImportadas] = useState(null); // receitas da web (aba "Da web")
   const [webSel, setWebSel] = useState(null);
+  useVoltarFecha(() => setWebSel(null), !!webSel);
   const [linkInput, setLinkInput] = useState('');
   const [importando, setImportando] = useState(false);
   const [importErro, setImportErro] = useState('');
@@ -2638,7 +2673,7 @@ function Receitas({ back }) {
   useEffect(() => { if (!_linkPartilhado) return; const l = _linkPartilhado; _linkPartilhado = null; setAba('web'); (async () => { await importar(l); carregarImportadas(); })(); }, [importar, carregarImportadas]);
   return (
     <>
-      <Ctop title="Idéias para fazer" sub="do que você tem em casa" back onBack={back} />
+      <Ctop title={t('mais.receitas')} sub={t('mais.receitasSub')} back onBack={back} />
       <div className="rec-seg">
         <button className={aba === 'sugestoes' ? 'on' : ''} onClick={() => setAba('sugestoes')}>Sugestões</button>
         <button className={aba === 'guardadas' ? 'on' : ''} onClick={() => { setAba('guardadas'); setCatSel(null); setBusca(''); carregarGostei(); }}>Guardadas {nGostei ? <span className="b">{nGostei}</span> : null}</button>
@@ -3212,6 +3247,7 @@ function Scanner({ go, back, somente, itemId, nomeItem, paraLista, paraComparar,
   const [chk, setChk] = useState(false);       // a verificar se o EAN existe
   const [registo, setRegisto] = useState(null); // EAN desconhecido → cadastro: {ean, fotos:[], semcam?, erro?, naoLido?}
   const [regBusy, setRegBusy] = useState(false);
+  useVoltarFecha(() => { setRegisto(null); setChk(false); }, !!registo);
   const [anIdx, setAnIdx] = useState(0);       // foto a mostrar no "Analisando" (cicla as várias)
   // URLs das fotos do cadastro (criadas 1×; revogadas ao mudar) — evita leak do createObjectURL inline
   const fotoUrls = useMemo(() => (registo?.fotos || []).map((f) => URL.createObjectURL(f)), [registo?.fotos]);
@@ -3448,7 +3484,7 @@ function Scanner({ go, back, somente, itemId, nomeItem, paraLista, paraComparar,
               ['codigo', 'scan', 'Código', () => { setModo('codigo'); setFoto(null); }],
               ['produto', 'photoprod', 'Foto', () => { setModo('foto'); setFoto(null); }],
               ['voz', 'mic', 'Voz', () => go('voz')],
-              ['texto', 'search', 'Texto', () => go('texto')],
+              ['texto', 'search', t('mais.nome'), () => go('texto')],
             ].filter(([id]) => !somente || somente.includes(id)).map(([id, ic, lb, on]) => (
               <button key={id} className={`smode ${(id === 'codigo' && code) || (id === 'produto' && !code) ? 'on' : ''}`} onClick={on}>
                 <Ico name={ic} size={24} stroke={2} /><span>{lb}</span>

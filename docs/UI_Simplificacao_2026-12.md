@@ -126,3 +126,17 @@ As 4 últimas compras em linhas ocupavam quase tanto como a lista, que é o mais
 **Desenhos no Início (dono, 2026-12-22):** a prancheta mostra cada item num quadro com desenho e nome, em vez de linhas. Desenho escolhido pelo nome em `v2/iconesLista.js` (sem rede nem servidor); ícones de licença livre em `v2/iconesSvg.js`. Testou-se antes com a foto do produto (commit 423dbb3) e ficou o desenho. Na visão Figuras a moldura da prancheta saiu (só ocupava espaço); na visão Nomes continua. 
 **Duas visões (dono, 2026-12-22):** em Minha conta › "Como ver a lista" escolhe-se *Nomes* (linhas, o de antes) ou *Figuras* (o ponto de partida; quadros com desenho e nome, no Início, na Lista e no talão aberto). Guardada em cada telefone (`v2/visao.js`). Nas figuras não há títulos de corredor (fica a ordem deles, e cada seção tem a sua cor: `COR_SECAO`) e apaga-se pelo "⋯", não arrastando. Também não há folha de caderno, argolas nem a faixa com a cor de quem pediu (o nome está nos detalhes do item). No talão aberto o quadro parte do nome da casa (`nome_casa`, sem marca) e corta mais do que a lista (`nomeQuadro`): fica só o produto. Linhas do mesmo produto juntam-se num item (`agregarItensTalao`), menos numa leitura por conferir. Na lista, o mesmo item também é um só, com as quantidades somadas, ao adicionar, mudar o nome ou desfazer (`juntarNo` no telefone, `juntarNoItem` no servidor). No Início e na Lista usa-se `nomesDaLista` (sem marca nem enfeite), que corta menos: "sabão para máquina de lavar roupa", "light", "sem lactose" e o que se escreveu à mão ficam, e dois itens que ficariam iguais mostram o nome maior.
 **Nome curto (dono, 2026-12-22):** no Início, na Lista e nos quadros do talão, "Hambúrguer da Vazia" mostra-se "Hambúrguer" (`normaliza/nomeLista.js`); o nome completo continua guardado e vê-se ao abrir o item. Fica o que é outro produto (de frango, sem sal, meio gordo).
+
+## Verificação de uso (2026-12-23)
+
+24 telas percorridas num celular simulado. Mudou (versão anterior: tag `v0.0.190.110`):
+
+- **Voltar do celular** desfaz um passo (fecha o painel ou volta à tela anterior; das abas ao Início; no Início sai). Antes fechava o
+  app em qualquer tela. Lógica em `v2/navegacao.js`; painel novo = `useVoltarFecha(fechar)` (`v2/voltarFecha.js`).
+- **Perfil de saúde grava sozinho**; saiu o botão "Guardar perfil", que perdia as mudanças de quem saísse sem tocar nele.
+- **Gráfico de gastos** com altura proporcional; **letras** com contraste de pelo menos 4,5 nos tons de texto; barra de baixo com 12 px.
+- **Ficha:** a cor diz se é bom, médio ou a evitar; pouca fibra ou proteína fica cinza.
+- Sem seta de voltar em Lista e Compras (já estão na barra), sem Perfil de saúde repetido no menu da conta e sem o total do mês atual
+  repetido em Compras. Cada tela tem o nome do botão que a abre (Despensa, Receitas, Compras, Nome).
+
+Por fazer (com imagem antes): Perfil de saúde mais leve; Despensa e Comparar vazias a sugerir produtos já comprados.
