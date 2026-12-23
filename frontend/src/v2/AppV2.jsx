@@ -609,6 +609,30 @@ function useSwipeDelete(onRemover) {
   return { dx, g, touch: { onTouchStart, onTouchMove, onTouchEnd } };
 }
 
+// TOQUE LONGO num item: abre os detalhes (dono, 2026-12-23). Mexer o dedo (rolar, arrastar) cancela; o clique de levantar o dedo não conta,
+// nem no item (ficava marcado) nem no fundo da folha que entretanto abriu (fechava-a). `fn` null = sem detalhes.
+const TOQUE_LONGO_MS = 500, TREME_PX = 10;
+function engolirClique() {
+  const nao = (e) => { e.preventDefault(); e.stopPropagation(); };
+  const largou = () => setTimeout(() => window.removeEventListener('click', nao, true), 350); // o clique vem logo a seguir a levantar o dedo
+  window.addEventListener('click', nao, true);
+  for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, largou, { capture: true, once: true });
+}
+function useToqueLongo(fn) {
+  const r = useRef({});
+  const parar = () => clearTimeout(r.current.id);
+  useEffect(() => parar, []);
+  return {
+    onPointerDown: (e) => {
+      parar(); r.current = { x: e.clientX, y: e.clientY };
+      if (fn && !e.button) r.current.id = setTimeout(() => { engolirClique(); navigator.vibrate?.(15); fn(); }, TOQUE_LONGO_MS);
+    },
+    onPointerMove: (e) => { if (Math.hypot(e.clientX - r.current.x, e.clientY - r.current.y) > TREME_PX) parar(); },
+    onPointerUp: parar, onPointerCancel: parar, onPointerLeave: parar,
+    onContextMenu: (e) => { if (fn) e.preventDefault(); },
+  };
+}
+
 // O que a linha mostra (dono, 2026-12-20: "mais simples"): a quantidade só quando diz algo (mais de 1,
 // ou um peso que alguém escolheu; o peso habitual calculado fica nos detalhes) e UM valor à direita, a
 // promoção em vigor ou o preço. O resto (−/+, tipos, promoção completa, apagar) abre no "⋯".
@@ -623,7 +647,8 @@ function produtoDeLa(it) {
   const n = nomeTalao(it.la.nome);
   return [n.toLowerCase() !== nomeTalao(it.nome).toLowerCase() && n, it.la.marca && limparMarca(it.la.marca), !it.unidade && fmtTamanho(it.la.tamanho), it.la.pago && t('lista.pagoLa', { v: eur(it.la.pago) })].filter(Boolean).join(' · ') || null;
 }
-function ItemLista({ it, nome, cor, onApanhar, onRemover, onAbrir, riscaCor, destaque, innerRef }) {
+function ItemLista({ it, nome, cor, onApanhar, onRemover, onAbrir, mais, riscaCor, destaque, innerRef }) {
+  const longo = useToqueLongo(riscaCor || it._otimista ? null : () => onAbrir(it));
   const { dx, g, touch } = useSwipeDelete(() => onRemover(it));
   const q = qtdLinha(it), preco = precoOuNada(it);
   const promo = it.promo && !it.promo.comeca_depois ? it.promo : null;
@@ -633,7 +658,7 @@ function ItemLista({ it, nome, cor, onApanhar, onRemover, onAbrir, riscaCor, des
     <div className="swrow" ref={innerRef}>
       <div className="swrow-bg" style={{ visibility: dx ? 'visible' : 'hidden' }}><Ico name="close" size={18} /></div>
       <div className={`item lin ${riscaCor ? 'risca' : ''} ${destaque ? 'novo' : ''}`} style={{ transform: `translateX(${dx}px)`, transition: dx ? 'none' : 'transform .18s', '--risca-cor': riscaCor || 'transparent' }} {...touch}>
-        <button className="lin-a" onClick={apanhar}>
+        <button className="lin-a" {...longo} onClick={apanhar}>
           <span className="lquad" style={{ borderColor: cor }} />
           <span className="lin-n"><span className="iname">{nome}</span>{q && <b>{q}</b>}
             {it.quais ? <span className="lin-la">{it.quais}</span> : it.la === null ? <span className="lin-la nunca">{t('lista.nuncaLa')}</span> : produtoDeLa(it) && <span className="lin-la">{produtoDeLa(it)}</span>}
@@ -641,9 +666,9 @@ function ItemLista({ it, nome, cor, onApanhar, onRemover, onAbrir, riscaCor, des
         </button>
         {riscaCor
           ? <span className="risca-tick"><Ico name="check" size={17} stroke={3} color="#fff" /></span>
-          : <button className="lin-d" disabled={it._otimista || !onAbrir} aria-label={t('lista.detalhes', { nome })} onClick={() => { if (!g.current.horiz) onAbrir(it); }}>
+          : <button className="lin-d" disabled={it._otimista || !mais} aria-label={t('lista.detalhes', { nome })} onClick={() => { if (!g.current.horiz) onAbrir(it); }}>
             {promo ? <span className="lin-promo"><LojaLogo nome={promo.loja} size={20} />{precoPromo(it, promo)}</span> : preco && <span>{preco}</span>}
-            {onAbrir && <Ico name="more" size={19} stroke={2.4} color="#6b7a5c" />}
+            {mais && <Ico name="more" size={19} stroke={2.4} color="#6b7a5c" />}
           </button>}
       </div>
     </div>
@@ -654,20 +679,21 @@ function ItemLista({ it, nome, cor, onApanhar, onRemover, onAbrir, riscaCor, des
 const longa = (nome) => (nome.length > 24 || nome.split(' ').some((w) => w.length > 11) ? 'longa' : undefined);
 // O mesmo item na visão "figuras": tocar no quadro APANHA, "⋯" abre os detalhes (é lá que se apaga). Por baixo do nome,
 // UMA informação: não há neste mercado > promoção em vigor > cupom > preço. Quem pediu lê-se nos detalhes.
-function ItemFigura({ it, nome, onApanhar, onAbrir, riscaCor, destaque, innerRef }) {
+function ItemFigura({ it, nome, onApanhar, onAbrir, mais, riscaCor, destaque, innerRef }) {
+  const longo = useToqueLongo(riscaCor || it._otimista ? null : () => onAbrir(it));
   const q = qtdLinha(it), preco = precoOuNada(it);
   const promo = it.promo && !it.promo.comeca_depois ? it.promo : null;
   const cupom = it.cupons?.find((c) => !c.comeca_depois);
   return (
     <div className={`fq ${riscaCor ? 'risca' : ''} ${destaque ? 'novo' : ''}`} ref={innerRef} style={{ background: riscaCor || corDaSecao(it.grupo) }}>
-      <button className="fq-a" onClick={() => { if (!it._otimista) onApanhar(it, !riscaCor); }}>
+      <button className="fq-a" {...longo} onClick={() => { if (!it._otimista) onApanhar(it, !riscaCor); }}>
         {riscaCor ? <Ico name="check" size={42} stroke={3} color="#fff" /> : <Desenho nome={nomeTalao(it.nome)} grupo={it.grupo} />}
         <b className={longa(nome)}>{nome}</b>
         {it.quais ? <small className="quais">{it.quais}</small> : it.la === null ? <small>{t('lista.nuncaLa')}</small> : promo ? <small className="promo"><LojaLogo nome={promo.loja} size={16} />{precoPromo(it, promo)}</small>
           : cupom ? <small className="promo">{cupomCurto(cupom)}</small> : preco && <small>{preco}</small>}
       </button>
       {q && <span className="fq-q">{q}</span>}
-      {onAbrir && <button className="fq-d" disabled={!!riscaCor || it._otimista} aria-label={t('lista.detalhes', { nome })} onClick={() => onAbrir(it)}><Ico name="more" size={19} stroke={2.6} color="#fff" /></button>}
+      {mais && <button className="fq-d" disabled={!!riscaCor || it._otimista} aria-label={t('lista.detalhes', { nome })} onClick={() => onAbrir(it)}><Ico name="more" size={19} stroke={2.6} color="#fff" /></button>}
     </div>
   );
 }
@@ -703,13 +729,24 @@ function ItemSheet({ it, mercado, onFechar, onDelta, onDeltaMedida, onLevar, onF
 
 // Linha do CARRINHO (já apanhado): riscada, tocar des-marca (volta a ativo), ARRASTAR p/ a direita
 // apaga (mesmo swipe da linha activa) — para tirar da lista algo que afinal não se vai levar.
-function ItemCarrinho({ it, nome, cor, riscoCor, onApanhar, onRemover }) {
+// o mesmo na visão "figuras": quadro esmaecido
+function FiguraCarrinho({ it, nome, riscoCor, onApanhar, onAbrir }) {
+  const longo = useToqueLongo(() => onAbrir(it));
+  return (
+    <button className="fq fq-a esm" style={{ '--c': corDaSecao(it.grupo) }} aria-label={t('mercado.devolver', { nome })} {...longo} onClick={() => onApanhar(it, false)}>
+      <Desenho nome={nomeTalao(it.nome)} grupo={it.grupo} /><b className={longa(nome)}>{nome}</b>
+      <span className="fq-ok" style={{ background: riscoCor }}><Ico name="check" size={14} stroke={3.4} color="#fff" /></span>
+    </button>
+  );
+}
+function ItemCarrinho({ it, nome, cor, riscoCor, onApanhar, onRemover, onAbrir }) {
+  const longo = useToqueLongo(() => onAbrir(it));
   const { dx, g, touch } = useSwipeDelete(() => onRemover(it));
   return (
     <div className="swrow">
       <div className="swrow-bg" style={{ visibility: dx ? 'visible' : 'hidden' }}><Ico name="close" size={18} /></div>
       <button className="item lin done" style={{ transform: `translateX(${dx}px)`, transition: dx ? 'none' : 'transform .18s' }}
-        {...touch} onClick={() => { if (g.current.horiz) return; onApanhar(it, false); }}>
+        {...touch} {...longo} onClick={() => { if (g.current.horiz) return; onApanhar(it, false); }}>
         <span className="lquad ok" style={{ borderColor: cor, background: riscoCor }}><Ico name="check" size={14} stroke={3.4} color="#fff" /></span>
         <span className="lin-n"><span className="iname" style={{ textDecorationColor: riscoCor }}>{nome}</span>{qtdLinha(it) && <b>{qtdLinha(it)}</b>}</span>
         {it.marcado_por && <span className="lin-q">{it.marcado_por}</span>}
@@ -992,7 +1029,7 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
   const quais = (xs) => xs.map((x) => String(nomes.get(x.id) || '').toLowerCase()).join(', ');
   const vistos = juntarGerais(aVista).map((x) => (x.geral ? { ...x, quais: quais(x.escolhidos) } : x));
   const nFalta = juntarGerais(ativos).length;
-  const itemAberto = aberto != null && ativos.find((x) => x.id === aberto);
+  const itemAberto = aberto != null && itens?.find((x) => x.id === aberto);
   // nas figuras não há títulos (um produto por corredor dava uma fila quase vazia), mas fica a ordem dos corredores
   const porSec = agruparSec(vistos), grupos = figuras && aVista.length ? [{ s: '', itens: porSec.flatMap((g) => g.itens) }] : porSec;
   const quadros = useMemo(() => (montando ? gruposParaMontar({ sugestoes: sugCad, habituais, itens: itens || [], chave: (n) => nomeItem(String(n || '')).toLowerCase() }) : []), [montando, sugCad, habituais, itens]);
@@ -1026,7 +1063,7 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
             {grupos.map((g) => (
               <React.Fragment key={g.s}>
                 {g.s && <div className="sec">{g.s}</div>}
-                {/* quadradinho = cor de QUEM ADICIONOU. Tocar no nome MARCA; "⋯" abre os detalhes (no mercado não há: só se marca);
+                {/* quadradinho = cor de QUEM ADICIONOU. Tocar no nome MARCA; "⋯" ou o TOQUE LONGO abrem os detalhes (no mercado só o toque longo);
                     ARRASTAR para a direita apaga (também há "Apagar da lista" nos detalhes). */}
                 <div className={figuras ? 'fqs' : undefined}>{g.itens.map((it) => {
                   const Item = figuras ? ItemFigura : ItemLista, seus = it.itens || [it];
@@ -1034,7 +1071,7 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
                   return (<Item key={it.id} it={it} nome={it.geral ? t(`geral.${it.geral}`) : nomes.get(it.id)} cor={corDe(it.adicionado_por)}
                     riscaCor={todos ? corDe(picando[seus[0].id]) : null}
                     destaque={novo} innerRef={novo ? destRef : null}
-                    onApanhar={apanhar} onRemover={remover} onAbrir={noMercado ? null : (x) => (x.geral ? setQualGeral(x.geral) : setAberto(x.id))} />);
+                    onApanhar={apanhar} onRemover={remover} mais={!noMercado} onAbrir={(x) => (x.geral ? setQualGeral(x.geral) : setAberto(x.id))} />);
                 })}</div>
               </React.Fragment>
             ))}
@@ -1045,11 +1082,8 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
           {apanhados.length > 0 && (<div className="apanhados">
             <h3>{t('lista.noCarrinho', { n: apanhados.length })}</h3>
             {figuras ? <div className="fqs">{apanhados.map((it) => (
-              <button className="fq fq-a esm" key={it.id} style={{ '--c': corDaSecao(it.grupo) }} aria-label={t('mercado.devolver', { nome: nomes.get(it.id) })} onClick={() => apanhar(it, false)}>
-                <Desenho nome={nomeTalao(it.nome)} grupo={it.grupo} /><b className={longa(nomes.get(it.id))}>{nomes.get(it.id)}</b>
-                <span className="fq-ok" style={{ background: corDe(it.marcado_por) }}><Ico name="check" size={14} stroke={3.4} color="#fff" /></span>
-              </button>))}</div> : apanhados.map((it) => (
-              <ItemCarrinho key={it.id} it={it} nome={nomes.get(it.id)} cor={corDe(it.adicionado_por)} riscoCor={corDe(it.marcado_por)} onApanhar={apanhar} onRemover={remover} />))}
+              <FiguraCarrinho key={it.id} it={it} nome={nomes.get(it.id)} riscoCor={corDe(it.marcado_por)} onApanhar={apanhar} onAbrir={(x) => setAberto(x.id)} />))}</div> : apanhados.map((it) => (
+              <ItemCarrinho key={it.id} it={it} nome={nomes.get(it.id)} cor={corDe(it.adicionado_por)} riscoCor={corDe(it.marcado_por)} onApanhar={apanhar} onRemover={remover} onAbrir={(x) => setAberto(x.id)} />))}
             {!noMercado && <button className="cbtn cbtn-leaf fbt" onClick={() => setPainel('fim')}>{t('mercado.terminar')}</button>}
           </div>)}
         </>)}
