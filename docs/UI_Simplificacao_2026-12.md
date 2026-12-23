@@ -162,3 +162,16 @@ simplificar a visão do que falta".
   (`PAUSA_ARRUMAR_MS`) para o quadro seguinte não fugir para debaixo do dedo. A seta ou o voltar do celular dão a lista completa.
 - **"Terminei"** mostra o que faltou (fica na lista) e oferece ler o talão. Substitui "Tirar os riscados".
 - Só na v2; a app Lista (`/lista`) fica como estava.
+
+## "Carne", "Fruta" e sugestões por frequência (2026-12-23)
+
+Dono: "qualquer carne na lista pode virar 'carne'; se tocar no botão podemos escolher qual é; se não tocar, simplesmente será 'carne'. Carne aqui em
+casa significa bovina"; "o mesmo para fruta, a exceção de banana"; "gelo e caju frito compramos só eventualmente".
+
+- **Um quadro para cada**, na lista e em "O que falta?". O que se escolheu lê-se por baixo ("maçã, pera"). "Qual carne?" / "Quais frutas?" é opcional.
+- **Só a tela junta** (`juntarGerais` em `backend/src/normaliza/gruposLista.js`): os itens guardados continuam "Alcatra", "Maçã", com preço, promoção e baixa
+  pelo talão. "Carne" ou "Fruta" sem escolha ficam sem preço, e saem com qualquer carne bovina ou fruta (menos banana) do talão.
+- **Duas ou mais escolhidas**: ao marcar no mercado pergunta-se "O que você pegou?", para a pera não sair da lista por se ter pegado a maçã.
+- À parte: hambúrguer, frango, porco, peru, cordeiro, carne moída que não diz ser bovina, fruta seca ou congelada.
+- **Sugestões**: só compras dos últimos 4 meses (`normaliza/ritmoCompra.js`). "Já deve estar acabando" pede 4 compras em 3 meses diferentes; "O que vocês
+  mais compram", 3 compras em 2 meses diferentes (ou o mesmo na lista). Vale também na app Lista, que usa as mesmas sugestões.

@@ -62,6 +62,7 @@ const DETALHE = [
   [/^pao de forma$/, 3, palavras('integral escuro shape familiar com de e cereais sementes'), cabeca(3)],
   [/^iogurte grego$/, 2, palavras('natural'), cabeca(2)], [/^queijo minas$/, 2, palavras('frescal'), cabeca(2)],
   [/^peito de frango$/, 3, palavras('do campo fresco'), cabeca(3)], [/^carne (picada|moida)$/, 2, palavras('de bovina bovino vaca novilho'), cabeca(2)],
+  [/^carnes?$/, 1, palavras('de bovina bovino vaca novilho'), () => 'Carne'], [/^frutas?$/, 1, palavras('fresca frescas da epoca variada variadas'), () => 'Fruta'],
   [/^fiambre$/, 1, palavras('de da perna extra duroc forno'), cabeca(1)], [/^(espinafres?|rucula)$/, 1, palavras('em folha folhas baby selvagem'), cabeca(1)],
   [/^manteiga$/, 1, palavras('com sal acores'), cabeca(1)], [/^azeite$/, 1, palavras('virgem extra'), cabeca(1)], [/^oleo$/, 1, palavras('de girassol alimentar'), cabeca(1)],
   [/^mel$/, 1, palavras('de rosmaninho flores multiflora portugues'), cabeca(1)], [/^acucar$/, 1, palavras('branco'), cabeca(1)], [/^farinha$/, 1, palavras('de trigo'), cabeca(1)],

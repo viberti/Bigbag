@@ -32,7 +32,7 @@ const ESCRITOS = [
 
 const pool = getPool();
 const entradas = [];
-const hab = await generalizar(pool, await produtos_habituais(pool, { min_idas: 2 }), 'produto'); // = /api/lista/habituais
+const hab = await generalizar(pool, await produtos_habituais(pool, { min_idas: 2 }), 'produto'); // mais largo do que /api/lista/habituais (que só traz o frequente)
 for (const h of hab.slice(0, 40)) entradas.push({ fonte: 'hab', digitado: h.produto, nome: h.produto });
 
 // autocomplete: a mesma query da rota (sem HTTP)

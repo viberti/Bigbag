@@ -1,0 +1,50 @@
+// CARNE e FRUTA na lista são um pedido só (dono, 2026-12-23): "qualquer carne vira 'carne'; se tocar, escolho qual é; se não tocar, é só
+// 'carne'". Em casa "carne" é bovina: frango, porco, peru e cordeiro continuam à parte. "Fruta" junta todas as frutas, menos a banana.
+// Os itens guardados não mudam ("Alcatra", "Maçã" têm o seu preço e o talão risca-os); é a tela que os mostra num quadro só. O item geral
+// ("Carne", sem corte) fica sem preço: depende do que se escolher na loja. Puro: servidor e app.
+// Tabelas de juízo humano. Revisão: dono, 2026-12-23. Ficam de fora de propósito: hambúrguer (a casa pede-o pelo nome), carne moída que
+// não diz ser bovina (a do Continente é de porco), fruta seca, congelada ou em calda.
+const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+const BOV = '(?:bovin[oa]s?|vaca|boi|novilh[oa]|vitel[oa]|vitelao|angus)';
+const GERAL = { carne: new RegExp(`^carnes?(?: (?:de )?${BOV})?$`), fruta: /^frutas?(?: (?:fresca|da epoca|variada)s?)?$/ };
+
+const NAO_CARNE = /\b(?:porco|porca|suin[oa]|leitao|frangos?|peru|pato|borrego|cordeiro|cabrito|coelho|cavalo|atum|salmao|peixe|mista|hamburguer(?:es)?|burger|almondegas?|salsichas?|croquetes?|soja|seitan|tofu|vegetal|vegetarian[oa]|vegan[oa]?|panad[oa]s?|recheio|caldo|molho|sopa|tempero|pao|pizza|seca|fumad[oa]s?|curad[oa]s?|cozid[oa]s?|enlatad[oa]s?|lata|bolognesa|racao|caes|caos|gatos?)\b/;
+// a 1.ª palavra já diz que é carne de boi
+const CORTE_BOI = /^(?:bifes?|bifinhos?|bovino|novilho|vitela|vitelao|alcatra|picanha|maminha|fraldinha|acem|vazia|contra ?file|file mignon|rosbife|entrecote|ossobuco|carne (?:de|para) (?:estufar|guisar|assar|cozer|panela))\b/;
+// estas são de boi só se o nome o disser
+const CORTE = /^(?:preparado de )?(?:carnes?|lombo|lombinhos?|medalh(?:ao|oes)|costel(?:a|eta)s?|entrecosto|pa|chambao|pojadouro|rabo|espetadas?|escalopes?|tiras|cubos|picad[oa]|peca)\b/;
+const RE_BOV = new RegExp(`\\b${BOV}\\b`);
+
+const FRUTAS = /^(?:macas?|peras?|laranjas?|tangerinas?|clementinas?|mandarinas?|toranjas?|lim(?:ao|oes)|limas?|uvas?|morangos?|mirtilos?|framboesas?|amoras?|groselhas?|pessegos?|paraguaios?|nectarinas?|ameixas?|cerejas?|alperces?|damascos?|kiwis?|mangas?|abacaxis?|ananas|mel(?:ao|oes)|meloas?|melancias?|papaias?|mamao|mamoes|maracujas?|figos?|romas?|diospiros?|caquis?|lichias?|physalis|goiabas?|pitaias?|pitayas?|nesperas?|marmelos?|anonas?|carambolas?|abacates?|frutos (?:vermelhos|do bosque)|salada de frutas?)\b/;
+const NAO_FRUTA = /\b(?:sec[oa]s?|passas?|desidratad[oa]s?|liofilizad[oa]s?|congelad[oa]s?|calda|cristalizad[oa]s?|chips|snacks?|sumo|suco|nectar|polpa|pure|doce de|compota|geleia|iogurte|gelado|sorvete|cha|infusao|barras?|bolo|tarte|torta|gelatina|xarope|licor|vinagre|aroma|sabor|gas|pele de|cobertura|chocolate|lata|confitad[oa]s?|unhas|banana)\b/;
+
+// → 'carne' | 'fruta' | null
+export function grupoGeral(nome) {
+  const n = norm(nome);
+  if (GERAL.carne.test(n)) return 'carne';
+  if (GERAL.fruta.test(n)) return 'fruta';
+  if (!NAO_CARNE.test(n) && (CORTE_BOI.test(n) || (CORTE.test(n) && RE_BOV.test(n)))) return 'carne';
+  return FRUTAS.test(n) && !NAO_FRUTA.test(n) ? 'fruta' : null;
+}
+export const NOME_GERAL = { carne: 'Carne', fruta: 'Fruta' };
+const SECAO = { carne: 'carne', fruta: 'frutas' };
+// o item é o pedido geral, sem corte nem fruta escolhida? → 'carne' | 'fruta' | null
+export const pedidoGeral = (nome) => { const n = norm(nome); return Object.keys(GERAL).find((g) => GERAL[g].test(n)) || null; };
+export const secaoGeral = (g) => SECAO[g];
+
+// Os itens da lista como se veem: carne e fruta num quadro cada, no lugar do primeiro. `itens` = os verdadeiros; `escolhidos` = os que
+// dizem qual é (o "Carne" sozinho não conta). Com um só, herda-lhe a quantidade.
+export function juntarGerais(itens) {
+  const out = [], por = new Map();
+  for (const it of itens) {
+    const g = grupoGeral(it.nome);
+    if (!g) { out.push(it); continue; }
+    if (!por.has(g)) { por.set(g, []); out.push({ geral: g }); }
+    por.get(g).push(it);
+  }
+  return out.map((x) => {
+    if (!x.geral) return x;
+    const seus = por.get(x.geral), base = seus.length === 1 ? seus[0] : { quantidade: 1, estado: seus.some((i) => i.estado !== 'carrinho') ? 'ativo' : 'carrinho', adicionado_por: seus[0].adicionado_por };
+    return { ...base, id: `g:${x.geral}`, geral: x.geral, nome: NOME_GERAL[x.geral], marca: null, grupo: SECAO[x.geral], itens: seus, escolhidos: seus.filter((i) => !pedidoGeral(i.nome)) };
+  });
+}

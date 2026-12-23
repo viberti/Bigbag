@@ -1053,6 +1053,16 @@
 .v2 .montar .fq{min-height:106px;border:0;font:inherit;cursor:pointer}.v2 .montar .fq>svg,.v2 .folha-c .fq>svg{width:42px;height:42px}
 .v2 .montar .fq.sim{background:var(--c);color:#fff}.v2 .montar .fq.nao{background:#fffef8;color:var(--c);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--c) 34%,#fff)}
 .v2 .montar .fq.nao .fq-mk{background:color-mix(in srgb,var(--c) 14%,#fff);color:var(--c)}.v2 .montar .fq:disabled{opacity:.6;cursor:default}
+/* Carne e Fruta: o que foi escolhido, em letra pequena; no "O que falta?", "Qual carne?" por baixo do quadro marcado */
+.v2 .fq-a small.quais,.v2 .montar .fq small.quais{display:block;max-width:100%;font:600 12px/1.2 var(--font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v2 .fqg{position:relative;display:flex;flex-direction:column;min-width:0;border-radius:12px;overflow:hidden;background:var(--c)}
+.v2 .fqg>.fq{flex:1;min-height:66px;padding:12px 5px 3px;border-radius:0}.v2 .montar .fqg>.fq>svg{width:32px;height:32px}
+.v2 .fqg-q{min-height:44px;padding:0 4px;border:0;border-top:1.5px solid rgba(255,255,255,.35);background:none;color:#fff;font:800 13px/1.15 var(--font);cursor:pointer}
+.v2 .gop{display:flex;align-items:center;border-top:1px solid var(--line)}
+.v2 .gop-a{flex:1;min-width:0;min-height:54px;display:flex;align-items:center;gap:12px;padding:7px 2px;border:0;background:none;color:var(--ink);text-align:left;cursor:pointer}
+.v2 .gop-a>span:last-child{min-width:0}.v2 .gop b{display:block;font:700 16px/1.25 var(--font)}.v2 .gop small{display:block;font:600 13px/1.3 var(--font);color:var(--ink-2)}
+.v2 .gop-m{width:26px;height:26px;flex:none;display:grid;place-items:center;border:2.5px solid #7fa56b;border-radius:8px}.v2 .gop-m.ok{background:var(--leaf-d);border-color:var(--leaf-d)}
+.v2 .gop-d{min-width:48px;min-height:48px;display:flex;align-items:center;justify-content:flex-end;gap:4px;border:0;background:none;color:var(--ink-2);font:800 14px var(--disp);cursor:pointer}
 .v2 .pronto{min-height:44px;padding:0 20px;border:0;border-radius:var(--r-pill);background:var(--leaf-d);color:#fff;font:800 16px var(--disp);cursor:pointer}
 .v2 .mtop{padding-bottom:8px}.v2 .mtop .hi b{font-size:27px}
 .v2 .mcar{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 8px 0 0;border:0;background:none;color:var(--leaf-d);font:700 15px var(--font);cursor:pointer}

@@ -35,6 +35,7 @@ import { limparMarca, nomeTalao, nomeItem, nomeCurto, nomesDaLista, formatoProdu
 import { setMoeda as setMoedaLista, agruparSec, fmtMedida, fmtTamanho, qtdTxt, precoLista, SEM_PRECO, promoPartes, cupomCurto, cupomQuando } from '../listaFormato.js';
 import { lerLista, lerMudancas, listaGuardada, marcarMudanca, comOid, mudar, juntar as juntarFila, novoTmp, despachar, repor } from './listaFila.js';
 import { gruposParaMontar } from './montarLista.js';
+import { NOME_GERAL, grupoGeral, juntarGerais, pedidoGeral, secaoGeral } from '../../../backend/src/normaliza/gruposLista.js';
 import { useTelaAcesa } from './telaAcesa.js';
 import { aplicar } from '../lista/estado.js';
 import { lerMercado, gravarMercado } from './mercadoDoDia.js';
@@ -635,7 +636,7 @@ function ItemLista({ it, nome, cor, onApanhar, onRemover, onAbrir, riscaCor, des
         <button className="lin-a" onClick={apanhar}>
           <span className="lquad" style={{ borderColor: cor }} />
           <span className="lin-n"><span className="iname">{nome}</span>{q && <b>{q}</b>}
-            {it.la === null ? <span className="lin-la nunca">{t('lista.nuncaLa')}</span> : produtoDeLa(it) && <span className="lin-la">{produtoDeLa(it)}</span>}
+            {it.quais ? <span className="lin-la">{it.quais}</span> : it.la === null ? <span className="lin-la nunca">{t('lista.nuncaLa')}</span> : produtoDeLa(it) && <span className="lin-la">{produtoDeLa(it)}</span>}
             {!riscaCor && cupom && <span className="lin-la cupom">{cupomCurto(cupom)}</span>}</span>
         </button>
         {riscaCor
@@ -662,7 +663,7 @@ function ItemFigura({ it, nome, onApanhar, onAbrir, riscaCor, destaque, innerRef
       <button className="fq-a" onClick={() => { if (!it._otimista) onApanhar(it, !riscaCor); }}>
         {riscaCor ? <Ico name="check" size={42} stroke={3} color="#fff" /> : <Desenho nome={nomeTalao(it.nome)} grupo={it.grupo} />}
         <b className={longa(nome)}>{nome}</b>
-        {it.la === null ? <small>{t('lista.nuncaLa')}</small> : promo ? <small className="promo"><LojaLogo nome={promo.loja} size={16} />{precoPromo(it, promo)}</small>
+        {it.quais ? <small className="quais">{it.quais}</small> : it.la === null ? <small>{t('lista.nuncaLa')}</small> : promo ? <small className="promo"><LojaLogo nome={promo.loja} size={16} />{precoPromo(it, promo)}</small>
           : cupom ? <small className="promo">{cupomCurto(cupom)}</small> : preco && <small>{preco}</small>}
       </button>
       {q && <span className="fq-q">{q}</span>}
@@ -745,6 +746,8 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
   const [picando, setPicando] = useState({}); // {id: nomeDeQuemApanha} — marcados que ainda não saíram do lugar
   const arrumar = useRef(null), surdoAte = useRef(0), noLugar = useRef(new Set());
   useEffect(() => () => clearTimeout(arrumar.current), []);
+  const [qualGeral, setQualGeral] = useState(null); // 'carne' | 'fruta': a folha "Qual carne?" aberta
+  const [pegando, setPegando] = useState(null);     // idem, a folha "O que você pegou?" (duas ou mais escolhidas)
   const [variantesItem, setVariantesItem] = useState(null); // item cujo seletor de variantes está aberto
   // DESTAQUE do item recém-incluído: o scan passa o EAN pela navegação (destaque prop); os adds na
   // tela marcam por nome. Ao carregar, achamos o item, fazemos scroll e damos um realce que esmaece.
@@ -805,7 +808,7 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
     // não-peso → PREÇO DO PACOTE pago (preco_pago) × quantidade; €/base só p/ peso (coerente c/ precoLista)
     return a + (Number(b.preco_pago ?? b.preco_mercado ?? b.melhor_preco ?? b.preco_ref) || 0) * (b.quantidade || 1);
   }, 0);
-  const semPrecoLa = ativos.filter((i) => !i._otimista && !precoOuNada(i)).length;
+  const semPrecoLa = ativos.filter((i) => !i._otimista && !pedidoGeral(i.nome) && !precoOuNada(i)).length;
   // Adicionar: numa só ida quando há rede e nada pendente (o /lote devolve a lista já com preços);
   // senão entra na fila offline e aparece na mesma.
   async function juntarNaLista(lista) {
@@ -845,11 +848,32 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
     setItens((xs) => aplicar(xs, op));
     await mudar(op); carregar();
   }
-  function remover(it) { // deslizar ou "Apagar da lista" — sempre com Desfazer
-    setAberto(null);
-    setItens((xs) => xs.filter((x) => x.id !== it.id));
-    mudar({ op: 'remover', id: it.id });
-    setDesfazer({ txt: t('lista.removido', { nome: nomeItem(it.nome) }), itens: [it] });
+  function remover(it) { // deslizar ou "Apagar da lista" — sempre com Desfazer. O quadro "Fruta" leva todas as que tem
+    const fora = it.itens || [it], ids = new Set(fora.map((x) => x.id));
+    setAberto(null); setQualGeral(null);
+    setItens((xs) => xs.filter((x) => !ids.has(x.id)));
+    fora.forEach((x) => mudar({ op: 'remover', id: x.id }));
+    setDesfazer({ txt: t('lista.removido', { nome: nomeItem(it.nome) }), itens: fora });
+  }
+  const porNoEcra = (nome, quantidade = 1) => {
+    const tmp = novoTmp(), g = grupoGeral(nome);
+    setItens((xs) => [...(xs || []), { id: tmp, nome, quantidade, estado: 'ativo', adicionado_por: ativoNome, grupo: g ? secaoGeral(g) : grupoDeNome(nome) }]);
+    juntarFila([{ nome, quantidade, tmp }]);
+  };
+  // "QUAL CARNE?": tocar escolhe, tocar outra vez tira. A 1.ª escolha toma o lugar do "Carne"; tirada a última, volta a ser só "Carne".
+  function escolherGeral(g, nome, seus) {
+    setDesfazer(null);
+    if (seus.length) {
+      const ids = new Set(seus.map((x) => x.id));
+      setItens((xs) => xs.filter((x) => !ids.has(x.id)));
+      seus.forEach((x) => mudar({ op: 'remover', id: x.id }));
+      if (!ativos.some((x) => !ids.has(x.id) && grupoGeral(x.nome) === g)) porNoEcra(NOME_GERAL[g]);
+      return;
+    }
+    const solto = ativos.find((x) => pedidoGeral(x.nome) === g);
+    if (!solto) { porNoEcra(nome); return; }
+    const op = { op: 'nome', id: solto.id, nome };
+    setItens((xs) => aplicar(xs, op)); mudar(op);
   }
   function terminar() { // acabou a compra: o que está no carrinho sai da lista como COMPRADO; o que faltou fica
     const fora = (itens || []).filter((x) => x.estado === 'carrinho');
@@ -925,9 +949,7 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
       setDesfazer({ txt: t('lista.removido', { nome: nomeItem(q.nome) }), itens: q.ativos });
       return;
     }
-    const tmp = novoTmp(); setDesfazer(null);
-    setItens((xs) => [...(xs || []), { id: tmp, nome: q.nome, quantidade: q.quantidade, estado: 'ativo', adicionado_por: ativoNome, grupo: grupoDeNome(q.nome) }]);
-    juntarFila([{ nome: q.nome, quantidade: q.quantidade, tmp }]);
+    setDesfazer(null); porNoEcra(q.nome, q.quantidade);
   }
   // MEMBROS (perfis) → cor estável por membro; o ativo é "quem apanha".
   const [perfis, setPerfis] = useState([]);
@@ -943,11 +965,14 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
   // sabe logo; no ecrã o quadro fica com o visto até a pausa sem toques, e só então a lista se arruma, uma vez para todos.
   function apanhar(it, marcado) {
     if (marcado && Date.now() < surdoAte.current) return;
-    clearTimeout(arrumar.current); noLugar.current[marcado ? 'add' : 'delete'](it.id);
-    setItens((xs) => xs.map((x) => (x.id === it.id ? { ...x, estado: marcado ? 'carrinho' : 'ativo', marcado_por: marcado ? ativoNome : null } : x)));
-    setPicando((p) => { const n = { ...p }; if (marcado) n[it.id] = ativoNome || ' '; else delete n[it.id]; return n; });
+    const seus = it.itens || [it], ids = new Set(seus.map((x) => x.id));
+    // duas ou mais frutas escolhidas: nem sempre se apanham todas ao mesmo tempo → pergunta quais, em vez de as tirar todas da lista
+    if (marcado && it.geral && !it.tudo && seus.length > 1) { setPegando(it.geral); return; }
+    clearTimeout(arrumar.current); ids.forEach((id) => noLugar.current[marcado ? 'add' : 'delete'](id));
+    setItens((xs) => xs.map((x) => (ids.has(x.id) ? { ...x, estado: marcado ? 'carrinho' : 'ativo', marcado_por: marcado ? ativoNome : null } : x)));
+    setPicando((p) => { const n = { ...p }; for (const id of ids) { if (marcado) n[id] = ativoNome || ' '; else delete n[id]; } return n; });
     setDesfazer(marcado ? { txt: t('lista.foiCarrinho', { nome: nomeItem(it.nome) }), marcado: it, fica: true } : null);
-    mudar({ op: 'marcar', id: it.id, marcado });
+    ids.forEach((id) => mudar({ op: 'marcar', id, marcado }));
     arrumar.current = setTimeout(() => {
       if (noLugar.current.size) { surdoAte.current = Date.now() + DEPOIS_DE_ARRUMAR_MS; setComprando(true); }
       noLugar.current.clear();
@@ -962,18 +987,22 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
   useEffect(() => { if (comprando && !carrinho.length && !Object.keys(picando).length) setComprando(false); }, [comprando, carrinho.length, picando]); // carrinho vazio de novo
   const aVista = (itens || []).filter((i) => i.estado !== 'carrinho' || picando[i.id]);
   const nomes = nomesDaLista(itens);
+  // CARNE e FRUTA num quadro só (gruposLista.js); o que já se escolheu lê-se por baixo. O que se conta é o que se vê.
+  const quais = (xs) => xs.map((x) => String(nomes.get(x.id) || '').toLowerCase()).join(', ');
+  const vistos = juntarGerais(aVista).map((x) => (x.geral ? { ...x, quais: quais(x.escolhidos) } : x));
+  const nFalta = juntarGerais(ativos).length;
   const itemAberto = aberto != null && ativos.find((x) => x.id === aberto);
   // nas figuras não há títulos (um produto por corredor dava uma fila quase vazia), mas fica a ordem dos corredores
-  const porSec = agruparSec(aVista), grupos = figuras && aVista.length ? [{ s: '', itens: porSec.flatMap((g) => g.itens) }] : porSec;
+  const porSec = agruparSec(vistos), grupos = figuras && aVista.length ? [{ s: '', itens: porSec.flatMap((g) => g.itens) }] : porSec;
   const quadros = useMemo(() => (montando ? gruposParaMontar({ sugestoes: sugCad, habituais, itens: itens || [], chave: (n) => nomeItem(String(n || '')).toLowerCase() }) : []), [montando, sugCad, habituais, itens]);
   const nomesQ = useMemo(() => nomesDaLista(quadros.flatMap((g) => g.produtos).map((q) => ({ id: q.chave, nome: q.nome }))), [quadros]);
   const fechar = noMercado || montando;
   return (
     <>
-      {montando ? <div className="ctop"><div className="hi"><b>{t('montar.titulo')}</b></div><button className="pronto" onClick={() => setMontando(false)}>{t('montar.pronto')}{ativos.length > 0 && ` · ${ativos.length}`}</button></div>
+      {montando ? <div className="ctop"><div className="hi"><b>{t('montar.titulo')}</b></div><button className="pronto" onClick={() => setMontando(false)}>{t('montar.pronto')}{nFalta > 0 && ` · ${nFalta}`}</button></div>
         : noMercado ? (<>
           <div className="ctop mtop"><button className="bk" aria-label={t('mercado.sair')} onClick={sairDoMercado}><Ico name="back" size={24} stroke={2.2} /></button>
-            <div className="hi"><b aria-live="polite">{ativos.length ? t(ativos.length === 1 ? 'mercado.falta1' : 'mercado.faltam', { n: ativos.length }) : t('mercado.tudo')}</b>
+            <div className="hi"><b aria-live="polite">{ativos.length ? t(nFalta === 1 ? 'mercado.falta1' : 'mercado.faltam', { n: nFalta }) : t('mercado.tudo')}</b>
               <button className="mcar" onClick={() => setPainel('carrinho')}><Ico name="check" size={16} stroke={3} />{t('lista.noCarrinho', { n: carrinho.length })}<Ico name="chevron" size={14} stroke={2.8} /></button></div>
             {mercado && <LojaLogo nome={mercado} size={42} />}</div>
           <div className="mprog" aria-hidden="true"><i style={{ width: `${(carrinho.length / (carrinho.length + ativos.length)) * 100}%` }} /></div></>)
@@ -983,11 +1012,11 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
           {quadros.map((g) => (
             <React.Fragment key={g.id}>
               <h3>{t(`montar.${g.id}`)}</h3>
-              <div className="fqs">{g.produtos.map((q) => { const grupo = q.ativos[0]?.grupo || grupoDeNome(q.nome), tem = q.ativos.length > 0 || q.noCarrinho, nome = nomesQ.get(q.chave); return (
+              <div className="fqs">{g.produtos.map((q) => { const grupo = q.geral ? secaoGeral(q.geral) : q.ativos[0]?.grupo || grupoDeNome(q.nome), tem = q.ativos.length > 0 || q.noCarrinho, nome = nomesQ.get(q.chave), esc = q.geral && quais(q.ativos.filter((x) => !pedidoGeral(x.nome))); const b = (
                 <button key={q.chave} className={`fq fq-a ${tem ? 'sim' : 'nao'}`} style={{ '--c': corDaSecao(grupo) }} aria-pressed={tem} disabled={q.noCarrinho} onClick={() => tocarQuadro(q)}>
-                  <Desenho nome={nomeTalao(q.nome)} grupo={grupo} /><b className={longa(nome)}>{nome}</b>
+                  <Desenho nome={nomeTalao(q.nome)} grupo={grupo} /><b className={longa(nome)}>{nome}</b>{esc && <small className="quais">{esc}</small>}
                   <span className={`fq-mk ${tem ? 'check' : ''}`}><Ico name={tem ? 'check' : 'plus'} size={16} stroke={2.9} /></span>
-                </button>); })}</div>
+                </button>); return q.geral && q.ativos.length > 0 ? <div className="fqg" key={q.chave} style={{ '--c': corDaSecao(grupo) }}>{b}<button className="fqg-q" onClick={() => setQualGeral(q.geral)}>{t(`geral.qual.${q.geral}`)}</button></div> : b; })}</div>
             </React.Fragment>))}
           {!quadros.length && <p className="empty">{t('montar.vazio')}</p>}
         </div>) : (<>
@@ -1001,15 +1030,16 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
                 {/* quadradinho = cor de QUEM ADICIONOU. Tocar no nome MARCA; "⋯" abre os detalhes (no mercado não há: só se marca);
                     ARRASTAR para a direita apaga (também há "Apagar da lista" nos detalhes). */}
                 <div className={figuras ? 'fqs' : undefined}>{g.itens.map((it) => {
-                  const Item = figuras ? ItemFigura : ItemLista;
-                  return (<Item key={it.id} it={it} nome={nomes.get(it.id)} cor={corDe(it.adicionado_por)}
-                    riscaCor={picando[it.id] ? corDe(picando[it.id]) : null}
-                    destaque={it.id === destaqueId} innerRef={it.id === destaqueId ? destRef : null}
-                    onApanhar={apanhar} onRemover={remover} onAbrir={noMercado ? null : (x) => setAberto(x.id)} />);
+                  const Item = figuras ? ItemFigura : ItemLista, seus = it.itens || [it];
+                  const novo = seus.some((x) => x.id === destaqueId), todos = seus.every((x) => picando[x.id]);
+                  return (<Item key={it.id} it={it} nome={it.geral ? t(`geral.${it.geral}`) : nomes.get(it.id)} cor={corDe(it.adicionado_por)}
+                    riscaCor={todos ? corDe(picando[seus[0].id]) : null}
+                    destaque={novo} innerRef={novo ? destRef : null}
+                    onApanhar={apanhar} onRemover={remover} onAbrir={noMercado ? null : (x) => (x.geral ? setQualGeral(x.geral) : setAberto(x.id))} />);
                 })}</div>
               </React.Fragment>
             ))}
-            {ativos.length > 0 && <div className="folha-tot"><span>{t('lista.nProdutos', { n: ativos.length })}{total > 0 && ` · ${t('lista.total')}`}</span>{total > 0 && <b>{eur(total)}</b>}</div>}
+            {ativos.length > 0 && <div className="folha-tot"><span>{t('lista.nProdutos', { n: nFalta })}{total > 0 && ` · ${t('lista.total')}`}</span>{total > 0 && <b>{eur(total)}</b>}</div>}
             {mercado && semPrecoLa > 0 && <div className="folha-nota">{t('lista.semPrecoLa', { n: semPrecoLa })}</div>}
           </div>)}
         </>)}
@@ -1045,6 +1075,10 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
       </div>
       {itemAberto && <ItemSheet it={itemAberto} mercado={mercado} onFechar={() => setAberto(null)} onDelta={delta} onDeltaMedida={deltaMedida} onLevar={levar}
         onFormas={(x) => { setAberto(null); setVariantesItem(x); }} onRemover={remover} />}
+      {qualGeral && !itemAberto && <GeralSheet g={qualGeral} itens={ativos.filter((x) => grupoGeral(x.nome) === qualGeral)} nomes={nomes} onFechar={() => setQualGeral(null)}
+        onEscolher={(nome, seus) => escolherGeral(qualGeral, nome, seus)} onAbrir={(x) => setAberto(x.id)} onApagar={(its) => remover({ nome: NOME_GERAL[qualGeral], itens: its })} />}
+      {pegando && <PegarSheet g={pegando} itens={ativos.filter((x) => grupoGeral(x.nome) === pegando)} nomes={nomes} onFechar={() => setPegando(null)}
+        onPegar={(its) => apanhar(its.length === 1 ? its[0] : { nome: NOME_GERAL[pegando], itens: its, geral: pegando, tudo: true }, true)} />}
       {variantesItem && <VariantesSheet it={variantesItem} onFechar={() => setVariantesItem(null)} onEscolher={(v) => escolherVariante(variantesItem, v)} />}
       {painel === 'carrinho' && (
         <Folha titulo={t('lista.noCarrinho', { n: carrinho.length })} onFechar={() => setPainel(null)}>
@@ -1197,6 +1231,43 @@ function VariantesSheet({ it, onFechar, onEscolher }) {
         </div>
       </div>
     </div>
+  );
+}
+
+// "QUAL CARNE?" / "QUAIS FRUTAS?": o que a casa já comprou, para marcar quantas quiser. Nada disto é obrigatório.
+function GeralSheet({ g, itens, nomes, onFechar, onEscolher, onAbrir, onApagar }) {
+  const [vars, setVars] = useState(null), [falhou, setFalhou] = useState(false);
+  useEffect(() => { variantesLista(NOME_GERAL[g]).then(setVars).catch(() => { setFalhou(true); setVars([]); }); }, [g]);
+  const chave = (n) => nomeItem(n).toLowerCase();
+  // a ordem não muda ao tocar: primeiro o que a casa compra, depois o que está na lista e nunca foi comprado
+  const ops = new Map();
+  for (const v of vars || []) { const n = v.nome_lista || v.nome, k = chave(n); if (!pedidoGeral(n) && !ops.has(k)) ops.set(k, { k, nome: nomeItem(v.nome), guardar: n, preco: v.preco, unidade: v.unidade, loja: v.loja }); }
+  if (vars) for (const it of itens) { const k = chave(it.nome); if (!pedidoGeral(it.nome) && !ops.has(k)) ops.set(k, { k, nome: nomes.get(it.id), guardar: it.nome }); }
+  return (
+    <Folha titulo={t(`geral.qual.${g}`)} onFechar={onFechar}>
+      <p className="fsub">{t(`geral.sub.${g}`)}</p>
+      {vars == null ? <p className="empty">…</p> : !ops.size && <p className="empty">{t(falhou ? 'geral.semRede' : 'geral.vazio')}</p>}
+      {[...ops.values()].map((o) => { const seus = itens.filter((x) => chave(x.nome) === o.k), sim = seus.length > 0; return (
+        <div className="gop" key={o.k}>
+          <button className="gop-a" aria-pressed={sim} onClick={() => onEscolher(o.guardar, seus)}>
+            <span className={`gop-m ${sim ? 'ok' : ''}`}>{sim && <Ico name="check" size={16} stroke={3.4} color="#fff" />}</span>
+            <span><b>{o.nome}</b>{o.preco > 0 && <small>{eur(o.preco)}{o.unidade ? `/${o.unidade}` : ''}{o.loja ? ` · ${o.loja}` : ''}</small>}</span>
+          </button>
+          {sim && !String(seus[0].id).startsWith('tmp') && <button className="gop-d" aria-label={t('geral.quantidade', { nome: o.nome })} onClick={() => onAbrir(seus[0])}>{qtdLinha(seus[0])}<Ico name="more" size={19} stroke={2.4} /></button>}
+        </div>); })}
+      {itens.length > 0 && <button className="it-apagar" onClick={() => onApagar(itens)}>{t('lista.apagar')}</button>}
+    </Folha>
+  );
+}
+// No mercado, com duas ou mais frutas escolhidas: marca-se uma a uma, ou todas.
+function PegarSheet({ g, itens, nomes, onFechar, onPegar }) {
+  useEffect(() => { if (!itens.length) onFechar(); }, [itens.length, onFechar]);
+  return (
+    <Folha titulo={t('geral.pegou')} onFechar={onFechar}>
+      <div className="fqs">{itens.map((it) => { const nome = pedidoGeral(it.nome) ? t(`geral.${g}`) : nomes.get(it.id); return (
+        <button className="fq fq-a" key={it.id} style={{ background: corDaSecao(secaoGeral(g)) }} onClick={() => onPegar([it])}><Desenho nome={nomeTalao(it.nome)} grupo={it.grupo} /><b className={longa(nome)}>{nome}</b></button>); })}</div>
+      <button className="cbtn cbtn-leaf fbt" onClick={() => onPegar(itens)}>{t('geral.tudo')}</button>
+    </Folha>
   );
 }
 

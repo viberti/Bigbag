@@ -7,6 +7,7 @@
 // ("Bananas" casa "Banana"). Conservador: token a mais na lista → NÃO casa.
 const STOP = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'com', 'sem', 'para', 'em', 'a', 'o', 'os', 'as', 'un', 'kg', 'g', 'ml', 'l', 'cl']);
 import { paraTalao } from '../normaliza/nomesBr.js';
+import { grupoGeral, pedidoGeral } from '../normaliza/gruposLista.js';
 import { mesmoPedido } from '../normaliza/detalheCompra.js';
 import { normAlfa as norm, tokenRegional, singularizar } from '../normaliza/categoria.js'; // unificação 2026-06-13 (collapse/trim extra é inócuo: usos tokenizam)
 const stem = (t) => { const r = tokenRegional(t); return r !== singularizar(t) ? r : t.replace(/s$/, ''); }; // "Abobrinha" sai com o talão que diz "Curgete"
@@ -26,6 +27,8 @@ function cabeca(nome) {
 // O nome da lista casa com um produto comprado? (todos os tokens da lista
 // presentes em QUALQUER um dos textos candidatos do produto, um deles na cabeça)
 export function casaNomeLista(nomeLista, candidatos) {
+  const geral = pedidoGeral(nomeLista); // "Carne" sai com qualquer carne bovina, "Fruta" com qualquer fruta menos banana (dono, 2026-12-23)
+  if (geral) return grupoGeral(candidatos.find(Boolean)) === geral;
   const alvo = toks(nomeLista);
   if (!alvo.length) return false;
   if (!mesmoPedido(nomeLista, candidatos.find(Boolean))) return false; // cápsulas ou descafeinado não riscam "Café"; o 1.º nome é o do produto, o mais completo

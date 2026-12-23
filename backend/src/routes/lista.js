@@ -17,6 +17,8 @@ import { grupoDeTexto, grupoDeNome, grupoPorTipo, tokenCasa, tokenCanon, singula
 import { paraTalao } from '../normaliza/nomesBr.js';
 // de barrar = potinho, mesmo quando os talões não trazem o peso e parecem de balança (dono, 2026-12-20)
 export const sempreEmbalado = (nome) => /\bbarrar\b/i.test(paraTalao(nome));
+import { grupoGeral, pedidoGeral, secaoGeral } from '../normaliza/gruposLista.js';
+import { JANELA_DIAS, deveEstarAcabando, ehHabitual } from '../normaliza/ritmoCompra.js';
 import { mesmoPedido } from '../normaliza/detalheCompra.js';
 import { classificarPorCatalogo } from '../normaliza/classificarCatalogo.js';
 import { marcaDeterministica } from '../normaliza/marca.js';
@@ -154,7 +156,12 @@ export async function comprasDosSkus(pool, ids) {
 // pequena), casa por tokens, e pede os preços recentes desses SKUs numa query só.
 // `opts.soMercado`: lista feita para UM mercado — produto, preço e promoção só de lá; `it.la` diz o que a casa
 // lá compra (null = nunca comprado lá). Sem isso, `mercado` só acrescenta `preco_mercado` (app v1).
+const SEM_PRECO = { marca: null, melhor_preco: null, melhor_loja: null, preco_mercado: null, preco_pago: null, preco_ref: null, preco_ref_loja: null, unidade_base: null,
+  tamanho: null, produto_sugerido: null, variantes_n: 0, qtd_habitual: null, unidade: null, qtd_medida: null, promo: null, cupons: [] };
 export async function resolverItensLista(pool, itens, mercado, opts = {}) {
+  // "Carne" e "Fruta" sem dizer qual: não há UM preço nem UM peso (seria o da moída ou o da maçã) → sem preço, até se escolher
+  for (const it of itens) { const g = pedidoGeral(it.nome); if (g) Object.assign(it, SEM_PRECO, { grupo: secaoGeral(g) }); }
+  itens = itens.filter((it) => !pedidoGeral(it.nome));
   if (!itens.length) return;
   const so = opts.soMercado && mercado ? mercado : null;
   await resolverComHistorico(pool, itens, so ? null : mercado, { ...opts, so });
@@ -699,7 +706,8 @@ listaRouter.get('/variantes', async (req, res) => {
     if (!nome) return res.status(400).json({ erro: 'nome em falta' });
     const pool = getPool();
     const skus = await carregarSkus(pool);
-    const matched = skusDoNome(nome, skus);
+    const geral = pedidoGeral(nome); // "Qual carne?": todas as que a casa já comprou
+    const matched = geral ? skus.filter((s) => grupoGeral(s.nome_canonico) === geral) : skusDoNome(nome, skus);
     if (!matched.length) return res.json({ variantes: [] });
     const ids = matched.map((s) => s.id);
     const ph = ids.map(() => '?').join(',');
@@ -720,7 +728,7 @@ listaRouter.get('/variantes', async (req, res) => {
         formas.push({ s, g, solto, idas, unidades, ult: g.linhas.find((l) => !l.saldo) || g.linhas[0], kg: g.linhas.find((l) => l.unidade === 'kg' && Number(l.ppb) > 0 && !l.saldo) });
       }
     }
-    formas.sort((x, y) => y.idas - x.idas).splice(12);
+    formas.sort((x, y) => y.idas - x.idas).splice(geral ? 40 : 12);
     // foto do catálogo pelo EAN desta forma — escolher com os olhos
     const eansV = [...new Set(formas.flatMap((f) => f.g.linhas.map((l) => l.ean && String(l.ean))).filter(Boolean))];
     const img = new Map();
@@ -806,8 +814,8 @@ async function sugestoesCadencia(pool, lista) {
       FROM item i
       JOIN fatura f ON f.id = i.fatura_id
       JOIN sku_normalizado s ON s.id = i.sku_id
-     WHERE i.is_non_product = 0
-     GROUP BY s.id`);
+     WHERE i.is_non_product = 0 AND f.data_compra >= CURDATE() - INTERVAL ? DAY
+     GROUP BY s.id`, [JANELA_DIAS]);
   // O hábito é do PEDIDO, não da variante: ovos M numa semana e L na outra são "ovos" (dono, 2026-12-20).
   const pedidos = new Map();
   for (const r of rows) {
@@ -817,24 +825,12 @@ async function sugestoesCadencia(pool, lista) {
     p.ids.push(r.id);
     for (const d of String(r.datas || '').split(',')) if (d) p.datas.add(d);
   }
-  const hoje = Date.now();
+  // só o que se compra com frequência nos últimos meses (ritmoCompra.js): gelo e caju de vez em quando não são sugestão
+  const hoje = new Date().toISOString().slice(0, 10);
   const cands = [];
   for (const r of pedidos.values()) {
-    const ds = [...r.datas].map((d) => new Date(d).getTime()).filter(Boolean).sort((a, b) => a - b);
-    if (ds.length < 4) continue; // ≥4 compras → cadência fiável (3 era ruidoso: deixava entrar miminhos/one-offs)
-    // HÁBITO SUSTENTADO: o padrão tem de existir há ≥1 mês — corta o BURST SAZONAL (ex.: alperce comprado
-    // 4× num "ritmo" de 5d mas tudo em 2 semanas de época → não é "compro alperce a cada 5 dias").
-    if ((ds[ds.length - 1] - ds[0]) / 86400000 < 30) continue;
-    const gaps = [];
-    for (let i = 1; i < ds.length; i++) gaps.push((ds[i] - ds[i - 1]) / 86400000);
-    gaps.sort((a, b) => a - b);
-    const mediana = gaps[Math.floor(gaps.length / 2)];
-    if (mediana < 2 || mediana > 90) continue; // cadência sem significado
-    const diasDesde = (hoje - ds[ds.length - 1]) / 86400000;
-    const urgencia = diasDesde / mediana;
-    // janela 0.85–3×: abaixo ainda não falta; ACIMA de 3× o sinal inverte-se —
-    // não é "esqueceu 4 vezes", é HÁBITO ABANDONADO (pão 205d/ritmo 36d ≠ falta).
-    if (urgencia >= 0.85 && urgencia <= 3) cands.push({ ids: r.ids, nome: r.nome, dias: Math.round(diasDesde), intervalo: Math.round(mediana), urgencia });
+    const x = deveEstarAcabando([...r.datas], hoje);
+    if (x) cands.push({ ids: r.ids, nome: r.nome, ...x });
   }
   cands.sort((a, b) => b.urgencia - a.urgencia);
   const top = cands.slice(0, 12);
@@ -877,29 +873,31 @@ export async function generalizar(pool, itens, campo, escrito = () => false) {
 // Habituais da casa NA FORMA GERAL (chips "talvez precise de" da app Lista).
 listaRouter.get('/habituais', async (req, res) => {
   try {
-    const { produtos_habituais } = await import('../queries.js');
     const pool = getPool();
-    const periodo_inicio = new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10);
-    const hab = await produtos_habituais(pool, { min_idas: 2, periodo_inicio });
-    // + o que se PÕE NA LISTA com frequência (dono 2026-10-16: os nomes repetem-se de lista para
-    // lista). Apanha o que se compra sem talão lido (mercado, padaria) e usa a grafia da casa.
-    // Listado em ≥3 DIAS diferentes nos últimos 6 meses; vem primeiro (é hábito de lista explícito).
+    // Compra FREQUENTE nos últimos 4 meses (ritmoCompra.js; dono, 2026-12-23), não "comprado duas vezes": gelo ou caju de vez em quando ficam de fora.
+    const [compras] = await pool.query(
+      `SELECT COALESCE(s.nome_simplificado, s.nome_canonico) AS produto, GROUP_CONCAT(DISTINCT DATE(f.data_compra)) AS datas
+         FROM item i JOIN fatura f ON f.id = i.fatura_id JOIN sku_normalizado s ON s.id = i.sku_id
+        WHERE i.is_non_product = 0 AND f.data_compra >= CURDATE() - INTERVAL ? DAY GROUP BY s.id`, [JANELA_DIAS]);
+    // + o que se PÕE NA LISTA com a mesma frequência (dono 2026-10-16: os nomes repetem-se de lista para lista). Apanha o que se
+    // compra sem talão lido (mercado, padaria) e usa a grafia da casa. O que se apagou da lista não conta.
     const [daLista] = await pool.query(
       `SELECT SUBSTRING_INDEX(GROUP_CONCAT(nome ORDER BY criado_em DESC SEPARATOR '\n'), '\n', 1) AS produto,
-              COUNT(DISTINCT DATE(criado_em)) AS dias, MIN(ean IS NOT NULL) AS so_scan
-         FROM lista_item WHERE criado_em >= NOW() - INTERVAL 180 DAY
-        GROUP BY LOWER(nome) HAVING dias >= 2 ORDER BY dias DESC, MAX(criado_em) DESC LIMIT 40`);
-    // MAIS COMPRADOS À FRENTE (dono 2026-10-16): `vezes` = idas em que foi comprado (talões, 6 meses)
-    // + dias em que foi posto na lista, somados por produto (na forma geral). Ordena por isso.
+              GROUP_CONCAT(DISTINCT DATE(criado_em)) AS datas, MIN(ean IS NOT NULL) AS so_scan
+         FROM lista_item WHERE criado_em >= NOW() - INTERVAL ? DAY AND estado <> 'removido'
+        GROUP BY LOWER(nome)`, [JANELA_DIAS]);
+    // MAIS COMPRADOS À FRENTE (dono 2026-10-16): `vezes` = dias em que foi comprado ou posto na lista (o maior dos dois: são o mesmo hábito).
     const porChave = new Map();
-    const somar = (produto, vezes) => {
+    const somar = (produto, datas, qual) => {
       const k = chaveItemLista(produto); if (!k) return;
-      const e = porChave.get(k) || porChave.set(k, { produto, vezes: 0 }).get(k);
-      e.vezes += vezes;
+      const e = porChave.get(k) || porChave.set(k, { produto, compras: new Set(), lista: new Set() }).get(k);
+      for (const d of String(datas || '').split(',')) if (d) e[qual].add(d);
     };
-    for (const x of daLista) somar(Number(x.so_scan) ? await formaLista(pool, x.produto) : frescoGeral(x.produto), Number(x.dias) || 1); // escrito pela casa fica como está (salvo a variedade dos frescos)
-    for (const h of hab) somar(await formaLista(pool, h.produto), Number(h.idas) || 1);
-    const produtos = [...porChave.values()].sort((a, b) => b.vezes - a.vezes).slice(0, 40);
+    for (const x of daLista) somar(Number(x.so_scan) ? await formaLista(pool, x.produto) : frescoGeral(x.produto), x.datas, 'lista'); // escrito pela casa fica como está (salvo a variedade dos frescos)
+    for (const h of compras) somar(await formaLista(pool, h.produto), h.datas, 'compras');
+    const hoje = new Date().toISOString().slice(0, 10);
+    const produtos = [...porChave.values()].filter((e) => ehHabitual([...e.compras], hoje) || ehHabitual([...e.lista], hoje))
+      .map((e) => ({ produto: e.produto, vezes: Math.max(e.compras.size, e.lista.size) })).sort((x, y) => y.vezes - x.vezes).slice(0, 40);
     res.json({ produtos });
   } catch (e) {
     console.error('[lista/habituais] erro:', e.message);
@@ -944,8 +942,9 @@ const _ondeIr = new Map(); // assinatura da lista → resposta (a lista abre-se 
 listaRouter.get('/onde-ir', async (req, res) => {
   try {
     const pool = getPool(), lista = listaDe(req);
-    const [itens] = await pool.query(
+    const [todos] = await pool.query(
       "SELECT id, nome, ean, quantidade, unidade, qtd_medida, categoria, estado FROM lista_item WHERE lista = ? AND estado = 'ativo' ORDER BY criado_em, id", [lista]);
+    const itens = todos.filter((it) => !pedidoGeral(it.nome)); // "Carne" sem corte não diz onde é mais barato
     const [[mx]] = await pool.query(MAX_ITEM);
     const chave = listaSig(itens, req.user?.pais, mx?.m, lista, await versaoPromocoes(pool));
     if (!_ondeIr.has(chave)) {
@@ -989,7 +988,7 @@ async function montarLista(pool, mercado, lista, pais, soMercado = false) {
 // compra nova (maxItemId: invalida os preços). É a base do 304.
 // Versão do RESOLVER: incrementar quando o cálculo derivado (preço/marca/tamanho)
 // muda de lógica — senão clientes com ETag antigo ficam em 304 sem ver o novo output.
-const RESOLVER_V = 27; // 27: peito de peru/frango não é o fatiado; 26: preço do site do mercado escolhido (marca da loja, €/kg dos frescos); 25: legume ralado à parte do inteiro; 24: granola musli = muesli; 23: lista para um mercado estima com outro o que lá não tem preço; 22: nomes PT-BR casam com os do talão + lista para um mercado; 20: café, cápsulas, descafeinado e solúvel separados; 18: variantes do mesmo pedido partilham as 3 compras; 17: promoções dos folhetos; 16: marca no nome → só compras dessa marca; 15: higiene pelo nome + secção e preço aproximado do catálogo; 14: peso fantasma reparado; 13: €/kg de linhas sem peso (peso_em_falta) não conta; 12: peso↔preço coerente (€/kg em modo peso) + preço ≤0 ignorado + marca plausível; 11: guard marcaEhTipo (Fiambre não é marca); 10: EAN fabricante→embalado + peso à grelha 500g; 9: modo PESO derivado
+const RESOLVER_V = 28; // 28: "Carne" e "Fruta" sem preço; 27: peito de peru/frango não é o fatiado; 26: preço do site do mercado escolhido (marca da loja, €/kg dos frescos); 25: legume ralado à parte do inteiro; 24: granola musli = muesli; 23: lista para um mercado estima com outro o que lá não tem preço; 22: nomes PT-BR casam com os do talão + lista para um mercado; 20: café, cápsulas, descafeinado e solúvel separados; 18: variantes do mesmo pedido partilham as 3 compras; 17: promoções dos folhetos; 16: marca no nome → só compras dessa marca; 15: higiene pelo nome + secção e preço aproximado do catálogo; 14: peso fantasma reparado; 13: €/kg de linhas sem peso (peso_em_falta) não conta; 12: peso↔preço coerente (€/kg em modo peso) + preço ≤0 ignorado + marca plausível; 11: guard marcaEhTipo (Fiambre não é marca); 10: EAN fabricante→embalado + peso à grelha 500g; 9: modo PESO derivado
 // muda quando entra um talão ou quando se confirma um duvidoso (os preços dele passam a contar)
 const MAX_ITEM = "SELECT CONCAT(MAX(id), '/', (SELECT COUNT(*) FROM fatura WHERE needs_review = 1)) AS m FROM item";
 function listaSig(itens, mercado, maxItemId, lista = '', promos = '') {
