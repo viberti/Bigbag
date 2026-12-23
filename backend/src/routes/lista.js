@@ -898,7 +898,7 @@ listaRouter.get('/habituais', async (req, res) => {
     for (const h of compras) somar(await formaLista(pool, h.produto), h.datas, 'compras');
     const hoje = new Date().toISOString().slice(0, 10);
     const produtos = [...porChave.values()].filter((e) => ehHabitual([...e.compras], hoje) || ehHabitual([...e.lista], hoje))
-      .map((e) => ({ produto: e.produto, vezes: Math.max(e.compras.size, e.lista.size) })).sort((x, y) => y.vezes - x.vezes).slice(0, 40);
+      .map((e) => ({ produto: e.produto, vezes: Math.max(e.compras.size, e.lista.size) })).sort((x, y) => y.vezes - x.vezes).slice(0, Math.min(200, Number(req.query.n) || 40)); // a app Lista fica com os 40
     res.json({ produtos });
   } catch (e) {
     console.error('[lista/habituais] erro:', e.message);

@@ -1049,11 +1049,12 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
           {quadros.map((g) => (
             <React.Fragment key={g.id}>
               <h3>{t(`montar.${g.id}`)}</h3>
-              <div className="fqs">{g.produtos.map((q) => { const grupo = q.geral ? secaoGeral(q.geral) : q.ativos[0]?.grupo || grupoDeNome(q.nome), tem = q.ativos.length > 0 || q.noCarrinho, nome = nomesQ.get(q.chave), esc = q.geral && quais(q.ativos.filter((x) => !pedidoGeral(x.nome))); const b = (
+              {(g.secoes || [{ s: '', itens: g.produtos }]).map((sec) => (<React.Fragment key={sec.s}>{sec.s && <h4 style={{ color: corDaSecao(sec.itens[0].grupo) }}>{sec.s}</h4>}
+              <div className="fqs">{sec.itens.map((q) => { const grupo = q.grupo, tem = q.ativos.length > 0 || q.noCarrinho, nome = nomesQ.get(q.chave), esc = q.geral && quais(q.ativos.filter((x) => !pedidoGeral(x.nome))); const b = (
                 <button key={q.chave} className={`fq fq-a ${tem ? 'sim' : 'nao'}`} style={{ '--c': corDaSecao(grupo) }} aria-pressed={tem} disabled={q.noCarrinho} onClick={() => tocarQuadro(q)}>
                   <Desenho nome={nomeTalao(q.nome)} grupo={grupo} /><b className={longa(nome)}>{nome}</b>{esc && <small className="quais">{esc}</small>}
                   <span className={`fq-mk ${tem ? 'check' : ''}`}><Ico name={tem ? 'check' : 'plus'} size={16} stroke={2.9} /></span>
-                </button>); return q.geral && q.ativos.length > 0 ? <div className="fqg" key={q.chave} style={{ '--c': corDaSecao(grupo) }}>{b}<button className="fqg-q" onClick={() => setQualGeral(q.geral)}>{t(`geral.qual.${q.geral}`)}</button></div> : b; })}</div>
+                </button>); return q.geral && q.ativos.length > 0 ? <div className="fqg" key={q.chave} style={{ '--c': corDaSecao(grupo) }}>{b}<button className="fqg-q" onClick={() => setQualGeral(q.geral)}>{t(`geral.qual.${q.geral}`)}</button></div> : b; })}</div></React.Fragment>))}
             </React.Fragment>))}
           {!quadros.length && <p className="empty">{t('montar.vazio')}</p>}
         </div>) : (<>
