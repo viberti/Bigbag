@@ -16,6 +16,7 @@ let mudancas = 0;          // sobe a cada mudança feita aqui: uma leitura pedid
 let vista = null;          // última lista lida: { mercado, etag, mudancas }
 
 const ehTmp = (id) => String(id).startsWith('tmp');
+export const idAtual = (id) => resolverId(id, remap); // o provisório que já chegou ao servidor tem outro
 export const novoTmp = () => `tmp${Date.now()}${Math.random().toString(36).slice(2, 6)}`;
 
 function enviarOp(op) {

@@ -155,8 +155,9 @@ Dono: "nosso uso atual do app está centrado na lista de compras"; "marcamos os 
 simplificar a visão do que falta".
 
 - **O app abre na Lista.** Saiu a tela Início (repetia a lista). Promoções: em "Onde ir hoje?". Resumo do mês: em Compras. Conta: em Mais.
-- **"O que falta?"** (botão "Montar a lista"; abre sozinho com a lista vazia): quadros do que já deve estar acabando e do que a casa mais compra;
-  um toque põe, outro tira. Substitui as sugestões por cima do teclado, a folha "Habituais" e o estado vazio. Regras em `v2/montarLista.js`.
+- **"O que falta?"** (mudou no mesmo dia, a pedido do dono): já não é uma tela com "Pronto". Os quadros estão por baixo da lista: primeiro o que deve estar
+  acabando, depois até 120 produtos frequentes, por seção. O toque faz o quadro voar para a lista (`v2/voo.js`); o lugar fica vazio, e tocar nele desfaz.
+  Com a lista fora da vista, uma faixa fixa mostra-a em miniatura. No mercado os quadros somem; "Juntar" volta a mostrá-los. Regras em `v2/montarLista.js`.
 - **No mercado**, a partir do primeiro produto marcado neste telefone: só o que falta, "Faltam 14" no topo, "Desfazer" até marcar o próximo, o marcado
   vai para o fim da lista, esmaecido (antes saía da vista; dono, 2026-12-23), e tocar nele devolve-o, a tela não apaga (`v2/telaAcesa.js`), sem campo de escrever nem régua. O marcado sai ao fim de 0,8 s sem toques
   (`PAUSA_ARRUMAR_MS`) para o quadro seguinte não fugir para debaixo do dedo. A seta ou o voltar do celular dão a lista completa.

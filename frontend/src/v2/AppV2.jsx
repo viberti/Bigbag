@@ -4,7 +4,7 @@
 // ./brand.js). Router próprio (tela + pilha de voltar). A v1 (App.jsx) fica intacta.
 // NOTA (fase protótipo): copy PT-BR embutido como no handoff; passar por i18n depois.
 // ──────────────────────────────────────────────────────────────────────────
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import { corDaSecao, iconeDaLista } from './iconesLista.js';
 import { SVG } from './iconesSvg.js';
 import { escolherVisao, useVisao } from './visao.js';
@@ -33,8 +33,9 @@ import { fichaLocal, sincronizarFichasBulk, registarHitLocal } from '../baseLoca
 import { sincronizarCompras, refazerCompras, buscarCompras, sugestoesCompras, normBusca } from '../compras.js';
 import { limparMarca, nomeTalao, nomeItem, nomeCurto, nomesDaLista, formatoProduto, agregarItensTalao } from '../produtoDisplay.js';
 import { setMoeda as setMoedaLista, agruparSec, fmtMedida, fmtTamanho, qtdTxt, precoLista, SEM_PRECO, promoPartes, cupomCurto, cupomQuando } from '../listaFormato.js';
-import { lerLista, lerMudancas, listaGuardada, marcarMudanca, comOid, mudar, juntar as juntarFila, novoTmp, despachar, repor } from './listaFila.js';
-import { gruposParaMontar } from './montarLista.js';
+import { lerLista, lerMudancas, listaGuardada, marcarMudanca, comOid, mudar, juntar as juntarFila, novoTmp, despachar, repor, idAtual } from './listaFila.js';
+import { gruposParaMontar, secaoDoQuadro } from './montarLista.js';
+import { voar } from './voo.js';
 import { NOME_GERAL, grupoGeral, juntarGerais, geralSemPreco, pedidoGeral, secaoGeral } from '../../../backend/src/normaliza/gruposLista.js';
 import { useTelaAcesa } from './telaAcesa.js';
 import { aplicar } from '../lista/estado.js';
@@ -655,7 +656,7 @@ function ItemLista({ it, nome, cor, onApanhar, onRemover, onAbrir, mais, riscaCo
   const cupom = it.cupons?.find((c) => !c.comeca_depois);
   const apanhar = () => { if (!g.current.horiz && !it._otimista) onApanhar(it, !riscaCor); };
   return (
-    <div className="swrow" ref={innerRef}>
+    <div className="swrow" ref={innerRef} data-id={it.id}>
       <div className="swrow-bg" style={{ visibility: dx ? 'visible' : 'hidden' }}><Ico name="close" size={18} /></div>
       <div className={`item lin ${riscaCor ? 'risca' : ''} ${destaque ? 'novo' : ''}`} style={{ transform: `translateX(${dx}px)`, transition: dx ? 'none' : 'transform .18s', '--risca-cor': riscaCor || 'transparent' }} {...touch}>
         <button className="lin-a" {...longo} onClick={apanhar}>
@@ -685,7 +686,7 @@ function ItemFigura({ it, nome, onApanhar, onAbrir, mais, riscaCor, destaque, in
   const promo = it.promo && !it.promo.comeca_depois ? it.promo : null;
   const cupom = it.cupons?.find((c) => !c.comeca_depois);
   return (
-    <div className={`fq ${riscaCor ? 'risca' : ''} ${destaque ? 'novo' : ''}`} ref={innerRef} style={{ background: riscaCor || corDaSecao(it.grupo) }}>
+    <div className={`fq ${riscaCor ? 'risca' : ''} ${destaque ? 'novo' : ''}`} ref={innerRef} data-id={it.id} style={{ background: riscaCor || corDaSecao(it.grupo) }}>
       <button className="fq-a" {...longo} onClick={() => { if (!it._otimista) onApanhar(it, !riscaCor); }}>
         {riscaCor ? <Ico name="check" size={42} stroke={3} color="#fff" /> : <Desenho nome={nomeTalao(it.nome)} grupo={it.grupo} />}
         <b className={longa(nome)}>{nome}</b>
@@ -759,6 +760,9 @@ function ItemCarrinho({ it, nome, cor, riscoCor, onApanhar, onRemover, onAbrir }
 // instante, para o dedo que já ia a caminho não marcar o produto que ocupou o lugar.
 const PAUSA_ARRUMAR_MS = 800, DEPOIS_DE_ARRUMAR_MS = 300;
 const LISTA_POLL_MS = 4000; // com a lista aberta: o que a outra pessoa risca ou junta aparece aqui
+const FAIXA_ABAIXO_DE = 150; // px da lista ainda à vista
+// o mais recente à frente na faixa: ids provisórios (por enviar) antes dos do servidor
+const recencia = (it) => Math.max(...(it.itens || [it]).map((x) => (Number(x.id) > 0 ? Number(x.id) : 1e15 + (Number(String(x.id).slice(3, 16)) || 0))));
 function Lista({ go, destaque, destaqueNome, onTalao }) {
   const figuras = useVisao() === 'figuras';
   const [itens, setItens] = useState(() => listaGuardada(lerMercado())); // a última conhecida aparece já
@@ -774,6 +778,10 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
   const [habituais, setHabituais] = useState([]);   // [{produto, vezes}] na forma geral, os mais comprados primeiro
   const [montando, setMontando] = useState(false);
   useVoltarFecha(() => setMontando(false), montando);
+  // A LISTA CRESCE EM CIMA (dono, 2026-12-23): o quadro tocado voa para a lista; com a lista fora da vista, para a faixa fixa no topo.
+  const [jaEstavam, setJaEstavam] = useState(() => new Set()); // na lista quando a tela abriu: não se repetem em baixo
+  const [faixa, setFaixa] = useState(false);
+  const rolo = useRef(null), produtosRef = useRef(null), topoProdutos = useRef(null), tocouEm = useRef(0), voos = useRef([]);
   // NO MERCADO: começa sozinho no primeiro produto marcado neste telefone; sai-se com a seta, "Terminei" ou o voltar do celular
   const [comprando, setComprando] = useState(false);
   const [painel, setPainel] = useState(null);       // 'fim'
@@ -801,7 +809,7 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
   const carregar = useCallback(() => { const m = mercadoRef.current; return lerLista(m).then((d) => { if (m !== mercadoRef.current) return; setItens(d.itens); setSemRede(d.offline); return d; }); }, []);
   const escolherMercado = (loja) => { mercadoRef.current = loja; setMercado(loja); gravarMercado(loja); carregar(); };
   useEffect(() => {
-    carregar().then((d) => { if (d && !d.offline && !d.itens.length && !destaque && !destaqueNome) setMontando(true); }); // lista vazia: abre logo para montar
+    carregar().then((d) => { if (d && !tocouEm.current) setJaEstavam(new Set(d.itens.map((x) => x.id))); });
     const ver = async () => {
       if (document.visibilityState !== 'visible' || vendo.current || ocupado.current) return;
       vendo.current = true;
@@ -894,8 +902,9 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
   }
   const porNoEcra = (nome, quantidade = 1) => {
     const tmp = novoTmp(), g = grupoGeral(nome);
-    setItens((xs) => [...(xs || []), { id: tmp, nome, quantidade, estado: 'ativo', adicionado_por: ativoNome, grupo: g ? secaoGeral(g) : grupoDeNome(nome) }]);
+    setItens((xs) => [...(xs || []), { id: tmp, nome, quantidade, estado: 'ativo', adicionado_por: ativoNome, grupo: secaoDoQuadro(nome) }]);
     juntarFila([{ nome, quantidade, tmp }]);
+    return g ? `g:${g}` : tmp;
   };
   // "QUAL CARNE?": tocar escolhe, tocar outra vez tira. A 1.ª escolha toma o lugar do "Carne"; tirada a última, volta a ser só "Carne".
   function escolherGeral(g, nome, seus) {
@@ -977,8 +986,9 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
   const escolherSug = (s) => juntarTexto([...lerTexto(partes(txt).slice(0, -1).join(',')), { nome: s.nome, ean: s.ean, quantidade: emEscrita.quantidade }]);
   const enviarTexto = (e) => { e?.preventDefault(); juntarTexto(lerTexto(txt)); };
   // MONTAR: um toque põe, outro tira. Vai pela fila (guardada no telefone), por isso aguenta toques seguidos e falta de rede.
-  function tocarQuadro(q) {
+  function tocarQuadro(q, quadro) {
     if (q.noCarrinho) return;
+    tocouEm.current = Date.now(); topoProdutos.current = produtosRef.current?.offsetTop ?? null; // as letras podem ter chegado depois da última medida
     if (q.ativos.length) {
       const ids = new Set(q.ativos.map((x) => x.id));
       setItens((xs) => xs.filter((x) => !ids.has(x.id)));
@@ -986,7 +996,8 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
       setDesfazer({ txt: t('lista.removido', { nome: nomeItem(q.nome) }), itens: q.ativos });
       return;
     }
-    setDesfazer(null); porNoEcra(q.nome, q.quantidade);
+    setDesfazer(null);
+    voos.current.push({ id: porNoEcra(q.nome, q.quantidade), de: quadro.getBoundingClientRect(), copia: quadro.cloneNode(true) });
   }
   // MEMBROS (perfis) → cor estável por membro; o ativo é "quem apanha".
   const [perfis, setPerfis] = useState([]);
@@ -1011,7 +1022,7 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
     setDesfazer(marcado ? { txt: t('lista.foiCarrinho', { nome: nomeItem(it.nome) }), marcado: it, fica: true } : null);
     ids.forEach((id) => mudar({ op: 'marcar', id, marcado }));
     arrumar.current = setTimeout(() => {
-      if (noLugar.current.size) { surdoAte.current = Date.now() + DEPOIS_DE_ARRUMAR_MS; setComprando(true); }
+      if (noLugar.current.size) { surdoAte.current = Date.now() + DEPOIS_DE_ARRUMAR_MS; setComprando(true); setMontando(false); }
       noLugar.current.clear();
       setPicando({});
     }, PAUSA_ARRUMAR_MS);
@@ -1032,34 +1043,42 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
   const itemAberto = aberto != null && itens?.find((x) => x.id === aberto);
   // nas figuras não há títulos (um produto por corredor dava uma fila quase vazia), mas fica a ordem dos corredores
   const porSec = agruparSec(vistos), grupos = figuras && aVista.length ? [{ s: '', itens: porSec.flatMap((g) => g.itens) }] : porSec;
-  const quadros = useMemo(() => (montando ? gruposParaMontar({ sugestoes: sugCad, habituais, itens: itens || [], chave: (n) => nomeItem(String(n || '')).toLowerCase() }) : []), [montando, sugCad, habituais, itens]);
+  const quadros = useMemo(() => (noMercado || itens == null ? [] : gruposParaMontar({ sugestoes: sugCad, habituais, itens, jaEstavam: new Set([...jaEstavam].flatMap((id) => [id, idAtual(id)])), chave: (n) => nomeItem(String(n || '')).toLowerCase() })), [noMercado, sugCad, habituais, itens, jaEstavam]);
   const nomesQ = useMemo(() => nomesDaLista(quadros.flatMap((g) => g.produtos).map((q) => ({ id: q.chave, nome: q.nome }))), [quadros]);
   const fechar = noMercado || montando;
+  const irAosProdutos = () => { if (produtosRef.current) rolo.current.scrollTo({ top: produtosRef.current.offsetTop - 74, behavior: 'smooth' }); }; // 74: por baixo da faixa
+  useEffect(() => { // os produtos voltam a aparecer (fim da compra, "Juntar"): os que já estão na lista ficam de fora
+    if (noMercado) return;
+    setJaEstavam(new Set((itens || []).map((x) => x.id)));
+    if (montando) requestAnimationFrame(irAosProdutos);
+  }, [noMercado, montando]); // eslint-disable-line react-hooks/exhaustive-deps
+  const verFaixa = () => { // a lista já só se vê de raspão? então a faixa mostra-a
+    const r = rolo.current, p = produtosRef.current;
+    return !!(r && p && ativos.length) && p.getBoundingClientRect().top - r.getBoundingClientRect().top < FAIXA_ABAIXO_DE;
+  };
+  useLayoutEffect(() => {
+    // a lista cresceu uma linha: rola-se o mesmo tanto, e os produtos em baixo não saem do lugar
+    const y = produtosRef.current?.offsetTop ?? null, d = y != null && topoProdutos.current != null ? y - topoProdutos.current : 0;
+    if (d && (faixa || Date.now() - tocouEm.current < 1500)) rolo.current.scrollTop += d;
+    topoProdutos.current = y;
+    const f = verFaixa(); if (f !== faixa) { setFaixa(f); return; } // desenha a faixa primeiro, para o voo ter destino
+    for (const v of voos.current.splice(0)) voar(v, rolo.current);
+  });
   return (
     <>
-      {montando ? <div className="ctop"><div className="hi"><b>{t('montar.titulo')}</b></div><button className="pronto" onClick={() => setMontando(false)}>{t('montar.pronto')}{nFalta > 0 && ` · ${nFalta}`}</button></div>
+      {montando ? <div className="ctop"><button className="bk" aria-label={t('montar.voltar')} onClick={() => setMontando(false)}><Ico name="back" size={24} stroke={2.2} /></button><div className="hi"><b>{t('montar.titulo')}</b></div></div>
         : noMercado ? (<>
           <div className="ctop mtop"><button className="bk" aria-label={t('mercado.sair')} onClick={sairDoMercado}><Ico name="back" size={24} stroke={2.2} /></button>
             <div className="hi"><b aria-live="polite">{ativos.length ? t(nFalta === 1 ? 'mercado.falta1' : 'mercado.faltam', { n: nFalta }) : t('mercado.tudo')}</b></div>
             {mercado && <LojaLogo nome={mercado} size={42} />}</div>
           <div className="mprog" aria-hidden="true"><i style={{ width: `${(carrinho.length / (carrinho.length + ativos.length)) * 100}%` }} /></div></>)
           : <Ctop title={t('nav.lista')} action={itens && <OndeIr itens={ativos} mercado={mercado} onMercado={escolherMercado} go={go} />} />}
-      <div className="scrollarea" key={montando ? 'montar' : 'lista'}>
-        {itens == null ? <p className="empty">…</p> : montando ? (<div className="montar">
-          {quadros.map((g) => (
-            <React.Fragment key={g.id}>
-              <h3>{t(`montar.${g.id}`)}</h3>
-              {(g.secoes || [{ s: '', itens: g.produtos }]).map((sec) => (<React.Fragment key={sec.s}>{sec.s && <h4 style={{ color: corDaSecao(sec.itens[0].grupo) }}>{sec.s}</h4>}
-              <div className="fqs">{sec.itens.map((q) => { const grupo = q.grupo, tem = q.ativos.length > 0 || q.noCarrinho, nome = nomesQ.get(q.chave), esc = q.geral && quais(q.ativos.filter((x) => !pedidoGeral(x.nome))); const b = (
-                <button key={q.chave} className={`fq fq-a ${tem ? 'sim' : 'nao'}`} style={{ '--c': corDaSecao(grupo) }} aria-pressed={tem} disabled={q.noCarrinho} onClick={() => tocarQuadro(q)}>
-                  <Desenho nome={nomeTalao(q.nome)} grupo={grupo} /><b className={longa(nome)}>{nome}</b>{esc && <small className="quais">{esc}</small>}
-                  <span className={`fq-mk ${tem ? 'check' : ''}`}><Ico name={tem ? 'check' : 'plus'} size={16} stroke={2.9} /></span>
-                </button>); return q.geral && q.ativos.length > 0 ? <div className="fqg" key={q.chave} style={{ '--c': corDaSecao(grupo) }}>{b}<button className="fqg-q" onClick={() => setQualGeral(q.geral)}>{t(`geral.qual.${q.geral}`)}</button></div> : b; })}</div></React.Fragment>))}
-            </React.Fragment>))}
-          {!quadros.length && <p className="empty">{t('montar.vazio')}</p>}
-        </div>) : (<>
-          {!noMercado && <button className="montar-b" onClick={() => { setMontando(true); carregarDescoberta(); }}><Ico name="plus" size={22} stroke={2.8} /><span><b>{t('montar.abrir')}</b><small>{t('montar.abrirSub')}</small></span></button>}
-          {!aVista.length && <p className="empty">{t(noMercado ? 'mercado.tudoSub' : apanhados.length ? 'mercado.tudo' : 'lista.vazia')}</p>}
+      {faixa && !noMercado && <div className="faixa-w"><button className="faixa" onClick={() => rolo.current.scrollTo({ top: 0, behavior: 'smooth' })} aria-label={t('montar.verLista', { n: nFalta })}>
+        <b>{nFalta}</b><span>{[...vistos].sort((a, b) => recencia(b) - recencia(a)).map((it) => <i key={it.id} data-mini={it.id} style={{ '--c': corDaSecao(it.grupo) }}><Desenho nome={nomeTalao(it.nome)} grupo={it.grupo} /></i>)}</span></button></div>}
+      <div className="scrollarea crescente" ref={rolo} onScroll={() => { if (!noMercado) setFaixa(verFaixa()); }}>
+        {itens == null ? <p className="empty">…</p> : (<>
+          {!noMercado && nFalta > 6 && <button className="montar-b" onClick={irAosProdutos}><Ico name="plus" size={22} stroke={2.8} /><span><b>{t('montar.abrir')}</b><small>{t('montar.abrirSub')}</small></span></button>}
+          {!aVista.length && (noMercado || apanhados.length > 0 ? <p className="empty">{t(noMercado ? 'mercado.tudoSub' : 'mercado.tudo')}</p> : <p className="aqui"><Ico name="list" size={26} stroke={2} />{t(quadros.length ? 'montar.aqui' : 'montar.vazio')}</p>)}
           {aVista.length > 0 && (<div className={`folha ${figuras ? 'figs' : ''}`}>
             {grupos.map((g) => (
               <React.Fragment key={g.s}>
@@ -1087,6 +1106,18 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
               <ItemCarrinho key={it.id} it={it} nome={nomes.get(it.id)} cor={corDe(it.adicionado_por)} riscoCor={corDe(it.marcado_por)} onApanhar={apanhar} onRemover={remover} onAbrir={(x) => setAberto(x.id)} />))}
             {!noMercado && <button className="cbtn cbtn-leaf fbt" onClick={() => setPainel('fim')}>{t('mercado.terminar')}</button>}
           </div>)}
+        {!noMercado && (<div className="montar" ref={produtosRef}>
+          {quadros.map((g) => (
+            <React.Fragment key={g.id}>
+              <h3>{t(`montar.${g.id}`)}</h3>
+              {(g.secoes || [{ s: '', itens: g.produtos }]).map((sec) => (<React.Fragment key={sec.s}>{sec.s && <h4 style={{ color: corDaSecao(sec.itens[0].grupo) }}>{sec.s}</h4>}
+              <div className="fqs">{sec.itens.map((q) => { const grupo = q.grupo, tem = q.ativos.length > 0 || q.noCarrinho, nome = nomesQ.get(q.chave); const b = (
+                <button key={q.chave} className={`fq fq-a ${tem ? 'vago' : 'nao'}`} style={{ '--c': corDaSecao(grupo) }} aria-pressed={tem} disabled={q.noCarrinho} onClick={(e) => tocarQuadro(q, e.currentTarget)}>
+                  <Desenho nome={nomeTalao(q.nome)} grupo={grupo} /><b className={longa(nome)}>{nome}</b>
+                  <span className="fq-mk"><Ico name={tem ? 'check' : 'plus'} size={16} stroke={2.9} /></span>
+                </button>); return q.geral && q.ativos.length > 0 ? <div className="fqg" key={q.chave} style={{ '--c': corDaSecao(grupo) }}>{b}<button className="fqg-q" onClick={() => setQualGeral(q.geral)}>{t(`geral.qual.${q.geral}`)}</button></div> : b; })}</div></React.Fragment>))}
+            </React.Fragment>))}
+        </div>)}
         </>)}
       </div>
       {/* ADICIONAR: campo com o código de barras dentro; o microfone vira "adicionar" quando há texto. `mouseDown` evita que tocar

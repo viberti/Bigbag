@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gruposParaMontar, MAX_HABITUAIS } from '../../frontend/src/v2/montarLista.js';
+import { gruposParaMontar } from '../../frontend/src/v2/montarLista.js';
 
 const chave = (n) => n.toLowerCase();
 const base = { sugestoes: [{ nome: 'Leite', quantidade: 6 }], habituais: [{ produto: 'Banana' }, { produto: 'leite' }, { produto: 'Café' }], chave };
@@ -10,18 +10,19 @@ test('o que está acabando primeiro, sem repetir nos mais comprados', () => {
   assert.deepEqual(nomes(gruposParaMontar(base)), [['acabando', ['Leite']], ['mais', ['Fruta', 'Banana', 'Carne', 'Queijo', 'Café']]]);
   assert.equal(gruposParaMontar(base)[0].produtos[0].quantidade, 6);
 });
-test('marcar não muda a ordem; o que não é habitual vai para o fim', () => {
+test('tocar não muda a ordem', () => {
   const itens = [{ id: 1, nome: 'Café', estado: 'ativo' }, { id: 2, nome: 'Vinagre', estado: 'ativo' }, { id: 3, nome: 'Banana', estado: 'carrinho' }, { id: 4, nome: 'Sal', estado: 'carrinho' }];
   const gs = gruposParaMontar({ ...base, itens });
-  assert.deepEqual(nomes(gs), [['acabando', ['Leite']], ['mais', ['Fruta', 'Banana', 'Carne', 'Queijo', 'Café']], ['outros', ['Vinagre']]]);
+  assert.deepEqual(nomes(gs), [['acabando', ['Leite']], ['mais', ['Fruta', 'Banana', 'Carne', 'Queijo', 'Café']]]);
   const [, banana, , , cafe] = gs[1].produtos;
   assert.deepEqual([banana.noCarrinho, banana.ativos.length, cafe.noCarrinho, cafe.ativos.map((x) => x.id)], [true, 0, false, [1]]);
 });
-test('habitual para lá do limite que está na lista não desaparece', () => {
-  const habituais = Array.from({ length: MAX_HABITUAIS + 5 }, (_, i) => ({ produto: `P${i}` }));
-  const gs = gruposParaMontar({ chave, habituais, itens: [{ id: 1, nome: `P${MAX_HABITUAIS + 2}`, estado: 'ativo' }] });
-  assert.equal(gs[0].produtos.length, MAX_HABITUAIS);
-  assert.deepEqual(gs[1].produtos.map((p) => p.nome), [`P${MAX_HABITUAIS + 2}`]);
+test('o que já estava na lista ao abrir não se repete em baixo; tirado da lista, volta ao seu lugar', () => {
+  const itens = [{ id: 1, nome: 'Banana', estado: 'ativo' }, { id: 2, nome: 'Maçã', estado: 'carrinho' }], jaEstavam = new Set([1, 2]);
+  const mais = (xs) => gruposParaMontar({ ...base, itens: xs, jaEstavam }).find((g) => g.id === 'mais').produtos.map((q) => q.nome);
+  assert.deepEqual(mais(itens), ['Fruta', 'Carne', 'Queijo', 'Café'], 'com a maçã no carrinho ainda se pode pedir fruta');
+  assert.deepEqual(mais([]), ['Fruta', 'Banana', 'Carne', 'Queijo', 'Café']);
+  assert.deepEqual(mais([...itens, { id: 3, nome: 'Café', estado: 'ativo' }]), ['Fruta', 'Carne', 'Queijo', 'Café'], 'tocado agora: o lugar fica');
 });
 test('os mais comprados por seção do mercado, o mais comprado à frente em cada uma', () => {
   const habituais = ['Café', 'Tomate', 'Parmesão', 'Arroz', 'Batata', 'Fio Dentário'].map((produto) => ({ produto }));
