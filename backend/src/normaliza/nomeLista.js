@@ -61,8 +61,8 @@ const DETALHE = [
   // o que se põe no carrinho: hambúrguer DE FRANGO, manteiga SEM sal, carne DE PORCO, sal GROSSO.
   // leite: o de sempre (dono, 2026-12-23); sem lactose, com proteína, em pó, de coco ou condensado é outro pedido
   [/^leites?$/, 1, palavras('uht magro m/gordo m/magro meio gordo meio-gordo desnatado semidesnatado inteiro integral fresco pasteurizado de vaca'), () => 'Leite'],
-  // croissant de manteiga é o croissant de sempre (dono, 2026-12-23); com chocolate, integral ou mini é outro pedido
-  [/^croissants?$/, 1, palavras('de com manteiga simples frances'), cabeca(1)],
+  // croissant de manteiga, brioche ou folhado é o croissant de sempre (dono, 2026-12-23); com chocolate, integral ou mini é outro pedido
+  [/^croissants?$/, 1, palavras('de com manteiga simples frances brioche folhado folhados pequeno pequenos industrializado'), () => 'Croissant'],
   [/^hamburguer(es)?$/, 1, palavras('de da do vazia bovino bovina vaca novilho carne angus classico contrafile'), cabeca(1)],
   [/^pao de forma$/, 3, palavras('integral escuro shape familiar com de e cereais sementes'), cabeca(3)],
   [/^iogurte grego$/, 2, palavras('natural'), cabeca(2)], [/^queijo minas$/, 2, palavras('frescal'), cabeca(2)],
