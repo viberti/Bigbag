@@ -677,7 +677,7 @@ function ItemLista({ it, nome, cor, onApanhar, onRemover, onAbrir, mais, riscaCo
 }
 
 // "Semidesnatado" não cabe num terço de telefone: letra menor, para não partir a palavra. O mesmo (e três linhas) para nomes compridos
-const longa = (nome) => (nome.length > 24 || nome.split(' ').some((w) => w.length > 11) ? 'longa' : undefined);
+const longa = (nome) => (nome.length > 24 || nome.split(' ').some((w) => w.length > 9) ? 'longa' : undefined);
 // O mesmo item na visão "figuras": tocar no quadro APANHA, "⋯" abre os detalhes (é lá que se apaga). Por baixo do nome,
 // UMA informação: não há neste mercado > promoção em vigor > cupom > preço. Quem pediu lê-se nos detalhes.
 function ItemFigura({ it, nome, onApanhar, onAbrir, mais, riscaCor, destaque, innerRef }) {
