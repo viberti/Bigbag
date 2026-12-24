@@ -49,7 +49,7 @@ export const SEMPRE = ['Leite da Merenda', 'Leite Achocolatado', 'Suco de Laranj
   'Pimenta', 'Cominho', 'Alho Desidratado', 'Massa de Alho', 'Cebola Desidratada', 'Noz-moscada', 'Páprica', 'Canela', 'Cúrcuma', 'Orégano', 'Louro', 'Tomilho',
   'Azeite', 'Azeite em Spray', 'Vinagre', 'Ketchup', 'Mostarda', 'Molho de Soja', 'Farinha de Trigo', 'Farinha de Mandioca', 'Farinha de Amêndoa', 'Farinha de Linhaça', 'Maizena', 'Açúcar', 'Cereais Frosties', 'Cereais Integrais', 'Musli', 'Fermento', 'Chá', 'Chocolate em Pó', 'Clara de Ovo', 'Milho', 'Aveia em Flocos', 'Farelo de Aveia', 'Amêndoas', 'Cebola', 'Alho', 'Pimentão', 'Salmão', 'Salmão Defumado', 'Pescada',
   'Papel Higiênico', 'Papel Toalha', 'Guardanapos', 'Detergente', 'Pastilhas para Máquina de Louça', 'Abrilhantador', 'Sabão para Roupa', 'Amaciante', 'Água Sanitária', 'Limpa Vidros',
-  'Limpador Multiuso', 'Creme de Limpeza', 'Gel Sanitário', 'Vinagre de Limpeza', 'Esponja', 'Saco de Lixo', 'Papel Alumínio', 'Papel para Assar', 'Filme Plástico',
+  'Limpador Multiuso', 'Limpa Inox', 'Limpa Piso de Madeira', 'Creme de Limpeza', 'Gel Sanitário', 'Vinagre de Limpeza', 'Esponja', 'Saco de Lixo', 'Papel Alumínio', 'Papel para Assar', 'Filme Plástico',
   'Sabonete', 'Gel de Banho', 'Xampu', 'Condicionador', 'Pasta de Dentes', 'Escova de Dentes', 'Fio Dental', 'Desodorante', 'Cotonetes',
   'Biscoito de Cachorro', 'Saquinho'];
 // Nunca nos quadros, por mais que se comprem (dono, 2026-12-24); escrevendo, vão para a lista como tudo.
