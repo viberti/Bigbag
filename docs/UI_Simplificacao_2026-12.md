@@ -155,8 +155,8 @@ Dono: "nosso uso atual do app está centrado na lista de compras"; "marcamos os 
 simplificar a visão do que falta".
 
 - **O app abre na Lista.** Saiu a tela Início (repetia a lista). Promoções: em "Onde ir hoje?". Resumo do mês: em Compras. Conta: em Mais.
-- **"O que falta?"** (mudou no mesmo dia, a pedido do dono): já não é uma tela com "Pronto". Os quadros estão por baixo da lista: primeiro o que deve estar
-  acabando, depois até 120 produtos frequentes, por seção (o que está acabando aparece nos dois sítios, 2026-12-24). O toque faz o quadro voar para a lista (`v2/voo.js`); o lugar fica vazio, e tocar nele desfaz.
+- **"O que falta?"** (mudou no mesmo dia, a pedido do dono): já não é uma tela com "Pronto". Os quadros estão por baixo da lista: até 120 produtos
+  frequentes, por seção, com estrela dourada nos 15 mais comprados (2026-12-24: saiu o grupo "Já deve estar acabando"). O toque faz o quadro voar para a lista (`v2/voo.js`); o lugar fica vazio, e tocar nele desfaz.
   Com a lista fora da vista, uma faixa fixa mostra-a em miniatura. No mercado os quadros somem; "Juntar" volta a mostrá-los. Regras em `v2/montarLista.js`.
 - **No mercado**, a partir do primeiro produto marcado neste telefone: só o que falta, "Faltam 14" no topo, "Desfazer" até marcar o próximo, o marcado
   vai para o fim da lista, esmaecido (antes saía da vista; dono, 2026-12-23), e tocar nele devolve-o, a tela não apaga (`v2/telaAcesa.js`), sem campo de escrever nem régua. O marcado sai ao fim de 0,8 s sem toques
@@ -176,5 +176,5 @@ casa significa bovina"; "o mesmo para fruta, a exceção de banana"; "gelo e caj
   pelo talão. "Carne" ou "Fruta" sem escolha ficam sem preço, e saem com qualquer carne bovina ou fruta (menos banana) do talão.
 - **Duas ou mais escolhidas**: ao marcar no mercado pergunta-se "O que você pegou?", para a pera não sair da lista por se ter pegado a maçã.
 - À parte: hambúrguer, frango, porco, peru, cordeiro, carne moída que não diz ser bovina, fruta seca ou congelada.
-- **Sugestões**: só compras dos últimos 4 meses (`normaliza/ritmoCompra.js`). "Já deve estar acabando" pede 4 compras em 3 meses diferentes; "O que vocês
-  mais compram", 3 compras em 2 meses diferentes (ou o mesmo na lista). Vale também na app Lista, que usa as mesmas sugestões.
+- **Sugestões**: só compras dos últimos 4 meses (`normaliza/ritmoCompra.js`). A cadência pede 4 compras em 3 meses diferentes (na v2 só dá a quantidade); "O que vocês
+  compram", 3 compras em 2 meses diferentes (ou o mesmo na lista). Vale também na app Lista, que usa as mesmas sugestões.

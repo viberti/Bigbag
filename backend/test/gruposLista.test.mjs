@@ -39,10 +39,10 @@ test('o talão risca "Carne" com carne bovina e "Fruta" com fruta que não seja 
   for (const [l, p] of [['Carne', 'Carne de Porco'], ['Carne', 'Peito de Frango'], ['Fruta', 'Banana'], ['Fruta', 'Sumo de Laranja'], ['Alcatra', 'Maminha de Bovino']]) assert.ok(!casaNomeLista(l, [p]), `${l} / ${p}`);
 });
 test('montar: um só quadro "Carne" e um "Fruta", sempre presentes, marcados pelo corte que está na lista', () => {
-  const gs = gruposParaMontar({ chave: (n) => n.toLowerCase(), sugestoes: [{ nome: 'Alcatra', quantidade: 3 }], habituais: [{ produto: 'Leite' }, { produto: 'Maçã' }, { produto: 'Maminha' }, { produto: 'Uva' }, { produto: 'Banana' }],
+  const { produtos: ps } = gruposParaMontar({ chave: (n) => n.toLowerCase(), sugestoes: [{ nome: 'Alcatra', quantidade: 3 }], habituais: [{ produto: 'Leite' }, { produto: 'Maçã' }, { produto: 'Maminha' }, { produto: 'Uva' }, { produto: 'Banana' }],
     itens: [{ id: 1, nome: 'Maminha', estado: 'ativo' }, { id: 2, nome: 'Maçã', estado: 'carrinho' }] });
-  assert.deepEqual(gs.map((g) => [g.id, g.produtos.map((p) => p.nome)]), [['acabando', ['Carne']], ['mais', ['Fruta', 'Banana', 'Carne', 'Queijo', 'Leite']]]);
-  assert.deepEqual([gs[0].produtos[0].quantidade, gs[0].produtos[0].ativos.map((x) => x.id), gs[1].produtos[0].noCarrinho], [1, [1], false]);
+  assert.deepEqual(ps.map((p) => p.nome), ['Fruta', 'Banana', 'Carne', 'Queijo', 'Leite']);
+  assert.deepEqual([ps[2].quantidade, ps[2].ativos.map((x) => x.id), ps[0].noCarrinho], [1, [1], false]);
 });
 
 const hoje = '2026-12-23', ha = (...ds) => ds.map((d) => new Date(Date.parse(hoje) - d * 864e5).toISOString().slice(0, 10));

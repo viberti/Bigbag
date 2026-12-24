@@ -63,6 +63,8 @@ const DETALHE = [
   [/^leites?$/, 1, palavras('uht magro m/gordo m/magro meio gordo meio-gordo desnatado semidesnatado inteiro integral fresco pasteurizado de vaca'), () => 'Leite'],
   // croissant de manteiga, brioche ou folhado é o croissant de sempre (dono, 2026-12-23); com chocolate, integral ou mini é outro pedido
   [/^croissants?$/, 1, palavras('de com manteiga simples frances brioche folhado folhados pequeno pequenos industrializado'), () => 'Croissant'],
+  // a napolitana de chocolate é o pain au chocolat (dono, 2026-12-24)
+  [/^(?:napolitanas?|pain au chocolat)$/, 0, palavras('de com chocolate choco'), () => 'Pain au Chocolat'],
   // a mistura de folhas (aromática, gourmet, ibérica…) escolhe-se na loja: é "salada" (dono, 2026-12-24); de frutas, russa ou de rebentos é outro pedido
   [/^saladas?$/, 1, palavras('gourmet iberica iberico aromatica aromaticas exotica riva variada mista premium lolo e tango estacoes'), () => 'Salada'],
   [/^hamburguer(es)?$/, 1, palavras('de da do vazia bovino bovina vaca novilho carne angus classico contrafile'), cabeca(1)],
@@ -81,7 +83,7 @@ const DETALHE = [
 export function semDetalheNaLista(nome) {
   const toks = String(nome || '').trim().split(/\s+/); const t = toks.map(semAcento);
   for (const [quem, n, detalhe, geral] of DETALHE) {
-    const k = n || (t[0] === 'tablete' ? 3 : 1);
+    const k = n || (t[0] === 'tablete' || t[0] === 'pain' ? 3 : 1);
     if (quem.test(t.slice(0, k).join(' ')) && t.slice(k).every((w) => NUM.test(w) || detalhe.has(w))) return geral(toks);
   }
   return nome;

@@ -360,6 +360,8 @@ function Shell({ nome, onSair, pais }) {
   );
 }
 
+// a estrela dourada dos mais comprados (dono, 2026-12-24)
+const Estrela = () => <svg className="estrela" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5L2.5 9.5l6.6-.9z" /></svg>;
 // Visão "figuras": quadros com desenho e nome curto (Lista, talão). O desenho escolhe-se pelo nome COMPLETO.
 function Desenho({ nome, grupo }) {
   const [lado, corpo] = SVG[iconeDaLista(nome, grupo)];
@@ -773,7 +775,7 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
   const [sug, setSug] = useState([]);               // sugestões de autocomplete (genéricos primeiro)
   const sugTimer = useRef(null);
   const mrRef = useRef(null); const streamRef = useRef(null);
-  // MONTAR ("O que falta?"): o que deve estar acabando (cadência, zero LLM) + o que a casa mais compra, em quadros
+  // MONTAR ("O que falta?"): o que a casa compra com frequência, em quadros por seção; `sugCad` só diz a quantidade
   const [sugCad, setSugCad] = useState([]);         // [{nome, quantidade, urgencia, ...}]
   const [habituais, setHabituais] = useState([]);   // [{produto, vezes}] na forma geral, os mais comprados primeiro
   const [montando, setMontando] = useState(false);
@@ -1043,8 +1045,8 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
   const itemAberto = aberto != null && itens?.find((x) => x.id === aberto);
   // nas figuras não há títulos (um produto por corredor dava uma fila quase vazia), mas fica a ordem dos corredores
   const porSec = agruparSec(vistos), grupos = figuras && aVista.length ? [{ s: '', itens: porSec.flatMap((g) => g.itens) }] : porSec;
-  const quadros = useMemo(() => (noMercado || itens == null ? [] : gruposParaMontar({ sugestoes: sugCad, habituais, itens, jaEstavam: new Set([...jaEstavam].flatMap((id) => [id, idAtual(id)])), chave: (n) => nomeItem(String(n || '')).toLowerCase() })), [noMercado, sugCad, habituais, itens, jaEstavam]);
-  const nomesQ = useMemo(() => nomesDaLista([...new Map(quadros.flatMap((g) => g.produtos).map((q) => [q.chave, { id: q.chave, nome: q.nome }])).values()]), [quadros]);
+  const quadros = useMemo(() => (noMercado || itens == null ? { secoes: [], produtos: [] } : gruposParaMontar({ sugestoes: sugCad, habituais, itens, jaEstavam: new Set([...jaEstavam].flatMap((id) => [id, idAtual(id)])), chave: (n) => nomeItem(String(n || '')).toLowerCase() })), [noMercado, sugCad, habituais, itens, jaEstavam]);
+  const nomesQ = useMemo(() => nomesDaLista(quadros.produtos.map((q) => ({ id: q.chave, nome: q.nome }))), [quadros]);
   const fechar = noMercado || montando;
   const irAosProdutos = () => { if (produtosRef.current) rolo.current.scrollTo({ top: produtosRef.current.offsetTop - 74, behavior: 'smooth' }); }; // 74: por baixo da faixa
   useEffect(() => { // os produtos voltam a aparecer (fim da compra, "Juntar"): os que já estão na lista ficam de fora
@@ -1078,7 +1080,7 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
       <div className="scrollarea crescente" ref={rolo} onScroll={() => { if (!noMercado) setFaixa(verFaixa()); }}>
         {itens == null ? <p className="empty">…</p> : (<>
           {!noMercado && nFalta > 6 && <button className="montar-b" onClick={irAosProdutos}><Ico name="plus" size={22} stroke={2.8} /><span><b>{t('montar.abrir')}</b><small>{t('montar.abrirSub')}</small></span></button>}
-          {!aVista.length && (noMercado || apanhados.length > 0 ? <p className="empty">{t(noMercado ? 'mercado.tudoSub' : 'mercado.tudo')}</p> : <p className="aqui"><Ico name="list" size={26} stroke={2} />{t(quadros.length ? 'montar.aqui' : 'montar.vazio')}</p>)}
+          {!aVista.length && (noMercado || apanhados.length > 0 ? <p className="empty">{t(noMercado ? 'mercado.tudoSub' : 'mercado.tudo')}</p> : <p className="aqui"><Ico name="list" size={26} stroke={2} />{t(quadros.produtos.length ? 'montar.aqui' : 'montar.vazio')}</p>)}
           {aVista.length > 0 && (<div className={`folha ${figuras ? 'figs' : ''}`}>
             {grupos.map((g) => (
               <React.Fragment key={g.s}>
@@ -1107,16 +1109,14 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
             {!noMercado && <button className="cbtn cbtn-leaf fbt" onClick={() => setPainel('fim')}>{t('mercado.terminar')}</button>}
           </div>)}
         {!noMercado && (<div className="montar" ref={produtosRef}>
-          {quadros.map((g) => (
-            <React.Fragment key={g.id}>
-              <h3>{t(`montar.${g.id}`)}</h3>
-              {(g.secoes || [{ s: '', itens: g.produtos }]).map((sec) => (<React.Fragment key={sec.s}>{sec.s && <h4 style={{ color: corDaSecao(sec.itens[0].grupo) }}>{sec.s}</h4>}
+          {quadros.secoes.length > 0 && <><h3>{t('montar.mais')}</h3>{quadros.produtos.some((q) => q.estrela) && <p className="leg"><Estrela />{t('montar.estrela')}</p>}</>}
+          {quadros.secoes.map((sec) => (<React.Fragment key={sec.s}><h4 style={{ color: corDaSecao(sec.itens[0].grupo) }}>{sec.s}</h4>
               <div className="fqs">{sec.itens.map((q) => { const grupo = q.grupo, tem = q.ativos.length > 0 || q.noCarrinho, nome = nomesQ.get(q.chave); const b = (
                 <button key={q.chave} className={`fq fq-a ${tem ? 'vago' : 'nao'}`} style={{ '--c': corDaSecao(grupo) }} aria-pressed={tem} disabled={q.noCarrinho} onClick={(e) => tocarQuadro(q, e.currentTarget)}>
                   <Desenho nome={nomeTalao(q.nome)} grupo={grupo} /><b className={longa(nome)}>{nome}</b>
+                  {q.estrela && !tem && <span className="fq-es" role="img" aria-label={t('montar.estrela')}><Estrela /></span>}
                   <span className="fq-mk"><Ico name={tem ? 'check' : 'plus'} size={16} stroke={2.9} /></span>
                 </button>); return q.geral && q.ativos.length > 0 ? <div className="fqg" key={q.chave} style={{ '--c': corDaSecao(grupo) }}>{b}<button className="fqg-q" onClick={() => setQualGeral(q.geral)}>{t(`geral.qual.${q.geral}`)}</button></div> : b; })}</div></React.Fragment>))}
-            </React.Fragment>))}
         </div>)}
         </>)}
       </div>

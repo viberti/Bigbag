@@ -87,6 +87,16 @@ test('presunto é o cozido, o serrano é o cru, carne moída é a de porco; a de
   assert.equal(k('carne moída'), k('Carne Picada de Porco')); assert.notEqual(k('carne moída'), k('Carne Picada Bovina'));
   assert.equal(grupoGeral(nomeLista('Carne Picada Bovina')), 'carne');
 });
+test('a napolitana de chocolate é o pain au chocolat, no nome, na busca e ao riscar', async () => {
+  const { nomeLista } = await import('../src/normaliza/nomeLista.js');
+  const { chaveItemLista } = await import('../src/normaliza/categoria.js');
+  const { skusDoNome } = await import('../src/routes/lista.js');
+  for (const n of ['Napolitana de Chocolate', 'Napolitanas de Chocolate', 'Napolitana de Chocolate 35%', 'Pain au Chocolat']) assert.equal(nomeLista(n), 'Pain au Chocolat');
+  for (const n of ['Napolitana Mista', 'Pizza Napolitana', 'Croissant de Chocolate']) assert.equal(nomeLista(n), n);
+  assert.equal(chaveItemLista('Napolitana de Chocolate'), chaveItemLista('Pain au Chocolat'));
+  const skus = [{ id: 1, nome_canonico: 'Napolitanas de Chocolate', grupo: 'padaria' }, { id: 2, nome_canonico: 'Pain au Chocolat', grupo: 'padaria' }, { id: 3, nome_canonico: 'Chocolate Preto', grupo: 'doces' }];
+  assert.deepEqual(skusDoNome('Pain au Chocolat', skus).map((s) => s.id).sort(), [1, 2]);
+});
 test('as saladas de folhas são um pedido só; de frutas, russa e de rebentos ficam', async () => {
   const { nomeLista } = await import('../src/normaliza/nomeLista.js');
   for (const n of ['Salada Aromática', 'Saladas Aromáticas', 'SALADA GOURMET 200g', 'Salada Ibérica', 'Salada Lolo e Tango', 'Salada 4 Estações', 'Salada Premium']) assert.equal(nomeLista(n), 'Salada');
