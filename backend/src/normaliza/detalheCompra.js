@@ -79,4 +79,7 @@ const mesmaAve = (pedido, produto) => {
   const a = base(pedido), b = base(produto);
   return !AVE.test(a) || !FIAMBRE.test(b) || FIAMBRE.test(a);
 };
-export const mesmoPedido = (pedido, produto) => mesmaAve(pedido, produto) && mesmoCafe(pedido, produto) && mesmoPorte(pedido, produto) && mesmoCorte(pedido, produto);
+// Alho e cebola desidratados são tempero, não os frescos; o vinagre de limpeza não é o de cozinha (dono, 2026-12-24)
+const SECO = /^(?:alho|cebola)s?\b.*\b(?:desidratad[oa]s?|granulad[oa]s?|po|flocos)\b/;
+const mesmoTempero = (a, b) => { const [x, y] = [base(a), base(b)]; return SECO.test(x) === SECO.test(y) && /^vinagre\b.*\blimpeza/.test(x) === /^vinagre\b.*\blimpeza/.test(y); };
+export const mesmoPedido = (pedido, produto) => mesmoTempero(pedido, produto) && mesmaAve(pedido, produto) && mesmoCafe(pedido, produto) && mesmoPorte(pedido, produto) && mesmoCorte(pedido, produto);

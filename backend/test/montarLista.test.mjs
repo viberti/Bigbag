@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chaveItemLista, grupoNaLista } from '../src/normaliza/categoria.js';
 import { nomeItem } from '../../frontend/src/produtoDisplay.js';
-import { MAIS_COMPRADOS, SEMPRE, gruposParaMontar } from '../../frontend/src/v2/montarLista.js';
+import { MAIS_COMPRADOS, SEMPRE, gruposParaMontar, secaoDoQuadro } from '../../frontend/src/v2/montarLista.js';
 
 const chave = (n) => n.toLowerCase();
 const base = { sugestoes: [{ nome: 'Leite', quantidade: 6 }], habituais: [{ produto: 'Banana' }, { produto: 'leite' }, { produto: 'Café' }], chave };
@@ -57,7 +57,7 @@ test('os parentes ficam seguidos, a família mais comprada primeiro; tocar ou j�
   const [acougue, padaria, mercearia] = ver();
   assert.deepEqual(acougue, ['Carne', 'Peito de Frango', 'Lombinhos de Frango', 'Coxas de Frango', 'Presunto Extrafino', 'Peito de Peru']);
   assert.deepEqual(padaria, ['Pão de Forma', 'Pão de Bicos de Pato', 'Croissant']);
-  assert.deepEqual(mercearia, ['Café', 'Café em Cápsulas', 'Café Descafeinado', 'Atum', 'Palmito']);
+  assert.deepEqual(mercearia.filter((n) => !SEMPRE.includes(n)), ['Café', 'Café em Cápsulas', 'Café Descafeinado', 'Atum', 'Palmito']);
   const itens = [{ id: 1, nome: 'Peito de Frango', estado: 'ativo' }];
   assert.deepEqual(ver({ itens })[0], acougue);
   assert.deepEqual(ver({ itens, jaEstavam: new Set([1]) })[0], acougue.filter((n) => n !== 'Peito de Frango'));
@@ -67,7 +67,7 @@ test('drágeas, cerveja e pouch nunca aparecem nos quadros', () => {
   assert.ok(nomes(g).includes('Chocolate') && !nomes(g).some((n) => /dr|cerv|pouch/i.test(n)));
 });
 test('casa e higiene: sempre à vista, na sua seção, sem repetir o que já se mostra com o mesmo nome', () => {
-  const todos = SEMPRE.filter((n) => !['Vinho', 'Água das Pedras', 'Biscoito de Cachorro', 'Saquinho'].includes(n));
+  const todos = SEMPRE.filter((n) => secaoDoQuadro(n) === 'higiene');
   assert.deepEqual(deCasa(gruposParaMontar(base)).sort(), [...todos].sort());
   const cs = deCasa(gruposParaMontar({ chave, habituais: [{ produto: 'Creme de Limpeza com Limão' }, { produto: 'Rolo de Cozinha' }] }));
   assert.equal(cs.length, todos.length); assert.ok(!cs.includes('Creme de Limpeza') && !cs.includes('Papel Toalha'));
@@ -79,6 +79,15 @@ test('os de casa são riscados pelo talão certo', async () => {
     ['Água Sanitária', 'Lixívia Tradicional', 'Água'], ['Papel Toalha', 'Rolo de Cozinha Compacto', 'Papel Higiênico 3 Folhas'], ['Fio Dental', 'Fio Dentário', 'Escova de Dentes'], ['Papel Alumínio', 'Papel de Alumínio', 'Papel Vegetal'],
     ['Papel para Assar', 'Papel Vegetal', 'Papel de Alumínio'], ['Saquinho', 'Sacos Higiénicos para Cães', 'Saco Lixo'], ['Biscoito de Cachorro', 'Mini Stick Dental', 'Bolacha Maria'], ['Biscoito de Cachorro', 'Snacks Dentários para Cães Adultos', 'Fio Dentário']])
     assert.deepEqual([casaNomeLista(a, [sim]), casaNomeLista(a, [nao])], [true, false], a);
+});
+test('temperos e molhos: sempre à vista na mercearia, seguidos; os secos não riscam os frescos', async () => {
+  const { casaNomeLista } = await import('../src/ingest/reconciliarLista.js');
+  const { secoes } = gruposParaMontar({ chave: (n) => chaveItemLista(nomeItem(n)), habituais: [{ produto: 'Sal de Mesa', vezes: 3 }, { produto: 'Damasco Seco', vezes: 2 }] });
+  assert.deepEqual(secoes.find((s) => s.s === 'Mercearia').itens.map((q) => q.nome), ['Sal de Mesa', 'Pimenta', 'Cominho', 'Alho Desidratado', 'Cebola Desidratada', 'Noz-moscada', 'Páprica', 'Canela', 'Cúrcuma',
+    'Orégano', 'Louro', 'Tomilho', 'Damasco Seco', 'Azeite', 'Vinagre', 'Ketchup', 'Mostarda', 'Maionese', 'Molho de Soja']);
+  for (const [pedido, sim, nao] of [['Alho Desidratado', 'Alho Granulado', 'Alho Seco'], ['Cebola Desidratada', 'Cebola em Pó', 'Cebola'], ['Alho', 'Alho Seco', 'Alho Granulado'], ['Cebola', 'Cebola Roxa', 'Cebola em Pó'],
+    ['Vinagre', 'Vinagre Balsâmico', 'Vinagre de Limpeza'], ['Vinagre de Limpeza', 'Vinagre de Limpeza com Limão', 'Vinagre de Sidra'], ['Cúrcuma', 'Açafrão da Índia', 'Canela'], ['Pimenta', 'Pimenta Preta Moída', 'Pimento Vermelho'],
+    ['Presunto', 'Presunto Extrafino', 'Presunto Serrano Reserva']]) assert.deepEqual([casaNomeLista(pedido, [sim]), casaNomeLista(pedido, [nao])], [true, false], pedido);
 });
 test('Pet: seção própria, sem repetir o que os talões já trazem com outro nome', () => {
   const pet = (habituais) => gruposParaMontar({ chave: (n) => chaveItemLista(nomeItem(n)), habituais }).secoes.find((s) => s.s === 'Pet').itens.map((q) => nomeItem(q.nome));

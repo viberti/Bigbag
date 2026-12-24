@@ -64,6 +64,7 @@ const REGRAS = [
 export const FRUTAS_DE_GELEIA = 'figo|figos|alperce|damasco|pessego|morango|morangos|framboesa|framboesas|mirtilo|mirtilos|arandos|amora|amoras|cereja|cerejas|laranja|ameixa|frutos|4 frutos|frutos vermelhos|frutos silvestres'.split('|');
 // Só para PROCURAR (o que se escreve em PT-BR de outra maneira).
 const SO_PROCURA = [['sabao para roupa|sabao de roupa|detergente para roupa|detergente roupa', 'sabao roupa'], ['detergente em pastilhas', 'pastilhas'], ['amaciador de cabelo', 'condicionador'], ['limpa vidros|limpa vidro', 'limpador de vidros'], ['papel aluminio', 'papel de aluminio'], ['esponja', 'esfregao esponja', /^esponjas?$/],
+  ['presunto extrafino', 'fiambre extrafino'], ['alho desidratado|alho em po', 'alho granulado'], ['cebola desidratada|cebola em po', 'cebola granulada'], ['curcuma', 'acafrao da india'],
   ['papel para assar|papel para forno|papel de forno|papel manteiga', 'papel vegetal'],
   ['saquinho', 'sacos higienicos para caes', /^saquinhos?$/], ['saquinhos', 'sacos higienicos para caes', /^saquinhos?$/], ['mini stick dental|snacks dentarios para caes', 'biscoito de cachorro'],
   ['pastilhas para louca|pastilhas para maquina de louca|capsulas maquina loica', 'pastilhas maquina loica'],
