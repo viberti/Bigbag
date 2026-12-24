@@ -11,7 +11,7 @@ import { escolherVisao, useVisao } from './visao.js';
 import { criarNavegacao } from './navegacao.js';
 import { definirNavegacao, useVoltarFecha } from './voltarFecha.js';
 import { createPortal } from 'react-dom';
-import { norm as normCat, singularizar, grupoDeNome, seccaoLista } from '../../../backend/src/normaliza/categoria.js';
+import { norm as normCat, singularizar, grupoDeNome, seccaoLista, chaveItemLista } from '../../../backend/src/normaliza/categoria.js';
 import { parseDia } from '../../../backend/src/normaliza/dia.js';
 import {
   verificarSessao, setAuth, clearAuth,
@@ -1045,7 +1045,7 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
   const itemAberto = aberto != null && itens?.find((x) => x.id === aberto);
   // nas figuras não há títulos (um produto por corredor dava uma fila quase vazia), mas fica a ordem dos corredores
   const porSec = agruparSec(vistos), grupos = figuras && aVista.length ? [{ s: '', itens: porSec.flatMap((g) => g.itens) }] : porSec;
-  const quadros = useMemo(() => (noMercado || itens == null ? { secoes: [], produtos: [] } : gruposParaMontar({ sugestoes: sugCad, habituais, itens, jaEstavam: new Set([...jaEstavam].flatMap((id) => [id, idAtual(id)])), chave: (n) => nomeItem(String(n || '')).toLowerCase() })), [noMercado, sugCad, habituais, itens, jaEstavam]);
+  const quadros = useMemo(() => (noMercado || itens == null ? { secoes: [], produtos: [] } : gruposParaMontar({ sugestoes: sugCad, habituais, itens, jaEstavam: new Set([...jaEstavam].flatMap((id) => [id, idAtual(id)])), chave: (n) => chaveItemLista(nomeItem(String(n || ''))) })), [noMercado, sugCad, habituais, itens, jaEstavam]);
   const nomesQ = useMemo(() => nomesDaLista(quadros.produtos.map((q) => ({ id: q.chave, nome: q.nome }))), [quadros]);
   const fechar = noMercado || montando;
   const irAosProdutos = () => { if (produtosRef.current) rolo.current.scrollTo({ top: produtosRef.current.offsetTop - 74, behavior: 'smooth' }); }; // 74: por baixo da faixa

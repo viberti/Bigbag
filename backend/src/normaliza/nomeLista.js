@@ -52,9 +52,9 @@ const DETALHE = [
   [/^papel higienico$/, 2, palavras('folhas folha decorado acolchoado compacto'), (t) => t.slice(0, 2).join(' ')],
   [/^guardanapos?$/, 1, palavras('folhas folha de papel brancos branco'), () => 'Guardanapos'],
   [/^(tablete de )?chocolates?$/, 0, palavras('preto negro extra arriba equador cacau com de e sal marinho flor caramelo avelas mousse ao leite tablete'), () => 'Chocolate'],
-  // requeijão de ovelha, cabra ou mistura, skyr natural: pede-se só "requeijão" e "skyr" (dono, 2026-12-20)
+  // requeijão de ovelha, cabra ou mistura, skyr natural ou de sabor: pede-se só "requeijão" e "skyr" (dono, 2026-12-20 e 24)
   [/^requeij(ao|oes)$/, 1, palavras('de do da e com ovelha cabra vaca mistura serrano serra estrela dop tradicional fresco'), () => 'Requeijão'],
-  [/^skyr$/, 1, palavras('natural'), () => 'Skyr'],
+  [/^(?:iogurtes? )?skyr$/, 0, palavras('natural de com e sabor fruta frutas morango mirtilo mirtilos framboesa coco ananas abacaxi pessego maracuja pessego-maracuja manga banana cereja baunilha limao vermelhos frutos'), () => 'Skyr'],
   [/^cafe$/, 1, palavras('moido intenso fortissimo fortissim platinum forte normal gold brasil colombia do torrado braseado ristretto soluvel instantaneo descafeinado em capsulas capsula'),
     (t) => { const c = tipoCafe(t.join(' ')); return `Café${c.includes('soluvel') ? ' Solúvel' : ''}${c.includes('descafeinado') ? ' Descafeinado' : ''}${c.includes('capsulas') ? ' em Cápsulas' : ''}`; }],
   // Pedidos em que a casa diz só o nome curto (dono, 2026-12-22: "hambúrguer da vazia deve ser só hambúrguer"). Fica o que muda
@@ -63,6 +63,12 @@ const DETALHE = [
   [/^leites?$/, 1, palavras('uht magro m/gordo m/magro meio gordo meio-gordo desnatado semidesnatado inteiro integral fresco pasteurizado de vaca'), () => 'Leite'],
   // croissant de manteiga, brioche ou folhado é o croissant de sempre (dono, 2026-12-23); com chocolate, integral ou mini é outro pedido
   [/^croissants?$/, 1, palavras('de com manteiga simples frances brioche folhado folhados pequeno pequenos industrializado'), () => 'Croissant'],
+  // muçarela fatiada, light ou magra é a muçarela (dono, 2026-12-24); de búfala, ralada, mini ou para pizza é outro pedido
+  [/^(?:queijo )?(?:mozz?arell?a|mucarela|mussarela)$/, 0, palavras('fatiada fatiado fatias em light ligeira ligeiro magra magro'), () => 'Queijo Mozzarella'],
+  // arroz, sem mais, é o basmati (dono, 2026-12-24); o agulha/longo comum também é "arroz"; thai, integral, de risoto ou de sushi é outro pedido
+  [/^arroz$/, 1, palavras('basmati agulha longo comum branco extra'), () => 'Arroz'],
+  // feijão preto cozido é feijão preto, e o mesmo para os outros (dono, 2026-12-24)
+  [/^feijao (?!com|de|em|e)\w+$/, 2, palavras('cozido em lata frasco'), cabeca(2)],
   // a napolitana de chocolate é o pain au chocolat (dono, 2026-12-24)
   [/^(?:napolitanas?|pain au chocolat)$/, 0, palavras('de com chocolate choco'), () => 'Pain au Chocolat'],
   // a mistura de folhas (aromática, gourmet, ibérica…) escolhe-se na loja: é "salada" (dono, 2026-12-24); de frutas, russa ou de rebentos é outro pedido
@@ -83,7 +89,7 @@ const DETALHE = [
 export function semDetalheNaLista(nome) {
   const toks = String(nome || '').trim().split(/\s+/); const t = toks.map(semAcento);
   for (const [quem, n, detalhe, geral] of DETALHE) {
-    const k = n || (t[0] === 'tablete' || t[0] === 'pain' ? 3 : 1);
+    const k = n || (t[0] === 'tablete' || t[0] === 'pain' ? 3 : /^(?:iogurtes?|queijo)$/.test(t[0]) ? 2 : 1);
     if (quem.test(t.slice(0, k).join(' ')) && t.slice(k).every((w) => NUM.test(w) || detalhe.has(w))) return geral(toks);
   }
   return nome;
@@ -92,7 +98,7 @@ export function semDetalheNaLista(nome) {
 // natural; leite = o que mais se leva): o preço é o desse produto, não o da variante mais barata (dono, 2026-12-20).
 // aqui em casa "queijo", sem mais, é o gouda (dono, 2026-12-23), como "carne" é a bovina
 export const oQueProcura = (nome) => (/^queijos?$/i.test(String(nome || '').trim()) ? 'Queijo Gouda' : nome);
-export const pedeHabitual = (nome) => /^(requeij(ao|oes)|skyr|leite|queijo|salada|hamburguer(es)?|pao de forma|peito de frango|fiambre|presunto|presunto cozido|carne (picada|moida)|azeite|mel)$/.test(semAcento(String(nome || '').trim()));
+export const pedeHabitual = (nome) => /^(requeij(ao|oes)|skyr|leite|queijo|salada|arroz|feijao preto|hamburguer(es)?|pao de forma|peito de frango|fiambre|presunto|presunto cozido|carne (picada|moida)|azeite|mel)$/.test(semAcento(String(nome || '').trim()));
 // O nome como se MOSTRA na lista. O guardado fica inteiro (é com ele que se acha o preço); quem compara itens da lista usa este.
 // Além do detalhe, sai o que só repete ou só localiza (dono, 2026-12-22: "simplifica os nomes"): o tipo antes do nome próprio
 // ("Queijo Gouda" → "Gouda"), "sem pele", a região, e a gama em coisas que se pedem sempre do mesmo jeito (pasta de dentes…).
@@ -198,7 +204,10 @@ export function nomeQuadro(nome) {
 // "sem lactose", "light", "congelado" ficam. SÓ para mostrar; quem compara itens usa `nomeLista`. Revisão: dono, 2026-12-22.
 const GAMA_LISTA = new Set(`natural naturais tradicional tradicionais inteiro inteira compacto pasteurizada pasteurizado liquida liquido original classico classica
   premium extra regular sortidos sortidas industrializado selecionado selecao finos`.split(/\s+/));
+// o iogurte grego de sempre é, em casa, "o Oikos" (dono, 2026-12-24); no talão fica "Iogurte Grego", porque às vezes é de outra marca
+const OIKOS = /^iogurte (?:grego|oikos)$/;
 export function nomeNaLista(nome) {
+  if (OIKOS.test(semAcento(nomeLista(nome)))) return 'Iogurte Oikos';
   const base = leiteCom(nomeLista(nome)), curto = pedidoNaLista(base); if (curto !== base) return curto;
   let s = base; const b = () => semAcento(s);
   const pre = PREFIXO.exec(b()); if (pre && !/ moido$/.test(b())) s = s.slice(pre[0].length);

@@ -39,7 +39,7 @@ test('na lista o pedido é um só; outro produto fica', () => {
     ['Requeijão de Ovelha', 'Requeijão'], ['Requeijão de Ovelha e Cabra', 'Requeijão'], ['Requeijão Serra da Estrela DOP', 'Requeijão'], ['Skyr Natural', 'Skyr'],
     ['Café Descafeinado Ristretto em Cápsulas', 'Café Descafeinado em Cápsulas']])
     assert.equal(semDetalheNaLista(a), b);
-  for (const n of ['Café em Cápsulas', 'Café Descafeinado', 'Café Solúvel Descafeinado', 'Chocolate Culinário 70%', 'Chocolate Fundir Negro', 'Ovo Líquido', 'Papel de Alumínio', 'Massa com Ovo', 'Ovos', 'Skyr com Fruta', 'Requeijão Light', 'Queijo de Ovelha'])
+  for (const n of ['Café em Cápsulas', 'Café Descafeinado', 'Café Solúvel Descafeinado', 'Chocolate Culinário 70%', 'Chocolate Fundir Negro', 'Ovo Líquido', 'Papel de Alumínio', 'Massa com Ovo', 'Ovos', 'Requeijão Light', 'Queijo de Ovelha'])
     assert.equal(semDetalheNaLista(n), n);
   assert.deepEqual(['Requeijão', 'skyr', 'Requeijão de Cabra', 'Ovos'].map(pedeHabitual), [true, true, false, false]);
 });
