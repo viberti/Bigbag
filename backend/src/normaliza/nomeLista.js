@@ -117,6 +117,7 @@ const PETISCO_CAO = /^(?:mini )?(?:sticks?|snacks?|palitos?) denta(?:l|is|rios?)
 function encurtar(nome) {
   if (PETISCO_CAO.test(semAcento(nome))) return 'Biscoito de Cachorro';
   if (/^sacos? higienicos?(?: para (?:caes|cao|cachorros?))?$/.test(semAcento(nome))) return 'Saquinho'; // o saco do cachorro (dono, 2026-12-24)
+  if (/^papel vegetal\b/.test(semAcento(nome))) return 'Papel para Assar'; // dono, 2026-12-24
   if (LEGAL_IOGURTE.test(semAcento(nome))) return 'Iogurte';
   let s = nome; const b = () => semAcento(s); // semAcento não muda o comprimento de texto já composto (NFC)
   for (const re of REPETE) { const m = re.exec(b()); if (m) s = s.slice(m[0].length); }
@@ -217,7 +218,7 @@ export function nomeNaLista(nome) {
   let s = base; const b = () => semAcento(s);
   const pre = PREFIXO.exec(b()); if (pre && !/ moido$/.test(b())) s = s.slice(pre[0].length);
   s = s.replace(/ UHT\b/, '').replace(/ \+ .*$/, '').replace(/ do campo$/i, '');
-  for (const re of [/ para (?:barrar|cozinhar|culinaria|bater|assar|cozer)\b.*$/, /(?<=^\S+ \S+.*) com .*$/, /(?<=^\S+ de \S+.*) e .*$/]) { const m = re.exec(b()); if (m && !/ sem /.test(m[0]) && !/^chocolate para/.test(b())) s = s.slice(0, m.index); }
+  for (const re of [/ para (?:barrar|cozinhar|culinaria|bater|assar|cozer)\b.*$/, /(?<=^\S+ \S+.*) com .*$/, /(?<=^\S+ de \S+.*) e .*$/]) { const m = re.exec(b()); if (m && !/ sem /.test(m[0]) && !/^(chocolate|papel) para/.test(b())) s = s.slice(0, m.index); }
   const toks = s.split(' ');
   while (toks.length > 1 && !/^(sabao|sabonete|detergente|ovos?|leite)$/.test(semAcento(toks[0])) && semAcento(toks.at(-2)) !== 'ao' && GAMA_LISTA.has(semAcento(toks.at(-1)))) toks.pop();
   s = nomeLista(toks.join(' ')) || base;

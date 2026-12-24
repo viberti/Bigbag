@@ -144,6 +144,9 @@ test('doce de fruta é geleia; doce de leite e marmelada ficam', async () => {
   assert.deepEqual(skusDoNome('Geleia', skus).map((s) => s.id).sort(), ['Doce de Figo', 'Doce de Pêssego']);
   assert.ok(casaNomeLista('Geleia', ['Doce de Figo']) && !casaNomeLista('Geleia', ['Doce de Leite']));
 });
+test('papel vegetal é o papel para assar', () => {
+  assert.deepEqual(['Papel Vegetal', 'Papel para Assar', 'Papel para forno'].map(nomeNaLista), ['Papel para Assar', 'Papel para Assar', 'Papel para forno']);
+});
 test('as saladas de folhas são um pedido só; de frutas, russa e de rebentos ficam', async () => {
   const { nomeLista } = await import('../src/normaliza/nomeLista.js');
   for (const n of ['Salada Aromática', 'Saladas Aromáticas', 'SALADA GOURMET 200g', 'Salada Ibérica', 'Salada Lolo e Tango', 'Salada 4 Estações', 'Salada Premium']) assert.equal(nomeLista(n), 'Salada');

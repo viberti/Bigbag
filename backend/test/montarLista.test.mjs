@@ -51,13 +51,24 @@ test('vinho e água das Pedras aparecem sempre em Bebidas, uma vez só e sem est
   assert.deepEqual(beb([{ produto: 'Sal', vezes: 2 }]), [['Vinho', false], ['Água das Pedras', false]]);
   assert.deepEqual(beb([{ produto: 'Vinho', vezes: 5 }]), [['Vinho', true], ['Água das Pedras', false]]);
 });
-test('drágeas nunca aparecem nos quadros', () => {
-  const g = gruposParaMontar({ chave, habituais: [{ produto: 'Drágeas com Cobertura de Chocolate', vezes: 9 }, { produto: 'Drageias com Cobertura de Chocolate', vezes: 9 }, { produto: 'Chocolate', vezes: 5 }] });
-  assert.ok(nomes(g).includes('Chocolate') && !nomes(g).some((n) => /dr/i.test(n)));
+test('os parentes ficam seguidos, a família mais comprada primeiro; tocar ou já ter na lista não muda a ordem', () => {
+  const habituais = ['Café', 'Peito de Frango', 'Atum', 'Presunto Extrafino', 'Lombinhos de Frango', 'Café em Cápsulas', 'Peito de Peru', 'Pão de Forma', 'Croissant', 'Coxas de Frango', 'Pão de Bicos de Pato', 'Café Descafeinado', 'Palmito'].map((produto, i) => ({ produto, vezes: 20 - i }));
+  const ver = (x) => gruposParaMontar({ chave, habituais, ...x }).secoes.filter((s) => ['Açougue e frios', 'Padaria', 'Mercearia'].includes(s.s)).map((s) => s.itens.map((q) => q.nome));
+  const [acougue, padaria, mercearia] = ver();
+  assert.deepEqual(acougue, ['Carne', 'Peito de Frango', 'Lombinhos de Frango', 'Coxas de Frango', 'Presunto Extrafino', 'Peito de Peru']);
+  assert.deepEqual(padaria, ['Pão de Forma', 'Pão de Bicos de Pato', 'Croissant']);
+  assert.deepEqual(mercearia, ['Café', 'Café em Cápsulas', 'Café Descafeinado', 'Atum', 'Palmito']);
+  const itens = [{ id: 1, nome: 'Peito de Frango', estado: 'ativo' }];
+  assert.deepEqual(ver({ itens })[0], acougue);
+  assert.deepEqual(ver({ itens, jaEstavam: new Set([1]) })[0], acougue.filter((n) => n !== 'Peito de Frango'));
+});
+test('drágeas, cerveja e pouch nunca aparecem nos quadros', () => {
+  const g = gruposParaMontar({ chave, habituais: [{ produto: 'Drágeas com Cobertura de Chocolate', vezes: 9 }, { produto: 'Drageias com Cobertura de Chocolate', vezes: 9 }, { produto: 'Cerveja', vezes: 9 }, { produto: 'Pouch Proteico', vezes: 9 }, { produto: 'Chocolate', vezes: 5 }] });
+  assert.ok(nomes(g).includes('Chocolate') && !nomes(g).some((n) => /dr|cerv|pouch/i.test(n)));
 });
 test('casa e higiene: sempre à vista, na sua seção, sem repetir o que já se mostra com o mesmo nome', () => {
   const todos = SEMPRE.filter((n) => !['Vinho', 'Água das Pedras', 'Biscoito de Cachorro', 'Saquinho'].includes(n));
-  assert.deepEqual(deCasa(gruposParaMontar(base)), todos);
+  assert.deepEqual(deCasa(gruposParaMontar(base)).sort(), [...todos].sort());
   const cs = deCasa(gruposParaMontar({ chave, habituais: [{ produto: 'Creme de Limpeza com Limão' }, { produto: 'Rolo de Cozinha' }] }));
   assert.equal(cs.length, todos.length); assert.ok(!cs.includes('Creme de Limpeza') && !cs.includes('Papel Toalha'));
 });
@@ -66,7 +77,7 @@ test('os de casa são riscados pelo talão certo', async () => {
   for (const [a, sim, nao] of [['Amaciante', 'Amaciador Roupa Concentrado', 'Amaciador de Cabelo'], ['Condicionador', 'Amaciador de Cabelo Penteia Fácil', 'Amaciador Azul'], ['Detergente', 'Detergente da Loiça Concentrado', 'Detergente Roupa Frescura'],
     ['Sabão para Roupa', 'Detergente para Roupa Branca e Cor', 'Detergente da Loiça Concentrado'], ['Pastilhas para Máquina de Louça', 'Cápsulas Máquina Loiça', 'Detergente da Loiça Concentrado'], ['Limpa Vidros', 'Limpador de Vidros Multiusos', 'Limpador Multiuso com Bicarbonato'],
     ['Água Sanitária', 'Lixívia Tradicional', 'Água'], ['Papel Toalha', 'Rolo de Cozinha Compacto', 'Papel Higiênico 3 Folhas'], ['Fio Dental', 'Fio Dentário', 'Escova de Dentes'], ['Papel Alumínio', 'Papel de Alumínio', 'Papel Vegetal'],
-    ['Saquinho', 'Sacos Higiénicos para Cães', 'Saco Lixo'], ['Biscoito de Cachorro', 'Mini Stick Dental', 'Bolacha Maria'], ['Biscoito de Cachorro', 'Snacks Dentários para Cães Adultos', 'Fio Dentário']])
+    ['Papel para Assar', 'Papel Vegetal', 'Papel de Alumínio'], ['Saquinho', 'Sacos Higiénicos para Cães', 'Saco Lixo'], ['Biscoito de Cachorro', 'Mini Stick Dental', 'Bolacha Maria'], ['Biscoito de Cachorro', 'Snacks Dentários para Cães Adultos', 'Fio Dentário']])
     assert.deepEqual([casaNomeLista(a, [sim]), casaNomeLista(a, [nao])], [true, false], a);
 });
 test('Pet: seção própria, sem repetir o que os talões já trazem com outro nome', () => {

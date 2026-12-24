@@ -19,17 +19,39 @@ export function secaoDoQuadro(nome) {
   const n = normAlfa(nome); return SECAO_DO_NOME.find(([, re]) => re.test(n))?.[0] || s;
 }
 
+// PARENTES (dono, 2026-12-24): dentro da seção, os produtos do mesmo tipo ficam seguidos (café, café em cápsulas, descafeinado; peito, lombinhos e
+// coxas de frango). A família mais comprada vem primeiro, e nela o mais comprado. Lê-se no nome curto em PT-BR; a primeira linha que casar decide,
+// e quem não está na tabela junta-se pela 1.ª palavra (batata, batata doce). Tabela de juízo humano. Revisão: dono, 2026-12-24.
+const PARENTES = [
+  ['fruta', /^(frutas?|bananas?)\b/], ['folhas', /^(saladas?|rucula|alfaces?|espinafres?|agri(ao|oes))\b/], ['couves', /^(brocolis|couves?|repolhos?)\b/],
+  ['pao', /^(pao|paes)\b/], ['frango', /\bfrango\b/], ['peru', /\b(peru|pato)\b/], ['carne', /^(carnes?|hamburguer(es)?|almondegas?)\b/], ['porco', /\bporco\b/], ['frios', /^(presunto|mortadela|salame|bacon|salsichas?|linguicas?)\b/],
+  ['queijo', /^(mini )?(queijos?|mussarela|parmesao|cottage|burrata|requeijao|ricota|mascarpone)\b/], ['iogurte', /^(iogurtes?|skyr|kefir)\b/], ['lacteo', /^(leites?(?! de coco)|achocolatado)\b/],
+  ['folhado', /^(mini )?(croissants?|pain au chocolat|folhados?|brioches?)\b/], ['massafina', /^(tortilhas?|wraps?|pinsas?|tacos?|pizzas?)\b/],
+  ['cafe', /^cafes?\b/], ['frutoseco', /\b(sec[oa]s?|desidratad[oa]s?|tamaras?|noz(es)?|castanhas?|caju|amendoas?|avelas?|pistaches?|passas?|amendoim)\b/],
+  ['graos', /^(feijao|grao de bico|lentilhas?|ervilhas?)\b/], ['arroz', /^arroz\b/], ['massa', /^(massas?|spaghetti|espaguete|penne|fusilli|tagliatelle|lasanha|gnocchi|macarrao)\b/],
+  ['conserva', /^(atum|sardinhas?|cavala|palmito|passata|azeitonas?|milho|polpa de tomate)\b/], ['cereais', /^(cereais|muesli|granola|aveia|chia|linhaca)\b/], ['tempero', /^(sal|oleo|azeite|vinagre(?! de limpeza)|pimenta|canela|acucar|farinha)\b/],
+  ['geleia', /^(geleia|marmelada|goiabada|mel|doce de)\b/], ['bolacha', /^(bolachas?|cookies?|biscoitos?)\b/], ['chocolate', /^(chocolates?|bombo(m|ns))\b/],
+  ['papel', /^(papel (higienico|toalha)|guardanapos?|lencos?)\b/], ['roupa', /\broupa\b|^amaciante\b/], ['louca', /^(detergente|pastilhas?|abrilhantador|esponjas?)\b/],
+  ['dentes', /\b(dentes?|dental|interdental)\b/], ['cabelo', /^(xampu|condicionador)\b/], ['banho', /^(sabonetes?|gel de banho|desodorante|cotonetes?|discos de algodao)\b/],
+  ['cozinha', /^(sacos?|papel|filme)\b/], ['limpeza', /^(agua sanitaria|limpa|limpador|creme de limpeza|vinagre de limpeza|gel sanitario)\b/],
+];
+const curto = (n) => nomeBr(nomeNaLista(n)).toLowerCase();
+export function parente(nome) {
+  const n = normAlfa(curto(grupoGeral(nome) ? NOME_GERAL[grupoGeral(nome)] : nome));
+  return PARENTES.find(([, re]) => re.test(n))?.[0] || n.split(' ')[0].replace(/s$/, '');
+}
+
 // → { secoes: [{ s, itens }], produtos }. Uma coisa só (dono, 2026-12-24): já não há "deve estar acabando" à parte. Os MAIS_COMPRADOS levam
 // a estrela (`estrela`); as sugestões só dizem quantos se levam de cada vez (6 leites).
 // Sempre à mão, mesmo comprados só de vez em quando (dono, 2026-12-24).
 // Casa e higiene duram meses: pela frequência nunca apareciam. São os que a casa já comprou.
 export const SEMPRE = ['Vinho', 'Água das Pedras',
   'Papel Higiênico', 'Papel Toalha', 'Guardanapos', 'Detergente', 'Pastilhas para Máquina de Louça', 'Abrilhantador', 'Sabão para Roupa', 'Amaciante', 'Água Sanitária', 'Limpa Vidros',
-  'Limpador Multiuso', 'Creme de Limpeza', 'Gel Sanitário', 'Vinagre de Limpeza', 'Esponja', 'Saco de Lixo', 'Papel Alumínio', 'Filme Plástico',
+  'Limpador Multiuso', 'Creme de Limpeza', 'Gel Sanitário', 'Vinagre de Limpeza', 'Esponja', 'Saco de Lixo', 'Papel Alumínio', 'Papel para Assar', 'Filme Plástico',
   'Sabonete', 'Gel de Banho', 'Xampu', 'Condicionador', 'Pasta de Dentes', 'Escova de Dentes', 'Fio Dental', 'Desodorante', 'Cotonetes',
   'Biscoito de Cachorro', 'Saquinho'];
 // Nunca nos quadros, por mais que se comprem (dono, 2026-12-24); escrevendo, vão para a lista como tudo.
-const FORA = /\bdragei?as?\b/;
+const FORA = /\bdragei?as?\b|^cervejas?\b|^pouch\b/;
 export const MAIS_COMPRADOS = 15; // revisão: dono, 2026-12-24
 export function gruposParaMontar({ sugestoes = [], habituais = [], itens = [], jaEstavam = new Set(), chave: chaveDe }) {
   if (!habituais.length) return { secoes: [], produtos: [] };
@@ -52,12 +74,15 @@ export function gruposParaMontar({ sugestoes = [], habituais = [], itens = [], j
     if (geral) return { chave: k, geral, estrela, grupo: secaoGeral(geral), nome: NOME_GERAL[geral], quantidade: 1, ativos: seus.filter((x) => x.estado !== 'carrinho'), noCarrinho: seus.length > 0 && seus.every((x) => x.estado === 'carrinho' && pedidoGeral(x.nome)) };
     return { chave: k, nome, estrela, grupo: secaoDoQuadro(nome), quantidade: quantos.get(k) || 1, ativos: seus.filter((x) => x.estado !== 'carrinho'), noCarrinho: seus.some((x) => x.estado === 'carrinho') };
   };
-  const quadros = [...habituais, ...Object.values(NOME_GERAL).map((produto) => ({ produto }))]
-    .sort((a, b) => !!grupoGeral(b.produto) - !!grupoGeral(a.produto)).map((h) => quadro(h.produto)).filter(Boolean).slice(0, MAX_HABITUAIS);
+  const nomes = [...habituais, ...Object.values(NOME_GERAL).map((produto) => ({ produto }))]
+    .sort((a, b) => !!grupoGeral(b.produto) - !!grupoGeral(a.produto)).map((h) => h.produto);
+  const quadros = nomes.map(quadro).filter(Boolean).slice(0, MAX_HABITUAIS);
   // "Creme de Limpeza com Limão" já se mostra como "Creme de Limpeza": não se repete
-  const curto = (n) => nomeBr(nomeNaLista(n)).toLowerCase();
   const jaHa = new Set([...habituais.map((h) => h.produto), ...itens.filter((x) => jaEstavam.has(x.id)).map((x) => x.nome)].map(curto));
   quadros.push(...SEMPRE.filter((n) => vistos.has(chave(n)) || !jaHa.has(curto(n))).map(quadro).filter(Boolean));
-  const secoes = agruparSec(quadros);
+  // a ordem das famílias sai de todos os nomes, também dos que já estão na lista: tocar ou tirar um não muda os outros de sítio
+  const ordem = new Map(); for (const n of [...nomes, ...SEMPRE]) { const p = parente(n); if (!ordem.has(p)) ordem.set(p, ordem.size); }
+  const lugar = new Map(quadros.map((q) => [q, ordem.get(parente(q.nome))]));
+  const secoes = agruparSec(quadros.sort((a, b) => lugar.get(a) - lugar.get(b)));
   return { secoes, produtos: secoes.flatMap((s) => s.itens) };
 }

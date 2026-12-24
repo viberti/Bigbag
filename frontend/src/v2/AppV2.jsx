@@ -1109,7 +1109,6 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
             {!noMercado && <button className="cbtn cbtn-leaf fbt" onClick={() => setPainel('fim')}>{t('mercado.terminar')}</button>}
           </div>)}
         {!noMercado && (<div className="montar" ref={produtosRef}>
-          {quadros.secoes.length > 0 && <><h3>{t('montar.mais')}</h3>{quadros.produtos.some((q) => q.estrela) && <p className="leg"><Estrela />{t('montar.estrela')}</p>}</>}
           {quadros.secoes.map((sec) => (<React.Fragment key={sec.s}><h4 style={{ color: corDaSecao(sec.itens[0].grupo) }}>{sec.s}</h4>
               <div className="fqs">{sec.itens.map((q) => { const grupo = q.grupo, tem = q.ativos.length > 0 || q.noCarrinho, nome = nomesQ.get(q.chave); const b = (
                 <button key={q.chave} className={`fq fq-a ${tem ? 'vago' : 'nao'}`} style={{ '--c': corDaSecao(grupo) }} aria-pressed={tem} disabled={q.noCarrinho} onClick={(e) => tocarQuadro(q, e.currentTarget)}>
