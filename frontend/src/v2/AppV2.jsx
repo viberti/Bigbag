@@ -679,7 +679,9 @@ function ItemLista({ it, nome, cor, onApanhar, onRemover, onAbrir, mais, riscaCo
 }
 
 // "Semidesnatado" não cabe num terço de telefone: letra menor, para não partir a palavra. O mesmo (e três linhas) para nomes compridos
-const longa = (nome) => (nome.length > 24 || nome.split(' ').some((w) => w.length > 9) ? 'longa' : undefined);
+const longa = (nome) => (nome.length > 24 || nome.split(/[ -]/).some((w) => w.length > 9) ? 'longa' : undefined);
+// Nos quadros todos os nomes se escrevem do mesmo jeito: "Cenoura ralada" e "Couve flor" ao lado de "Farinha de Trigo" pareciam descuido
+const rotulo = (nome) => String(nome || '').replace(/(^|\s)(?!(?:de|da|do|das|dos|em|com|sem|para|e|a|ao)\s)(\p{Ll})/gu, (_, a, b) => a + b.toUpperCase());
 // O mesmo item na visão "figuras": tocar no quadro APANHA, "⋯" abre os detalhes (é lá que se apaga). Por baixo do nome,
 // UMA informação: não há neste mercado > promoção em vigor > cupom > preço. Quem pediu lê-se nos detalhes.
 function ItemFigura({ it, nome, onApanhar, onAbrir, mais, riscaCor, destaque, innerRef }) {
@@ -691,7 +693,7 @@ function ItemFigura({ it, nome, onApanhar, onAbrir, mais, riscaCor, destaque, in
     <div className={`fq ${riscaCor ? 'risca' : ''} ${destaque ? 'novo' : ''}`} ref={innerRef} data-id={it.id} style={{ background: riscaCor || corDaSecao(it.grupo) }}>
       <button className="fq-a" {...longo} onClick={() => { if (!it._otimista) onApanhar(it, !riscaCor); }}>
         {riscaCor ? <Ico name="check" size={42} stroke={3} color="#fff" /> : <Desenho nome={nomeTalao(it.nome)} grupo={it.grupo} />}
-        <b className={longa(nome)}>{nome}</b>
+        <b className={longa(nome)}>{rotulo(nome)}</b>
         {it.quais ? <small className="quais">{it.quais}</small> : it.la === null ? <small>{t('lista.nuncaLa')}</small> : promo ? <small className="promo"><LojaLogo nome={promo.loja} size={16} />{precoPromo(it, promo)}</small>
           : cupom ? <small className="promo">{cupomCurto(cupom)}</small> : preco && <small>{preco}</small>}
       </button>
@@ -737,7 +739,7 @@ function FiguraCarrinho({ it, nome, riscoCor, onApanhar, onAbrir }) {
   const longo = useToqueLongo(() => onAbrir(it));
   return (
     <button className="fq fq-a esm" style={{ '--c': corDaSecao(it.grupo) }} aria-label={t('mercado.devolver', { nome })} {...longo} onClick={() => onApanhar(it, false)}>
-      <Desenho nome={nomeTalao(it.nome)} grupo={it.grupo} /><b className={longa(nome)}>{nome}</b>
+      <Desenho nome={nomeTalao(it.nome)} grupo={it.grupo} /><b className={longa(nome)}>{rotulo(nome)}</b>
       <span className="fq-ok" style={{ background: riscoCor }}><Ico name="check" size={14} stroke={3.4} color="#fff" /></span>
     </button>
   );
@@ -1112,9 +1114,9 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
           {quadros.secoes.map((sec) => (<React.Fragment key={sec.s}><h4 style={{ color: corDaSecao(sec.itens[0].grupo) }}>{sec.s}</h4>
               <div className="fqs">{sec.itens.map((q) => { const grupo = q.grupo, tem = q.ativos.length > 0 || q.noCarrinho, nome = nomesQ.get(q.chave); const b = (
                 <button key={q.chave} className={`fq fq-a ${tem ? 'vago' : 'nao'}`} style={{ '--c': corDaSecao(grupo) }} aria-pressed={tem} disabled={q.noCarrinho} onClick={(e) => tocarQuadro(q, e.currentTarget)}>
-                  <Desenho nome={nomeTalao(q.nome)} grupo={grupo} /><b className={longa(nome)}>{nome}</b>
+                  <Desenho nome={nomeTalao(q.nome)} grupo={grupo} /><b className={longa(nome)}>{rotulo(nome)}</b>
                   {q.estrela && !tem && <span className="fq-es" role="img" aria-label={t('montar.estrela')}><Estrela /></span>}
-                  <span className="fq-mk"><Ico name={tem ? 'check' : 'plus'} size={16} stroke={2.9} /></span>
+                  {tem && <span className="fq-mk"><Ico name="check" size={16} stroke={2.9} /></span>}
                 </button>); return q.geral && q.ativos.length > 0 ? <div className="fqg" key={q.chave} style={{ '--c': corDaSecao(grupo) }}>{b}<button className="fqg-q" onClick={() => setQualGeral(q.geral)}>{t(`geral.qual.${q.geral}`)}</button></div> : b; })}</div></React.Fragment>))}
         </div>)}
         </>)}
@@ -1329,7 +1331,7 @@ function PegarSheet({ g, itens, nomes, onFechar, onPegar }) {
   return (
     <Folha titulo={t('geral.pegou')} onFechar={onFechar}>
       <div className="fqs">{itens.map((it) => { const nome = pedidoGeral(it.nome) ? t(`geral.${g}`) : nomes.get(it.id); return (
-        <button className="fq fq-a" key={it.id} style={{ background: corDaSecao(secaoGeral(g)) }} onClick={() => onPegar([it])}><Desenho nome={nomeTalao(it.nome)} grupo={it.grupo} /><b className={longa(nome)}>{nome}</b></button>); })}</div>
+        <button className="fq fq-a" key={it.id} style={{ background: corDaSecao(secaoGeral(g)) }} onClick={() => onPegar([it])}><Desenho nome={nomeTalao(it.nome)} grupo={it.grupo} /><b className={longa(nome)}>{rotulo(nome)}</b></button>); })}</div>
       <button className="cbtn cbtn-leaf fbt" onClick={() => onPegar(itens)}>{t('geral.tudo')}</button>
     </Folha>
   );
@@ -1801,7 +1803,7 @@ function QuadroDespensa({ it, nome, sinal, onTocar }) {
   return (
     <div className="fq" style={{ background: corDaSecao(it.grupo || grupoDeNome(it.nome)) }}>
       <button className="fq-a" aria-pressed={sinal ? sinal === 'check' : undefined} onClick={() => onTocar(it)}>
-        <Desenho nome={nomeTalao(it.nome)} grupo={it.grupo} /><b className={longa(nome)}>{nome}</b>{it.tamanho && <small>{fmtTamanho(it.tamanho)}</small>}
+        <Desenho nome={nomeTalao(it.nome)} grupo={it.grupo} /><b className={longa(nome)}>{rotulo(nome)}</b>{it.tamanho && <small>{fmtTamanho(it.tamanho)}</small>}
       </button>
       {sinal && <span className={`fq-mk ${sinal}`}><Ico name={sinal} size={16} stroke={3} /></span>}
     </div>
@@ -2269,7 +2271,7 @@ function Recibo({ go, back, id }) {
                 return (
                   <div className={`fq ${p.duvidoso ? 'duv' : ''}`} key={i} style={{ background: corDaSecao(p.grupo) }}>
                     <button className="fq-a" onClick={() => (temFicha ? go('ficha', { ean: p.ean, sku_id: p.sku_id, nome: p.produto }) : identificar())}>
-                      <Desenho nome={nomeTalao(inteiro)} grupo={p.grupo} /><b className={longa(nome)}>{nome}</b>
+                      <Desenho nome={nomeTalao(inteiro)} grupo={p.grupo} /><b className={longa(nome)}>{rotulo(nome)}</b>
                       <small className={linha === 0 || desc > 0 || p.is_clearance ? 'promo so' : ''}>{linha === 0 ? t('talao.gratis') : eur(linha)}{linha > 0 && desc > 0 && <s>{eur(linha + desc)}</s>}</small>
                     </button>
                     {qtd !== 1 && <span className="fq-q">{String(Math.round(qtd * 1000) / 1000).replace('.', ',')}×</span>}

@@ -1091,3 +1091,20 @@
 .v2 .sheet.folha{margin:0;padding:0}.v2 .sheet.folha::before{display:none}
 .v2 .folha-c .fq.feito.resto b{text-decoration:none}
 .v2 .fq.risca{opacity:.55}
+/* QUADROS PARA MONTAR, 2026-12-24 ("melhora o design"): sem contorno nem "+" (o quadro inteiro é o botão); o desenho fica num círculo
+   da cor da seção e o nome em tinta escura, sempre do mesmo tamanho. O que já subiu para a lista fica só como lugar vazio. */
+.v2 .montar{margin-top:18px}
+.v2 .montar h4{margin:26px 4px 10px;font:800 19px/1.2 var(--disp)}.v2 .montar h4:first-child{margin-top:0}
+.v2 .montar .fqs,.v2 .folha.figs .fqs{gap:8px}.v2 .folha.figs .fq{border-radius:18px}
+.v2 .montar .fq{border-radius:18px;min-height:112px;justify-content:flex-start;gap:7px;padding:10px 2px 9px;transition:transform .12s}
+.v2 .montar .fq.nao{background:#fffffb;box-shadow:0 1px 2px rgba(70,90,50,.10),0 5px 12px -7px rgba(70,90,50,.28)}
+.v2 .montar .fq.nao:active{transform:scale(.95)}
+.v2 .montar .fq.nao>b{color:var(--ink)}.v2 .montar .fq>b.longa{font-size:min(15px,3.8vw);letter-spacing:-.025em}
+.v2 .montar .fq>svg{box-sizing:border-box;width:64px;height:64px;padding:10px;border-radius:50%;overflow:visible}
+.v2 .montar .fq.nao>svg{background:color-mix(in srgb,var(--c) 13%,#fff)}
+.v2 .montar .fq.vago{outline:0;background:rgba(120,145,95,.13)}
+.v2 .montar .fq.vago .fq-mk{top:7px;right:7px;width:24px;height:24px;background:var(--leaf-d);color:#fff}
+.v2 .montar .fqg{border-radius:18px}.v2 .montar .fqg>.fq{border-radius:18px 18px 0 0}.v2 .montar .fqg>.fq.vago>svg{width:40px;height:40px;padding:4px}
+.v2 .montar .fqg{background:rgba(120,145,95,.13)}.v2 .montar .fqg>.fq.vago{background:none}
+.v2 .montar .fq-es{top:7px;left:7px}.v2 .montar .estrela{width:18px;height:18px;stroke-width:1.2}
+.v2 .aqui{justify-content:flex-start;min-height:52px;padding:8px 14px;border:0;border-radius:16px;background:rgba(255,255,250,.6);font-size:15px}
