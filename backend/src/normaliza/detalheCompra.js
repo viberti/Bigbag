@@ -85,6 +85,7 @@ const DEFUMADO = /\bsalmao\b.*\b(?:de)?fumado\b/; // o defumado, em fatias, não
 const PORO = /^alhos? (?:frances(?:es)?|poro)\b/; // alho-poró não é alho
 const FARINHA_OUTRA = /\b(?:mandioca|tapioca)\b|^farinha de amendoas?\b|^farinha de linhaca\b|^linhaca\b.*\bmoida\b/; // "farinha" é a de trigo
 const SPRAY = /^(?:azeite|oleo)\b.*\bspray\b/;
+const CHOC_PO = /^(?:chocolate|cacau)\b.*\b(?:po|soluvel)\b|^cacau puro\b/; // o de fazer bebida e bolo não é a tablete (dono, 2026-12-24)
 const ACUCAR = /^acucar\b/; // "iogurte sem açúcar" não é açúcar
-const mesmoTempero = (a, b) => { const [x, y] = [base(a), base(b)]; return SECO.test(x) === SECO.test(y) && DEFUMADO.test(x) === DEFUMADO.test(y) && PORO.test(x) === PORO.test(y) && FARINHA_OUTRA.test(x) === FARINHA_OUTRA.test(y) && SPRAY.test(x) === SPRAY.test(y) && (!ACUCAR.test(x) || ACUCAR.test(y)) && /^vinagre\b.*\blimpeza/.test(x) === /^vinagre\b.*\blimpeza/.test(y); };
+const mesmoTempero = (a, b) => { const [x, y] = [base(a), base(b)]; return SECO.test(x) === SECO.test(y) && DEFUMADO.test(x) === DEFUMADO.test(y) && PORO.test(x) === PORO.test(y) && FARINHA_OUTRA.test(x) === FARINHA_OUTRA.test(y) && SPRAY.test(x) === SPRAY.test(y) && CHOC_PO.test(x) === CHOC_PO.test(y) && (!ACUCAR.test(x) || ACUCAR.test(y)) && /^vinagre\b.*\blimpeza/.test(x) === /^vinagre\b.*\blimpeza/.test(y); };
 export const mesmoPedido = (pedido, produto) => mesmoTempero(pedido, produto) && mesmaAve(pedido, produto) && mesmoCafe(pedido, produto) && mesmoPorte(pedido, produto) && mesmoCorte(pedido, produto);
