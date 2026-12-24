@@ -82,5 +82,6 @@ const mesmaAve = (pedido, produto) => {
 // Alho e cebola desidratados são tempero, não os frescos; o vinagre de limpeza não é o de cozinha (dono, 2026-12-24)
 const SECO = /^(?:alho|cebola)s?\b.*\b(?:desidratad[oa]s?|granulad[oa]s?|po|flocos)\b/;
 const DEFUMADO = /\bsalmao\b.*\b(?:de)?fumado\b/; // o defumado, em fatias, não é o salmão fresco
-const mesmoTempero = (a, b) => { const [x, y] = [base(a), base(b)]; return SECO.test(x) === SECO.test(y) && DEFUMADO.test(x) === DEFUMADO.test(y) && /^vinagre\b.*\blimpeza/.test(x) === /^vinagre\b.*\blimpeza/.test(y); };
+const PORO = /^alhos? (?:frances(?:es)?|poro)\b/; // alho-poró não é alho
+const mesmoTempero = (a, b) => { const [x, y] = [base(a), base(b)]; return SECO.test(x) === SECO.test(y) && DEFUMADO.test(x) === DEFUMADO.test(y) && PORO.test(x) === PORO.test(y) && /^vinagre\b.*\blimpeza/.test(x) === /^vinagre\b.*\blimpeza/.test(y); };
 export const mesmoPedido = (pedido, produto) => mesmoTempero(pedido, produto) && mesmaAve(pedido, produto) && mesmoCafe(pedido, produto) && mesmoPorte(pedido, produto) && mesmoCorte(pedido, produto);

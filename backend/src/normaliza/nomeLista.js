@@ -66,6 +66,8 @@ const DETALHE = [
   [/^croissants?$/, 1, palavras('de com manteiga simples frances brioche folhado folhados pequeno pequenos industrializado'), () => 'Croissant'],
   // muçarela fatiada, light ou magra é a muçarela (dono, 2026-12-24); de búfala, ralada, mini ou para pizza é outro pedido
   [/^(?:queijo )?(?:mozz?arell?a|mucarela|mussarela)$/, 0, palavras('fatiada fatiado fatias em light ligeira ligeiro magra magro'), () => 'Queijo Mozzarella'],
+  // o alho seco do talão é o alho fresco, em cabeça; o desidratado e a massa de alho são outros pedidos (dono, 2026-12-24)
+  [/^alhos?$/, 1, palavras('seco secos fresco roxo branco'), () => 'Alho'],
   // tomate cherry é tomate (dono, 2026-12-24); pelado, seco, polpa ou para pizza é outro pedido
   [/^tomates?$/, 1, palavras('cherry cereja cocktail pera mini alongado cacho rama chucha redondo salada maduro'), () => 'Tomate'],
   // arroz, sem mais, é o basmati (dono, 2026-12-24); o agulha/longo comum também é "arroz"; thai, integral, de risoto ou de sushi é outro pedido
