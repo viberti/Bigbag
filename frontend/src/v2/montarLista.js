@@ -47,13 +47,13 @@ export function parente(nome) {
 // Casa, higiene e temperos duram meses: pela frequência nunca apareciam. São os que a casa já comprou, mais os temperos que o dono pediu.
 export const SEMPRE = ['Vinho', 'Água das Pedras',
   'Pimenta', 'Cominho', 'Alho Desidratado', 'Massa de Alho', 'Cebola Desidratada', 'Noz-moscada', 'Páprica', 'Canela', 'Cúrcuma', 'Orégano', 'Louro', 'Tomilho',
-  'Azeite', 'Vinagre', 'Ketchup', 'Mostarda', 'Molho de Soja', 'Farinha', 'Fermento', 'Milho', 'Aveia em Flocos', 'Cebola', 'Alho', 'Pimentão', 'Salmão', 'Salmão Defumado', 'Pescada',
+  'Azeite', 'Vinagre', 'Ketchup', 'Mostarda', 'Molho de Soja', 'Farinha', 'Fermento', 'Milho', 'Aveia em Flocos', 'Amêndoas', 'Cebola', 'Alho', 'Pimentão', 'Salmão', 'Salmão Defumado', 'Pescada',
   'Papel Higiênico', 'Papel Toalha', 'Guardanapos', 'Detergente', 'Pastilhas para Máquina de Louça', 'Abrilhantador', 'Sabão para Roupa', 'Amaciante', 'Água Sanitária', 'Limpa Vidros',
   'Limpador Multiuso', 'Creme de Limpeza', 'Gel Sanitário', 'Vinagre de Limpeza', 'Esponja', 'Saco de Lixo', 'Papel Alumínio', 'Papel para Assar', 'Filme Plástico',
   'Sabonete', 'Gel de Banho', 'Xampu', 'Condicionador', 'Pasta de Dentes', 'Escova de Dentes', 'Fio Dental', 'Desodorante', 'Cotonetes',
   'Biscoito de Cachorro', 'Saquinho'];
 // Nunca nos quadros, por mais que se comprem (dono, 2026-12-24); escrevendo, vão para a lista como tudo.
-const FORA = /\bdragei?as?\b|^cervejas?\b|^pouch\b|^pernil\b|^perna de porco\b|^pinsas?\b|^(pao|paes) de deus\b|^pain au chocolat\b|^burratas?\b/;
+const FORA = /\bdragei?as?\b|^cervejas?\b|^pouch\b|^pernil\b|^perna de porco\b|^pinsas?\b|^(pao|paes) de deus\b|^pain au chocolat\b|^burratas?\b|^castanhas? do (brasil|para)\b|^palmitos?\b/;
 export const MAIS_COMPRADOS = 15; // revisão: dono, 2026-12-24
 export function gruposParaMontar({ sugestoes = [], habituais = [], itens = [], jaEstavam = new Set(), chave: chaveDe }) {
   if (!habituais.length) return { secoes: [], produtos: [] };

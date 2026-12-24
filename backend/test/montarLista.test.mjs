@@ -52,19 +52,19 @@ test('vinho e água das Pedras aparecem sempre em Bebidas, uma vez só e sem est
   assert.deepEqual(beb([{ produto: 'Vinho', vezes: 5 }]), [['Vinho', true], ['Água das Pedras', false]]);
 });
 test('os parentes ficam seguidos, a família mais comprada primeiro; tocar ou já ter na lista não muda a ordem', () => {
-  const habituais = ['Café', 'Peito de Frango', 'Atum', 'Presunto Extrafino', 'Lombinhos de Frango', 'Café em Cápsulas', 'Peito de Peru', 'Pão de Forma', 'Croissant', 'Coxas de Frango', 'Pão de Bicos de Pato', 'Café Descafeinado', 'Palmito'].map((produto, i) => ({ produto, vezes: 20 - i }));
+  const habituais = ['Café', 'Peito de Frango', 'Atum', 'Presunto Extrafino', 'Lombinhos de Frango', 'Café em Cápsulas', 'Peito de Peru', 'Pão de Forma', 'Croissant', 'Coxas de Frango', 'Pão de Bicos de Pato', 'Café Descafeinado', 'Passata'].map((produto, i) => ({ produto, vezes: 20 - i }));
   const ver = (x) => gruposParaMontar({ chave, habituais, ...x }).secoes.filter((s) => ['Açougue e frios', 'Padaria', 'Mercearia'].includes(s.s)).map((s) => s.itens.map((q) => q.nome));
   const [acougue, padaria, mercearia] = ver();
   assert.deepEqual(acougue, ['Carne', 'Peito de Frango', 'Lombinhos de Frango', 'Coxas de Frango', 'Presunto Extrafino', 'Peito de Peru']);
   assert.deepEqual(padaria, ['Pão de Forma', 'Pão de Bicos de Pato', 'Croissant']);
-  assert.deepEqual(mercearia.filter((n) => !SEMPRE.includes(n)), ['Massa', 'Fruta Seca', 'Café', 'Café em Cápsulas', 'Café Descafeinado', 'Atum', 'Palmito']);
+  assert.deepEqual(mercearia.filter((n) => !SEMPRE.includes(n)), ['Massa', 'Fruta Seca', 'Café', 'Café em Cápsulas', 'Café Descafeinado', 'Atum', 'Passata']);
   const itens = [{ id: 1, nome: 'Peito de Frango', estado: 'ativo' }];
   assert.deepEqual(ver({ itens })[0], acougue);
   assert.deepEqual(ver({ itens, jaEstavam: new Set([1]) })[0], acougue.filter((n) => n !== 'Peito de Frango'));
 });
-test('drágeas, cerveja, pouch, pernil, pinsa, pão de Deus, pain au chocolat e burrata nunca aparecem nos quadros', () => {
-  const g = gruposParaMontar({ chave, habituais: [{ produto: 'Drágeas com Cobertura de Chocolate', vezes: 9 }, { produto: 'Drageias com Cobertura de Chocolate', vezes: 9 }, { produto: 'Cerveja', vezes: 9 }, { produto: 'Pouch Proteico', vezes: 9 }, { produto: 'Pernil de Porco', vezes: 9 }, { produto: 'Pinsa', vezes: 9 }, { produto: 'Pão de Deus', vezes: 9 }, { produto: 'Pain au Chocolat', vezes: 9 }, { produto: 'Burrata', vezes: 9 }, { produto: 'Napolitana de Chocolate', vezes: 9 }, { produto: 'Perna de Porco', vezes: 9 }, { produto: 'Chocolate', vezes: 5 }] });
-  assert.ok(nomes(g).includes('Chocolate') && !nomes(g).some((n) => /dr|cerv|pouch|pern|pinsa|deus|pain|napol|burrata/i.test(n)));
+test('drágeas, cerveja, pouch, pernil, pinsa, pão de Deus, pain au chocolat, burrata, castanha do Brasil e palmito nunca aparecem nos quadros', () => {
+  const g = gruposParaMontar({ chave, habituais: [{ produto: 'Drágeas com Cobertura de Chocolate', vezes: 9 }, { produto: 'Drageias com Cobertura de Chocolate', vezes: 9 }, { produto: 'Cerveja', vezes: 9 }, { produto: 'Pouch Proteico', vezes: 9 }, { produto: 'Pernil de Porco', vezes: 9 }, { produto: 'Pinsa', vezes: 9 }, { produto: 'Pão de Deus', vezes: 9 }, { produto: 'Pain au Chocolat', vezes: 9 }, { produto: 'Burrata', vezes: 9 }, { produto: 'Palmito', vezes: 9 }, { produto: 'Castanha do Brasil', vezes: 9 }, { produto: 'Castanha-do-Pará', vezes: 9 }, { produto: 'Napolitana de Chocolate', vezes: 9 }, { produto: 'Perna de Porco', vezes: 9 }, { produto: 'Chocolate', vezes: 5 }] });
+  assert.ok(nomes(g).includes('Chocolate') && !nomes(g).some((n) => /dr|cerv|pouch|pern|pinsa|deus|pain|napol|burrata|castanha|palmito/i.test(n)));
 });
 test('casa e higiene: sempre à vista, na sua seção, sem repetir o que já se mostra com o mesmo nome', () => {
   const todos = SEMPRE.filter((n) => ['higiene', 'limpeza'].includes(secaoDoQuadro(n)));
@@ -83,10 +83,10 @@ test('os de casa são riscados pelo talão certo', async () => {
 test('temperos e molhos: sempre à vista na mercearia, seguidos; os secos não riscam os frescos', async () => {
   const { casaNomeLista } = await import('../src/ingest/reconciliarLista.js');
   const { secoes } = gruposParaMontar({ chave: (n) => chaveItemLista(nomeItem(n)), habituais: [{ produto: 'Sal de Mesa', vezes: 3 }, { produto: 'Damasco Seco', vezes: 2 }] });
-  assert.deepEqual(secoes.find((s) => s.s === 'Mercearia').itens.map((q) => q.nome), ['Fruta Seca', 'Massa', 'Sal de Mesa', 'Pimenta', 'Cominho', 'Alho Desidratado', 'Massa de Alho', 'Cebola Desidratada', 'Noz-moscada', 'Páprica', 'Canela', 'Cúrcuma',
+  assert.deepEqual(secoes.find((s) => s.s === 'Mercearia').itens.map((q) => q.nome), ['Fruta Seca', 'Amêndoas', 'Massa', 'Sal de Mesa', 'Pimenta', 'Cominho', 'Alho Desidratado', 'Massa de Alho', 'Cebola Desidratada', 'Noz-moscada', 'Páprica', 'Canela', 'Cúrcuma',
     'Orégano', 'Louro', 'Tomilho', 'Azeite', 'Vinagre', 'Ketchup', 'Mostarda', 'Molho de Soja', 'Farinha', 'Fermento', 'Milho', 'Aveia em Flocos']);
   for (const [pedido, sim, nao] of [['Alho Desidratado', 'Alho Granulado', 'Alho Seco'], ['Cebola Desidratada', 'Cebola em Pó', 'Cebola'], ['Alho', 'Alho Seco', 'Alho Granulado'], ['Alho', 'Alho Picado', 'Massa de Alho'], ['Alho', 'Alhos', 'Alho Francês'], ['Massa de Alho', 'Massa de Alho', 'Alho Seco'], ['Cebola', 'Cebola Roxa', 'Cebola em Pó'],
-    ['Vinagre', 'Vinagre Balsâmico', 'Vinagre de Limpeza'], ['Vinagre de Limpeza', 'Vinagre de Limpeza com Limão', 'Vinagre de Sidra'], ['Cúrcuma', 'Açafrão da Índia', 'Canela'], ['Fermento', 'Fermento de Padeiro', 'Farinha com Fermento'], ['Salmão', 'Lombos de Salmão sem Pele', 'Salmão Fumado Noruega'], ['Salmão Defumado', 'Salmão Fumado', 'Medalhão de Salmão'], ['Milho', 'Milho Doce', 'Farinha de Milho'], ['Aveia em Flocos', 'Flocos de Aveia Finos', 'Bolacha Digestive de Aveia'], ['Pimentão', 'Pimento Vermelho', 'Pimentão Doce'], ['Pescada', 'Filetes de Pescada do Cabo', 'Truta'], ['Pimenta', 'Pimenta Preta Moída', 'Pimento Vermelho'],
+    ['Vinagre', 'Vinagre Balsâmico', 'Vinagre de Limpeza'], ['Vinagre de Limpeza', 'Vinagre de Limpeza com Limão', 'Vinagre de Sidra'], ['Cúrcuma', 'Açafrão da Índia', 'Canela'], ['Fermento', 'Fermento de Padeiro', 'Farinha com Fermento'], ['Salmão', 'Lombos de Salmão sem Pele', 'Salmão Fumado Noruega'], ['Salmão Defumado', 'Salmão Fumado', 'Medalhão de Salmão'], ['Milho', 'Milho Doce', 'Farinha de Milho'], ['Amêndoas', 'Amêndoa', 'Bebida de Amêndoa'], ['Amêndoas', 'Miolo de Amêndoa', 'Chocolate com Amêndoas'], ['Aveia em Flocos', 'Flocos de Aveia Finos', 'Bolacha Digestive de Aveia'], ['Pimentão', 'Pimento Vermelho', 'Pimentão Doce'], ['Pescada', 'Filetes de Pescada do Cabo', 'Truta'], ['Pimenta', 'Pimenta Preta Moída', 'Pimento Vermelho'],
     ['Presunto', 'Presunto Extrafino', 'Presunto Serrano Reserva']]) assert.deepEqual([casaNomeLista(pedido, [sim]), casaNomeLista(pedido, [nao])], [true, false], pedido);
 });
 test('higiene (corpo) e limpeza (casa) são seções separadas', () => {
