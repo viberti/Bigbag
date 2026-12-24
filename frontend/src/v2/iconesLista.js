@@ -86,7 +86,7 @@ const FORTES = [
   ['agua', 'aguas?|gelo'], ['cerveja', 'cervejas?'], ['vinho', 'aperitivo bianco|brandy|vinhos?|espumantes?|champanhe|licor(es)?|whisky|vodka|gin|rum|cachaca'], ['sacola', 'acucar(es)?'], ['sanduiche', 'sanduiches?|sandes'], ['laranja', 'frutas?'],
 ];
 const FRACAS = [['bife', 'leitao|vitelao|pastrami|barriga|carnes?|bifes?|vaca|bovin\\w+|novilho|vitela|lomb\\w+|picanha|maminha|fraldinha|alcatra|porco|entrecosto|costel\\w+|cordeiro|borrego|picada|moida|vazia'], ['frango', 'peitos?|coxas?|asas?'], ['conserva', 'latas?'], ['garrafa', 'garrafas?']];
-const DO_GRUPO = { frutas: 'salada', carne: 'carne', peixe: 'peixe', laticinios: 'leite', lacticinios: 'leite', padaria: 'pao', mercearia: 'pote', bebidas: 'garrafa', doces: 'biscoito', congelados: 'conserva', higiene: 'frasco' };
+const DO_GRUPO = { frutas: 'salada', carne: 'carne', peixe: 'peixe', laticinios: 'leite', lacticinios: 'leite', padaria: 'pao', mercearia: 'pote', bebidas: 'garrafa', doces: 'biscoito', congelados: 'conserva', higiene: 'frasco', limpeza: 'frasco' };
 const compila = (l) => l.map(([k, r]) => [k, new RegExp(`(?:^| )(?:${r})(?= |$)`)]);
 const F = compila(FORTES); const W = compila(FRACAS);
 function primeira(regras, n) {
@@ -104,5 +104,5 @@ export function iconeDaLista(nome, grupo) {
 
 // Cor do quadro = seção do mercado (dono, 2026-12-22). Letras e desenho são brancos: contraste ≥ 4,5 (há teste).
 export const COR_SECAO = { frutas: '#3f7a3f', carne: '#b03636', peixe: '#1d6f8a', padaria: '#a3541f', lacticinios: '#3567b0', congelados: '#5a55b0',
-  mercearia: '#84660f', bebidas: '#87409a', doces: '#b83a78', higiene: '#0f766b', pet: '#6b4f3a', outros: '#626b5a' };
+  mercearia: '#84660f', bebidas: '#87409a', doces: '#b83a78', higiene: '#46647e', limpeza: '#0f766b', pet: '#6b4f3a', outros: '#626b5a' };
 export const corDaSecao = (grupo) => COR_SECAO[grupo === 'laticinios' ? 'lacticinios' : grupo] || COR_SECAO.outros;

@@ -330,7 +330,14 @@ const RE_TRANSFORMADO = /(^|\s)(desidratad\w*|liofilizad\w*|granulad\w*|moid\w+|
 const RE_ANIMAL = /(^| )(para|p) (animais|caes|cao|cachorros?|gatos?)( |$)|(^| )(biscoitos?|petiscos?|snacks?|comida|racao) (de|do|da) (caes|cao|cachorros?|gatos?)( |$)|^(mini )?sticks? denta(l|is)$/;
 // Seção PET da lista (dono, 2026-12-24). Só na apresentação: a classificação continua a dizer 'outros', que é o que catálogo e preços usam.
 export const ehPet = (nome) => { const n = normAlfa(nome); return RE_ANIMAL.test(n) || /^(sacos? higienicos?|saquinhos?)$/.test(n); };
-export const grupoNaLista = (nome) => (ehPet(nome) ? 'pet' : grupoDeNome(nome));
+// Higiene (do corpo) e limpeza (da casa) são seções separadas na lista (dono, 2026-12-24); para o resto continua tudo 'higiene'.
+// Quem não estiver na tabela da limpeza é higiene. Tabela de juízo humano. Revisão: dono, 2026-12-24.
+const RE_LIMPEZA = /\b(detergentes?|sabao|amaciante|amaciador|lixivia|agua sanitaria|limpa|limpador|limpeza|lava tudo|abrilhantador|autobrilhante|desinfetantes?|esfrega\w+|esponjas?|gel sanitario|abrasivo|wc|sacos?|papel (de )?(aluminio|vegetal|para assar|para forno|toalha|cozinha)|toalhas? de papel|rolos?|guardanapos?|pelicula|filme|panos?|mopas?|esfregona|vassouras?|baldes?|luvas|tira manchas|ambientador|inset?icida|loica|louca)\b/;
+const RE_DO_CORPO = /\b(facial|rosto|pele|cabelo|corpo|banho|dentes|oculos|bebe|intim[ao])\b/;
+export const grupoNaLista = (nome, grupo = grupoDeNome(nome)) => {
+  if (ehPet(nome)) return 'pet';
+  const n = normAlfa(nome); return grupo === 'higiene' && (RE_MAQ_LOICA.test(n) || (RE_LIMPEZA.test(n) && !RE_DO_CORPO.test(n))) ? 'limpeza' : grupo;
+};
 const RE_MAQ_LOICA = /^(pastilhas?|capsulas?|sal) (para )?(a )?maquina (de |da )?(lavar )?(a )?(loica|louca)/; // não são doces nem café
 export function grupoPorTipo(nome) {
   const n = norm(nome);
@@ -477,7 +484,7 @@ export const CONECTORES = new Set(['de', 'do', 'da', 'dos', 'das', 'com', 'para'
 export const SECCOES_LISTA = ['frutas', 'carne', 'peixe', 'charcutaria', 'padaria', 'laticinios',
   'congelados', 'mercearia', 'condimentos', 'bebidas', 'doces', 'cafe_cha', 'higiene', 'outros'];
 const SECCAO_DE_GRUPO = { frutas: 'frutas', carne: 'carne', peixe: 'peixe', lacticinios: 'laticinios',
-  padaria: 'padaria', congelados: 'congelados', bebidas: 'bebidas', doces: 'doces', higiene: 'higiene', mercearia: 'mercearia' };
+  padaria: 'padaria', congelados: 'congelados', bebidas: 'bebidas', doces: 'doces', higiene: 'higiene', limpeza: 'higiene', mercearia: 'mercearia' };
 const RE_CHARCUTARIA = /(^|[^a-z])(fiambre|presunto|chouric|salsich|salame|salami|pate|mortadela|chistorra|bacon|enchido|fuet|morcela|farinheira|alheira|salpicao|chorizo|salchich|embutido|charcutaria|jamon|lomo)/;
 const RE_CONDIMENTOS = /(^|[^a-z])(azeite|olive oil|\boleos?\b|\boil\b|molho|sauce|ketchup|maionese|mayon|mostarda|mustard|vinagre|vinegar|\bsal\b|tempero|especiaria|condimento|caldo|pesto|aderezo|alino|sofrito|\bpimenta\b|oregao|oregano|canela|cominho|curcum|paprica|paprika|colorau|\blouro\b|acafra|\bcravo\b|noz.?moscada|\bcaril\b|\bcurry\b|shoyu|tabasco|piri.?piri|worcest|harissa|chimichurri|sazonad)/;
 const RE_CAFE_CHA = /(^|[^a-z])(chas?\b(?! gelad| fri)|teas?\b|cafes?\b|infus|descafeinado|tisana|rooibos|camomila|cidreira|earl grey)/;

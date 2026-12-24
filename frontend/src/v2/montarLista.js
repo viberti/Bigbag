@@ -3,7 +3,7 @@
 // na mesma tela; o lugar fica vazio até sair da tela, para nenhum quadro fugir do dedo. O que já estava na lista ao abrir (`jaEstavam`) nem aparece.
 // Puro, testado em backend/test/montarLista.test.mjs.
 import { NOME_GERAL, grupoGeral, pedidoGeral, secaoGeral } from '../../../backend/src/normaliza/gruposLista.js';
-import { ehPet, grupoDeNome, normAlfa } from '../../../backend/src/normaliza/categoria.js';
+import { grupoNaLista, normAlfa } from '../../../backend/src/normaliza/categoria.js';
 import { nomeNaLista } from '../../../backend/src/normaliza/nomeLista.js';
 import { nomeBr } from '../../../backend/src/normaliza/nomesBr.js';
 import { agruparSec } from '../listaFormato.js';
@@ -14,8 +14,7 @@ export const MAX_HABITUAIS = 120; // quem decide é a frequência (ritmoCompra.j
 const SECAO_DO_NOME = [['lacticinios', /\b(parmesao|parmigiano|grana padano|creme fraiche|achocolatado|kefir)\b/], ['higiene', /\b(fio dental|dentario|interdental)\b/], ['padaria', /\btacos?\b/]];
 export function secaoDoQuadro(nome) {
   const g = grupoGeral(nome); if (g) return secaoGeral(g);
-  if (ehPet(nome)) return 'pet';
-  const s = grupoDeNome(nome); if (s !== 'outros') return s;
+  const s = grupoNaLista(nome); if (s !== 'outros') return s;
   const n = normAlfa(nome); return SECAO_DO_NOME.find(([, re]) => re.test(n))?.[0] || s;
 }
 

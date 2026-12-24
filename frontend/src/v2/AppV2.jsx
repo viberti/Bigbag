@@ -2235,7 +2235,7 @@ function Recibo({ go, back, id }) {
   const nota = d?.nota; const duvidosas = nota?.duvida?.linhas || [];
   const itens = agregarItensTalao((d?.itens || []).map((x) => (duvidosas.includes(x.id) ? { ...x, duvidoso: true } : x)), { separar: !!nota?.duvida });
   // figuras: seções (cores) juntas, como na Lista; leitura duvidosa fica na ordem do papel, para comparar
-  const comSecao = figuras ? itens.map((p) => ({ ...p, grupo: p.grupo && p.grupo !== 'outros' ? p.grupo : grupoNaLista(p.produto) })) : itens;
+  const comSecao = figuras ? itens.map((p) => ({ ...p, grupo: grupoNaLista(p.produto, p.grupo && p.grupo !== 'outros' ? p.grupo : undefined) })) : itens;
   const mostrados = figuras && !nota?.duvida ? agruparSec(comSecao).flatMap((g) => g.itens) : comSecao;
   // aberto ainda em acabamento: os nomes dos produtos vão chegando → atualiza até terminar
   const aConcluir = !!nota?.a_concluir;
