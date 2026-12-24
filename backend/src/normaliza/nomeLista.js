@@ -153,7 +153,9 @@ const PEDIDO = [
   [/^(pao com nozes) .*$/], [/^(tomates? cherry) .*$/], [/^(cogumelos?) (?:portobello|laminados?|marron|brancos?)$/],
   [/^(azeitonas?) (?:verdes?|pretas?|gigantes|rodelas|chupadedos)$/], [/^(caju|avela) (?:frito|torrad[ao]).*$/], [/^(amendoas?) (?:com pele|laminadas?|palitadas?|moid[ao])$/], [/^(noz(?:es)?) em pedacos$/],
   [/^(tamaras?) .*$/], [/^sementes? de (chia|linhaca)\b.*$/], [/^(linhaca) .*$/], [/^flocos de (aveia)\b.*$/], [/^(milho) doce$/], [/^(peras?) (?:abate.*|rocha|conference)$/], [/^(batata doce) laranja$/],
-  [/^(grao de bico) cozido$/], [/^(?:sumo|suco) 100% laranja$/, 'Suco de Laranja'], [/^(cafe) (?:encorpado|qualita oro|para maquina)$/], [/^(cha preto) .*$/], [/^(cereais) (?:especial|fitness|frosties|linha|multicereais$).*$/],
+  [/^(grao de bico) cozido$/], [/^(?:sumo|suco) 100% laranja$/, 'Suco de Laranja'], [/^(cafe) (?:encorpado|qualita oro|para maquina)$/], [/^(cha preto) .*$/], [/^(cereais) multicereais$/], [/^(cereais frosties) .*$/],
+  // os de flocos integrais que a casa compra (silhueta, linha, fitness, farelo de trigo) são um pedido só (dono, 2026-12-24)
+  [/^(?:cereais (?:especial|fitness|linha|integra(?:l|is))|special flakes|flocos com farelo de trigo)\b.*$/, 'Cereais Integrais'],
   [/^(bombons?|bombom) .*$/], [/^(chocolate) (?:com (?:coco|amendoas|avelas)|ferrero)$/], [/^(bolachas? digestive) .*$/], [/^(bolachas?) (?:francesa|integral|suecas|recheadas?|biscuits|de|com)\b.*$/], [/^(cookies?) .*$/],
   [/^((?:gelado|sorvete)) .*$/], [/^(agua com gas) .*$/], [/^(?:champo|xampu) .*$/, 'Xampu'], [/^(amaciador|amaciante)(?! de cabelo) .*$/], [/^(?:condicionador|amaciador de cabelo)\b.*$/, 'Condicionador'],
   [/^creme solar .*$/, 'Protetor Solar'], [/^leite de protecao solar.*$/, 'Protetor Solar'], [/^(caderno) .*$/], [/^(gel sanitario) .*$/], [/^(lixivia|agua sanitaria) .*$/], [/^(detergente) roupa .*$/, '$1 para Roupa'],
