@@ -45,7 +45,7 @@ export function parente(nome) {
 // a estrela (`estrela`); as sugestões só dizem quantos se levam de cada vez (6 leites).
 // Sempre à mão, mesmo comprados só de vez em quando (dono, 2026-12-24).
 // Casa, higiene e temperos duram meses: pela frequência nunca apareciam. São os que a casa já comprou, mais os temperos que o dono pediu.
-export const SEMPRE = ['Leite da Merenda', 'Leite Achocolatado', 'Suco de Laranja', 'Vinho', 'Água das Pedras',
+export const SEMPRE = ['Leite da Merenda', 'Leite Achocolatado', 'Suco de Laranja',
   'Pimenta', 'Cominho', 'Alho Desidratado', 'Massa de Alho', 'Cebola Desidratada', 'Noz-moscada', 'Páprica', 'Canela', 'Cúrcuma', 'Orégano', 'Louro', 'Tomilho',
   'Azeite', 'Azeite em Spray', 'Vinagre', 'Ketchup', 'Mostarda', 'Molho de Soja', 'Farinha de Trigo', 'Farinha de Mandioca', 'Farinha de Amêndoa', 'Farinha de Linhaça', 'Maizena', 'Açúcar', 'Cereais Frosties', 'Cereais Integrais', 'Musli', 'Fermento', 'Chá', 'Chocolate em Pó', 'Clara de Ovo', 'Milho', 'Aveia em Flocos', 'Farelo de Aveia', 'Amêndoas', 'Cebola', 'Alho', 'Pimentão', 'Salmão', 'Salmão Defumado', 'Pescada',
   'Papel Higiênico', 'Papel Toalha', 'Guardanapos', 'Detergente', 'Pastilhas para Máquina de Louça', 'Abrilhantador', 'Sabão para Roupa', 'Amaciante', 'Água Sanitária', 'Limpa Vidros',
@@ -53,7 +53,7 @@ export const SEMPRE = ['Leite da Merenda', 'Leite Achocolatado', 'Suco de Laranj
   'Sabonete', 'Gel de Banho', 'Xampu', 'Condicionador', 'Pasta de Dentes', 'Escova de Dentes', 'Fio Dental', 'Desodorante', 'Cotonetes',
   'Biscoito de Cachorro', 'Saquinho'];
 // Nunca nos quadros, por mais que se comprem (dono, 2026-12-24); escrevendo, vão para a lista como tudo.
-const FORA = /\bdragei?as?\b|^cervejas?\b|^pouch\b|^pernil\b|^perna de porco\b|^pinsas?\b|^(pao|paes) de deus\b|^pain au chocolat\b|^burratas?\b|^castanhas? do (brasil|para)\b|^palmitos?\b/;
+const FORA = /\bdragei?as?\b|^cervejas?\b|^pouch\b|^pernil\b|^perna de porco\b|^pinsas?\b|^(pao|paes) de deus\b|^pain au chocolat\b|^burratas?\b|^castanhas? do (brasil|para)\b|^palmitos?\b|^vinhos?\b|^agua (das |com gas )?pedras\b/;
 export const MAIS_COMPRADOS = 15; // revisão: dono, 2026-12-24
 export function gruposParaMontar({ sugestoes = [], habituais = [], itens = [], jaEstavam = new Set(), chave: chaveDe }) {
   if (!habituais.length) return { secoes: [], produtos: [] };
