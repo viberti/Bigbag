@@ -88,7 +88,7 @@ const DETALHE = [
   // presunto extrafino é o presunto (dono, 2026-12-24); o serrano/cru é outro
   [/^(?:fiambre|presunto)$/, 1, palavras('de da perna extra duroc forno cozido extrafino extrafinas fino finas fatias'), () => 'Fiambre'], [/^(espinafres?|rucula)$/, 1, palavras('em folha folhas baby selvagem'), cabeca(1)],
   [/^manteiga$/, 1, palavras('com sal acores'), cabeca(1)], [/^azeite$/, 1, palavras('virgem extra'), cabeca(1)], [/^oleo$/, 1, palavras('de girassol alimentar'), cabeca(1)],
-  [/^mel$/, 1, palavras('de rosmaninho flores multiflora portugues'), cabeca(1)], [/^acucar$/, 1, palavras('branco'), cabeca(1)], [/^farinha$/, 1, palavras('de trigo'), cabeca(1)],
+  [/^mel$/, 1, palavras('de rosmaninho flores multiflora portugues'), cabeca(1)], [/^acucar$/, 1, palavras('branco'), cabeca(1)], [/^farinha$/, 1, palavras('de trigo'), () => 'Farinha de Trigo'],
   [/^sal$/, 1, palavras('fino de mesa marinho iodado'), cabeca(1)], [/^agua$/, 1, palavras('mineral natural sem gas'), cabeca(1)],
   [/^detergente$/, 1, palavras('da de para loica louca concentrado manual'), cabeca(1)],
 ];

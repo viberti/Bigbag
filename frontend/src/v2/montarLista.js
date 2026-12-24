@@ -47,7 +47,7 @@ export function parente(nome) {
 // Casa, higiene e temperos duram meses: pela frequência nunca apareciam. São os que a casa já comprou, mais os temperos que o dono pediu.
 export const SEMPRE = ['Vinho', 'Água das Pedras',
   'Pimenta', 'Cominho', 'Alho Desidratado', 'Massa de Alho', 'Cebola Desidratada', 'Noz-moscada', 'Páprica', 'Canela', 'Cúrcuma', 'Orégano', 'Louro', 'Tomilho',
-  'Azeite', 'Azeite em Spray', 'Vinagre', 'Ketchup', 'Mostarda', 'Molho de Soja', 'Farinha', 'Farinha de Mandioca', 'Farinha de Amêndoa', 'Farinha de Linhaça', 'Maizena', 'Açúcar', 'Cereais Frosties', 'Cereais Integrais', 'Musli', 'Fermento', 'Chá', 'Clara de Ovo', 'Milho', 'Aveia em Flocos', 'Farelo de Aveia', 'Amêndoas', 'Cebola', 'Alho', 'Pimentão', 'Salmão', 'Salmão Defumado', 'Pescada',
+  'Azeite', 'Azeite em Spray', 'Vinagre', 'Ketchup', 'Mostarda', 'Molho de Soja', 'Farinha de Trigo', 'Farinha de Mandioca', 'Farinha de Amêndoa', 'Farinha de Linhaça', 'Maizena', 'Açúcar', 'Cereais Frosties', 'Cereais Integrais', 'Musli', 'Fermento', 'Chá', 'Clara de Ovo', 'Milho', 'Aveia em Flocos', 'Farelo de Aveia', 'Amêndoas', 'Cebola', 'Alho', 'Pimentão', 'Salmão', 'Salmão Defumado', 'Pescada',
   'Papel Higiênico', 'Papel Toalha', 'Guardanapos', 'Detergente', 'Pastilhas para Máquina de Louça', 'Abrilhantador', 'Sabão para Roupa', 'Amaciante', 'Água Sanitária', 'Limpa Vidros',
   'Limpador Multiuso', 'Creme de Limpeza', 'Gel Sanitário', 'Vinagre de Limpeza', 'Esponja', 'Saco de Lixo', 'Papel Alumínio', 'Papel para Assar', 'Filme Plástico',
   'Sabonete', 'Gel de Banho', 'Xampu', 'Condicionador', 'Pasta de Dentes', 'Escova de Dentes', 'Fio Dental', 'Desodorante', 'Cotonetes',
