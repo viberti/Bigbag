@@ -38,7 +38,7 @@ test('o que já estava na lista ao abrir não se repete em baixo; tirado da list
 test('os mais comprados por seção do mercado, o mais comprado à frente em cada uma', () => {
   const habituais = ['Café', 'Tomate', 'Parmesão', 'Arroz', 'Batata', 'Fio Dentário'].map((produto) => ({ produto }));
   const { secoes } = gruposParaMontar({ chave, habituais });
-  assert.deepEqual(secoes.filter((s) => !['Bebidas', 'Peixe e marisco', 'Limpeza e casa', 'Pet'].includes(s.s)).map((s) => [s.s, s.itens.map((q) => q.nome).filter((n) => !SEMPRE.includes(n))]), [['Frutas e vegetais', ['Fruta', 'Tomate', 'Batata']], ['Açougue e frios', ['Carne']],
+  assert.deepEqual(secoes.filter((s) => !['Bebidas', 'Peixe e marisco', 'Temperos e especiarias', 'Limpeza e casa', 'Pet'].includes(s.s)).map((s) => [s.s, s.itens.map((q) => q.nome).filter((n) => !SEMPRE.includes(n))]), [['Frutas e vegetais', ['Fruta', 'Tomate', 'Batata']], ['Açougue e frios', ['Carne']],
     ['Laticínios e ovos', ['Queijo', 'Parmesão']], ['Mercearia', ['Massa', 'Fruta Seca', 'Café', 'Arroz']], ['Higiene', ['Fio Dentário']]]);
 });
 test('a seção não muda quando o servidor devolve o item noutro corredor', () => {
@@ -80,11 +80,13 @@ test('os de casa são riscados pelo talão certo', async () => {
     ['Papel para Assar', 'Papel Vegetal', 'Papel de Alumínio'], ['Saquinho', 'Sacos Higiénicos para Cães', 'Saco Lixo'], ['Biscoito de Cachorro', 'Mini Stick Dental', 'Bolacha Maria'], ['Biscoito de Cachorro', 'Snacks Dentários para Cães Adultos', 'Fio Dentário']])
     assert.deepEqual([casaNomeLista(a, [sim]), casaNomeLista(a, [nao])], [true, false], a);
 });
-test('temperos e molhos: sempre à vista na mercearia, seguidos; os secos não riscam os frescos', async () => {
+test('temperos e especiarias na sua seção, o resto na mercearia, sempre à vista; os secos não riscam os frescos', async () => {
   const { casaNomeLista } = await import('../src/ingest/reconciliarLista.js');
   const { secoes } = gruposParaMontar({ chave: (n) => chaveItemLista(nomeItem(n)), habituais: [{ produto: 'Sal de Mesa', vezes: 3 }, { produto: 'Damasco Seco', vezes: 2 }] });
-  assert.deepEqual(secoes.find((s) => s.s === 'Mercearia').itens.map((q) => q.nome), ['Fruta Seca', 'Amêndoas', 'Massa', 'Sal de Mesa', 'Pimenta', 'Cominho', 'Alho Desidratado', 'Massa de Alho', 'Cebola Desidratada', 'Noz-moscada', 'Páprica', 'Canela', 'Cúrcuma',
-    'Orégano', 'Louro', 'Tomilho', 'Azeite', 'Vinagre', 'Ketchup', 'Mostarda', 'Molho de Soja', 'Farinha', 'Fermento', 'Milho', 'Aveia em Flocos']);
+  const de = (x) => secoes.find((s) => s.s === x).itens.map((q) => q.nome);
+  assert.deepEqual(de('Temperos e especiarias'), ['Sal de Mesa', 'Pimenta', 'Cominho', 'Alho Desidratado', 'Massa de Alho', 'Cebola Desidratada', 'Noz-moscada', 'Páprica', 'Canela', 'Cúrcuma',
+    'Orégano', 'Louro', 'Tomilho']);
+  assert.deepEqual(de('Mercearia'), ['Fruta Seca', 'Amêndoas', 'Massa', 'Azeite', 'Vinagre', 'Ketchup', 'Mostarda', 'Molho de Soja', 'Farinha', 'Fermento', 'Milho', 'Aveia em Flocos']);
   for (const [pedido, sim, nao] of [['Alho Desidratado', 'Alho Granulado', 'Alho Seco'], ['Cebola Desidratada', 'Cebola em Pó', 'Cebola'], ['Alho', 'Alho Seco', 'Alho Granulado'], ['Alho', 'Alho Picado', 'Massa de Alho'], ['Alho', 'Alhos', 'Alho Francês'], ['Massa de Alho', 'Massa de Alho', 'Alho Seco'], ['Cebola', 'Cebola Roxa', 'Cebola em Pó'],
     ['Vinagre', 'Vinagre Balsâmico', 'Vinagre de Limpeza'], ['Vinagre de Limpeza', 'Vinagre de Limpeza com Limão', 'Vinagre de Sidra'], ['Cúrcuma', 'Açafrão da Índia', 'Canela'], ['Fermento', 'Fermento de Padeiro', 'Farinha com Fermento'], ['Salmão', 'Lombos de Salmão sem Pele', 'Salmão Fumado Noruega'], ['Salmão Defumado', 'Salmão Fumado', 'Medalhão de Salmão'], ['Milho', 'Milho Doce', 'Farinha de Milho'], ['Amêndoas', 'Amêndoa', 'Bebida de Amêndoa'], ['Amêndoas', 'Miolo de Amêndoa', 'Chocolate com Amêndoas'], ['Aveia em Flocos', 'Flocos de Aveia Finos', 'Bolacha Digestive de Aveia'], ['Pimentão', 'Pimento Vermelho', 'Pimentão Doce'], ['Pescada', 'Filetes de Pescada do Cabo', 'Truta'], ['Pimenta', 'Pimenta Preta Moída', 'Pimento Vermelho'],
     ['Presunto', 'Presunto Extrafino', 'Presunto Serrano Reserva']]) assert.deepEqual([casaNomeLista(pedido, [sim]), casaNomeLista(pedido, [nao])], [true, false], pedido);
@@ -97,6 +99,8 @@ test('higiene (corpo) e limpeza (casa) são seções separadas', () => {
   for (const n of ['Amaciador de Cabelo', 'Lenços de Bolso', 'Creme Solar Facial', 'Espuma de Barbear', 'Champô', 'Gel de Limpeza Facial']) assert.equal(grupoNaLista(n, 'higiene'), 'higiene', n);
   for (const n of ['Rolo de Cozinha', 'Lixívia Tradicional', 'Detergente WC', 'Película Aderente', 'Cápsulas Máquina Loiça', 'Amaciador Roupa', 'Pano de Microfibras']) assert.equal(grupoNaLista(n, 'higiene'), 'limpeza', n);
   assert.equal(grupoNaLista('Vinho Tinto', 'bebidas'), 'bebidas');
+  for (const n of ['Páprica Doce', 'Pimentão Doce', 'Pimenta Preta Moída', 'Sal Grosso', 'Curry', 'Tempero de Alho']) assert.equal(grupoNaLista(n), 'especiarias', n);
+  for (const n of ['Pimentão Vermelho', 'Alho', 'Cebola', 'Azeite', 'Mostarda', 'Sal para Máquina de Louça', 'Salsicha', 'Bolacha de Canela']) assert.notEqual(grupoNaLista(n), 'especiarias', n);
 });
 test('Pet: seção própria, sem repetir o que os talões já trazem com outro nome', () => {
   const pet = (habituais) => gruposParaMontar({ chave: (n) => chaveItemLista(nomeItem(n)), habituais }).secoes.find((s) => s.s === 'Pet').itens.map((q) => nomeItem(q.nome));
