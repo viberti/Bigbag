@@ -65,7 +65,7 @@ export const FRUTAS_DE_GELEIA = 'figo|figos|alperce|damasco|pessego|morango|mora
 // Só para PROCURAR (o que se escreve em PT-BR de outra maneira).
 const SO_PROCURA = [['sabao para roupa|sabao de roupa|detergente para roupa|detergente roupa', 'sabao roupa'], ['detergente em pastilhas', 'pastilhas'], ['amaciador de cabelo', 'condicionador'], ['limpa vidros|limpa vidro', 'limpador de vidros'], ['papel aluminio', 'papel de aluminio'], ['esponja', 'esfregao esponja', /^esponjas?$/],
   ['presunto extrafino', 'fiambre extrafino'], ['salmao defumado', 'salmao fumado'], ['alho desidratado|alho em po', 'alho granulado'], ['cebola desidratada|cebola em po', 'cebola granulada'], ['curcuma', 'acafrao da india'],
-  ['maizena', 'amido de milho'], ['cereais do tigre|sucrilhos', 'cereais frosties'],
+  ['maizena', 'amido de milho'], ['linhaca moida', 'farinha de linhaca'], ['cereais do tigre|sucrilhos', 'cereais frosties'],
   ['cereais especial|cereais linha|cereais fitness|special flakes|flocos com farelo de trigo', 'cereais integrais'],
   ['papel para assar|papel para forno|papel de forno|papel manteiga', 'papel vegetal'],
   ['saquinho', 'sacos higienicos para caes', /^saquinhos?$/], ['saquinhos', 'sacos higienicos para caes', /^saquinhos?$/], ['mini stick dental|snacks dentarios para caes', 'biscoito de cachorro'],
