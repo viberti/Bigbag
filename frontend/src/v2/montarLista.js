@@ -28,7 +28,7 @@ const PARENTES = [
   ['folhado', /^(mini )?(croissants?|pain au chocolat|folhados?|brioches?)\b/], ['massafina', /^(tortilhas?|wraps?|pinsas?|tacos?|pizzas?)\b/],
   ['cafe', /^cafes?\b/], ['tempero', /^(sal|pimentas?|cominhos?|(alho|cebola) (desidratad|granulad|em po)\w*|noz moscada|paprica|canela|curcuma|acafrao|oregan?os?|louro|tomilho|curry|tempero)\b/], ['frutoseco', /\b(sec[oa]s?|desidratad[oa]s?|tamaras?|noz(es)?|castanhas?|caju|amendoas?|avelas?|pistaches?|passas?|amendoim)\b/],
   ['graos', /^(feijao|grao de bico|lentilhas?|ervilhas?)\b/], ['arroz', /^arroz\b/], ['massa', /^(massas?|spaghetti|espaguete|penne|fusilli|tagliatelle|lasanha|gnocchi|macarrao)\b/],
-  ['conserva', /^(atum|sardinhas?|cavala|palmito|passata|azeitonas?|milho|polpa de tomate)\b/], ['cereais', /^(cereais|muesli|granola|aveia|chia|linhaca)\b/],
+  ['conserva', /^(atum|sardinhas?|cavala|palmito|passata|azeitonas?|milho|polpa de tomate)\b/], ['aveia', /^(aveia|flocos de aveia|farelos?)\b/], ['cereais', /^(cereais|muesli|granola|chia|linhaca)\b/],
   ['oleo', /^(oleo|azeite|vinagre(?! de limpeza))\b/], ['molho', /^(ketchup|mostarda|maionese|molhos?)\b/], ['farinha', /^(farinha|acucar|fermento)\b/],
   ['geleia', /^(geleia|marmelada|goiabada|mel|doce de)\b/], ['bolacha', /^(bolachas?|cookies?|biscoitos?)\b/], ['chocolate', /^(chocolates?|bombo(m|ns))\b/],
   ['papel', /^(papel (higienico|toalha)|guardanapos?|lencos?)\b/], ['roupa', /\broupa\b|^amaciante\b/], ['louca', /^(detergente|pastilhas?|abrilhantador|esponjas?)\b/],
@@ -47,7 +47,7 @@ export function parente(nome) {
 // Casa, higiene e temperos duram meses: pela frequência nunca apareciam. São os que a casa já comprou, mais os temperos que o dono pediu.
 export const SEMPRE = ['Vinho', 'Água das Pedras',
   'Pimenta', 'Cominho', 'Alho Desidratado', 'Massa de Alho', 'Cebola Desidratada', 'Noz-moscada', 'Páprica', 'Canela', 'Cúrcuma', 'Orégano', 'Louro', 'Tomilho',
-  'Azeite', 'Vinagre', 'Ketchup', 'Mostarda', 'Molho de Soja', 'Farinha', 'Fermento', 'Milho', 'Aveia em Flocos', 'Amêndoas', 'Cebola', 'Alho', 'Pimentão', 'Salmão', 'Salmão Defumado', 'Pescada',
+  'Azeite', 'Vinagre', 'Ketchup', 'Mostarda', 'Molho de Soja', 'Farinha', 'Fermento', 'Milho', 'Aveia em Flocos', 'Farelo de Aveia', 'Amêndoas', 'Cebola', 'Alho', 'Pimentão', 'Salmão', 'Salmão Defumado', 'Pescada',
   'Papel Higiênico', 'Papel Toalha', 'Guardanapos', 'Detergente', 'Pastilhas para Máquina de Louça', 'Abrilhantador', 'Sabão para Roupa', 'Amaciante', 'Água Sanitária', 'Limpa Vidros',
   'Limpador Multiuso', 'Creme de Limpeza', 'Gel Sanitário', 'Vinagre de Limpeza', 'Esponja', 'Saco de Lixo', 'Papel Alumínio', 'Papel para Assar', 'Filme Plástico',
   'Sabonete', 'Gel de Banho', 'Xampu', 'Condicionador', 'Pasta de Dentes', 'Escova de Dentes', 'Fio Dental', 'Desodorante', 'Cotonetes',
