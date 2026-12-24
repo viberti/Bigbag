@@ -110,7 +110,10 @@ test('muçarela fatiada, light ou magra é a muçarela; de búfala, ralada, mini
   const { nomeLista } = await import('../src/normaliza/nomeLista.js');
   for (const n of ['Queijo Mozzarella', 'Queijo Mozzarella Fatiado', 'Queijo Mozzarella Light', 'Queijo Mozzarella Magro', 'Mussarela', 'Muçarela light', 'Mozzarella fatiada']) assert.equal(nomeLista(n), 'Mozzarella', n);
   for (const n of ['Queijo Mozzarella de Búfala', 'Queijo Mozzarella Ralado', 'Mini Mozzarella', 'Mozzarella para Pizza', 'Mozzarella sem Lactose']) assert.notEqual(nomeLista(n), 'Mozzarella', n);
-  assert.equal(nomesDaLista([{ id: 1, nome: 'Queijo Mozzarella Light' }]).get(1), 'Muçarela');
+  assert.equal(nomesDaLista([{ id: 1, nome: 'Queijo Mozzarella Light' }]).get(1), 'Mussarela');
+  assert.equal(nomesDaLista([{ id: 1, nome: 'Muçarela de Búfala' }]).get(1), 'Mussarela de Búfala');
+  const { chaveItemLista } = await import('../src/normaliza/categoria.js');
+  assert.equal(chaveItemLista('muçarela'), chaveItemLista('mussarela')); assert.equal(chaveItemLista('mussarela'), chaveItemLista('Mozzarella'));
 });
 test('arroz basmati é arroz; thai, integral e de sushi ficam', async () => {
   const { nomeLista, pedeHabitual } = await import('../src/normaliza/nomeLista.js');

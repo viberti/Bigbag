@@ -34,7 +34,7 @@ const REGRAS = [
   ['meio gordo', 'semidesnatado', leite], ['magro', 'desnatado', leite], ['gordo', 'integral', leite], ['inteiro', 'integral', leite],
   ['^natas|^nata', 'creme de leite'], ['^natas acidas', 'creme azedo'], ['^natas frescas', 'creme de leite fresco'],
   ['^natas uht culinaria|^nata uht culinaria', 'creme de leite UHT culinário'], ['^natas pasteurizadas', 'creme de leite pasteurizado'],
-  ['mozzarella|mozarela|mozzarela', 'muçarela'],
+  ['mozzarella|mozarela|mozzarela|mucarela', 'mussarela'], // a casa prefere com "ss" (dono, 2026-12-24)
   ['para barrar', 'para passar'], ['creme barrar|creme de barrar', 'creme para passar'],
   // padaria e mercearia
   ['pao ralado', 'farinha de rosca'], ['papo seco', 'pão francês'], ['papos secos', 'pães franceses'], ['sande', 'sanduíche'], ['sandes', 'sanduíches'],
@@ -61,7 +61,7 @@ const REGRAS = [
   ['loica', 'louça'], ['maquina loica|maquina da loica|maquina de loica|maquina de lavar loica', 'máquina de lavar louça'],
 ];
 // Só para PROCURAR (o que se escreve em PT-BR de outra maneira).
-const SO_PROCURA = [['iogurte oikos', 'iogurte grego', /^iogurte oikos$/], ['oikos', 'iogurte grego', /^oikos$/], ['napolitana de chocolate|napolitanas de chocolate', 'pain au chocolat'], ['presunto', 'fiambre', /^presunto$/], ['presunto cru', 'presunto serrano', /^presunto cru$/], // em casa "presunto" é o cozido (dono, 2026-12-24)
+const SO_PROCURA = [['mucarela', 'mozzarella'], ['iogurte oikos', 'iogurte grego', /^iogurte oikos$/], ['oikos', 'iogurte grego', /^oikos$/], ['napolitana de chocolate|napolitanas de chocolate', 'pain au chocolat'], ['presunto', 'fiambre', /^presunto$/], ['presunto cru', 'presunto serrano', /^presunto cru$/], // em casa "presunto" é o cozido (dono, 2026-12-24)
   ['shampoo', 'champo'], ['picadinho de carne', 'carne picada'], ['file mignon', 'lombo de novilho'], ['detergente de louca', 'detergente da loica'],
   ['queijo creme', 'queijo fresco para barrar'], ['cream cheese', 'queijo fresco para barrar'],
   ['musli', 'muesli'], ['granola musli', 'muesli'], ['granola muesli', 'muesli']]; // a casa escreve "granola musli" e quer o muesli (dono, 2026-12-20)

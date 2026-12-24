@@ -23,8 +23,8 @@ test('o que se escreve em PT-BR encontra o nome do talão', () => {
   assert.equal(paraTalao('Carne moída').toLowerCase(), 'carne picada');
   assert.equal(paraTalao('Leite desnatado').toLowerCase(), 'leite magro');
   assert.equal(paraTalao('Pimentão').toLowerCase(), 'pimento');
-  assert.equal(nomeBr('Queijo Mozzarella Light'), 'Queijo Muçarela Light');
-  assert.equal(grupoDeNome('Muçarela'), 'lacticinios');
+  assert.equal(nomeBr('Queijo Mozzarella Light'), 'Queijo Mussarela Light');
+  assert.equal(grupoDeNome('Muçarela'), 'lacticinios'); assert.equal(grupoDeNome('Mussarela'), 'lacticinios');
   assert.equal(paraTalao('Pimentão doce'), 'Pimentão doce'); // a especiaria dos talões
   assert.equal(chaveItemLista('Creme de leite'), chaveItemLista('natas'));
   assert.notEqual(chaveItemLista('Creme de leite'), chaveItemLista('leite'));
