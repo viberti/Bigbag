@@ -37,7 +37,7 @@ const FORTES = [
   ['amendoa', '(miolo de )?amendoas?|pistac\\w+'], ['castanha', 'castanhas?( do para| do brasil)?'], ['caju', '(castanhas? de )?cajus?'], ['damascoseco', '(damascos?|alperces?) (secos?|desidratados?)'],
   ['damasco', 'damascos?|alperces?'], ['ameixaseca', 'ameixas? (secas?|desidratadas?)'], ['ameixa', 'ameixas?'], ['nectarina', 'nectarinas?'], ['figo', 'figos?'], ['mamao', 'mamao|papaias?'], ['guardanapo', 'guardanapos?'],
   ['lencos', 'lencos?( de bolso| de papel| umedecidos)?|toalhitas?'], ['salame', 'salame|pepperoni|chouricos?|paio|alheiras?|linguicas?'], ['mortadela', 'mortadelas?'],
-  ['fiambre', 'presunto cozido|fiambres?|peito de peru fatiado|pastrami'], ['grao', 'grao de bico'], ['lentilha', 'lentilhas?'], ['ervilha', 'ervilhas?|tremocos?|edamame|favas?'], ['batatadoce', 'batatas? doces?'],
+  ['fiambre', 'presunto cozido|presunto$|fiambres?|peito de peru fatiado|pastrami'], ['grao', 'grao de bico'], ['lentilha', 'lentilhas?'], ['ervilha', 'ervilhas?|tremocos?|edamame|favas?'], ['batatadoce', 'batatas? doces?'],
   ['fritas', 'batatas? (palitos?|congeladas?)'], ['mirtilo', 'mirtilos?'], ['framboesa', 'framboesas?|amoras?'],
   ['capsula', '(cafe )?(descafeinado )?(em )?capsulas?( de cafe)?|cafe (descafeinado )?em capsulas?( descafeinado)?|cafe \\w+ capsulas?'], ['xicara', 'cafe (soluvel|instantaneo|descafeinado)( descafeinado| soluvel)?|cevada'],
   ['filtro', 'filtros?( de| para)? cafe'], ['infusao', 'infusa?o?(oes)?( de)?|camomila|cha (preto|earl grey|english)'], ['picles', 'pickles|picles|pepinos? agridoces?'],

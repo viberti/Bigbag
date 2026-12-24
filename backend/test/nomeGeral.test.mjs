@@ -31,11 +31,11 @@ test('fruta e legumes: a variedade sai, outro produto fica', () => {
 });
 test('nome curto na lista: sai o detalhe, fica o que é outro produto', async () => {
   const { nomeLista } = await import('../src/normaliza/nomeLista.js');
-  for (const [a, b] of [['Hambúrguer da Vazia', 'Hambúrguer'], ['Croissant de Manteiga', 'Croissant'], ['Croissant Brioche', 'Croissant'], ['Sobremesa Láctea Natural + Proteínas', 'Iogurte'], ['Mini Stick Dental', 'Biscoito de Cachorro'], ['Fio Dentário', 'Fio Dentário'], ['Croissant Folhado', 'Croissant'], ['Croissants', 'Croissant'], ['Leite Meio Gordo', 'Leite'], ['Leite UHT Magro', 'Leite'], ['Leite Desnatado', 'Leite'], ['Pão de Forma Integral', 'Pão de Forma'], ['Peito de Frango do Campo', 'Peito de Frango'], ['Carne Picada Bovina', 'Carne Picada'],
+  for (const [a, b] of [['Hambúrguer da Vazia', 'Hambúrguer'], ['Croissant de Manteiga', 'Croissant'], ['Croissant Brioche', 'Croissant'], ['Sobremesa Láctea Natural + Proteínas', 'Iogurte'], ['Mini Stick Dental', 'Biscoito de Cachorro'], ['Fio Dentário', 'Fio Dentário'], ['Croissant Folhado', 'Croissant'], ['Croissants', 'Croissant'], ['Leite Meio Gordo', 'Leite'], ['Leite UHT Magro', 'Leite'], ['Leite Desnatado', 'Leite'], ['Pão de Forma Integral', 'Pão de Forma'], ['Peito de Frango do Campo', 'Peito de Frango'], ['Carne Picada Bovina', 'Carne Picada Bovina'], ['Carne Picada de Porco', 'Carne Picada'],
     ['Azeite Virgem Extra', 'Azeite'], ['Mel de Rosmaninho', 'Mel'], ['Iogurte Grego Natural', 'Iogurte Grego'], ['Fiambre de Perna', 'Fiambre'], ['Tomate Chucha', 'Tomate'], ['Ovos Classe M', 'Ovos'], ['Detergente concentrado', 'Detergente'],
     ['Queijo Mozzarella de Búfala', 'Mozzarella de Búfala'], ['Queijo Mozzarella Fatiado', 'Mozzarella Fatiada'], ['Iogurte Skyr de Morango', 'Skyr de Morango'], ['Sacos do Lixo 30 L', 'Sacos do Lixo'], ['Vinho Tinto Douro DOC', 'Vinho Tinto'], ['Lombos de Salmão sem Pele', 'Lombos de Salmão'], ['Papel Higiénico 3 Folhas', 'Papel Higiénico'], ['Massa Penne Rigati', 'Penne Rigati']])
     assert.equal(nomeLista(a), b);
-  for (const n of ['Hambúrguer de Frango', 'Pão para Hambúrguer', 'Croissant com Chocolate', 'Mini Croissant de Manteiga', 'Manteiga sem Sal', 'Carne moída de porco', 'Sal Grosso', 'Leite de Coco', 'Leite em Pó', 'Leite Magro sem Lactose', 'Leite Condensado Magro', 'Queijo de Cabra', 'Queijo Fresco', 'Massa de Alho', 'Farinha de Aveia', 'Água com Gás', 'Azeite Biológico',
+  for (const n of ['Hambúrguer de Frango', 'Pão para Hambúrguer', 'Croissant com Chocolate', 'Mini Croissant de Manteiga', 'Manteiga sem Sal', 'Sal Grosso', 'Leite de Coco', 'Leite em Pó', 'Leite Magro sem Lactose', 'Leite Condensado Magro', 'Queijo de Cabra', 'Queijo Fresco', 'Massa de Alho', 'Farinha de Aveia', 'Água com Gás', 'Azeite Biológico',
     'Detergente para Roupa', 'Iogurte Grego', 'Arroz Basmati', 'Peito de Peru', 'Mozzarella de búfala', 'Queijo para o café da manhã', 'Chocolate 85% culinário', 'Açúcar de Coco'])
     assert.equal(nomeLista(n), n);
 });
@@ -73,6 +73,19 @@ test('nomeNaLista: tira o enfeite, nunca o que é preciso saber para comprar nem
   for (const n of ['Sabão para máquina de lavar louça', 'Sabão para máquina de lavar roupa', 'Papel para forno', 'Fermento para bolo', 'Pasta de dente para Gabriel', 'Arroz e feijão', 'Mozzarella Light', 'Legumes congelados',
     'Queijo sem Lactose', 'Leite com proteína',  'Sabonete Líquido', 'Chocolate para Culinária', 'Pão de Queijo'])
     assert.equal(nomeNaLista(n), n);
+});
+test('presunto é o cozido, o serrano é o cru, carne moída é a de porco; a de boi não se mistura', async () => {
+  const { nomeLista } = await import('../src/normaliza/nomeLista.js');
+  const { chaveItemLista } = await import('../src/normaliza/categoria.js');
+  const { grupoGeral } = await import('../src/normaliza/gruposLista.js');
+  const { nomeCurto } = await import('../../frontend/src/produtoDisplay.js');
+  const ver = (n) => [nomesDaLista([{ id: 1, nome: n }]).get(1), nomeCurto(n)];
+  for (const [a, b] of [['Fiambre de Perna', 'Presunto'], ['Presunto Cozido', 'Presunto'], ['Presunto', 'Presunto'], ['Presunto Serrano Reserva Fatias', 'Presunto Cru'], ['Presunto Cru', 'Presunto Cru'], ['Carne Picada de Porco', 'Carne Moída'], ['Carne Moída', 'Carne Moída']])
+    assert.deepEqual(ver(a), [b, b], a);
+  const k = (n) => chaveItemLista(nomeLista(n));
+  assert.equal(k('presunto'), k('Fiambre de Perna')); assert.equal(k('presunto cru'), k('Presunto Serrano')); assert.notEqual(k('presunto'), k('presunto cru'));
+  assert.equal(k('carne moída'), k('Carne Picada de Porco')); assert.notEqual(k('carne moída'), k('Carne Picada Bovina'));
+  assert.equal(grupoGeral(nomeLista('Carne Picada Bovina')), 'carne');
 });
 test('as saladas de folhas são um pedido só; de frutas, russa e de rebentos ficam', async () => {
   const { nomeLista } = await import('../src/normaliza/nomeLista.js');

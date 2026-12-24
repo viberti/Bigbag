@@ -61,7 +61,8 @@ const REGRAS = [
   ['loica', 'louça'], ['maquina loica|maquina da loica|maquina de loica|maquina de lavar loica', 'máquina de lavar louça'],
 ];
 // Só para PROCURAR (o que se escreve em PT-BR de outra maneira).
-const SO_PROCURA = [['shampoo', 'champo'], ['picadinho de carne', 'carne picada'], ['file mignon', 'lombo de novilho'], ['detergente de louca', 'detergente da loica'],
+const SO_PROCURA = [['presunto', 'fiambre', /^presunto$/], ['presunto cru', 'presunto serrano', /^presunto cru$/], // em casa "presunto" é o cozido (dono, 2026-12-24)
+  ['shampoo', 'champo'], ['picadinho de carne', 'carne picada'], ['file mignon', 'lombo de novilho'], ['detergente de louca', 'detergente da loica'],
   ['queijo creme', 'queijo fresco para barrar'], ['cream cheese', 'queijo fresco para barrar'],
   ['musli', 'muesli'], ['granola musli', 'muesli'], ['granola muesli', 'muesli']]; // a casa escreve "granola musli" e quer o muesli (dono, 2026-12-20)
 

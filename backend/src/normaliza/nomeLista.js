@@ -68,7 +68,9 @@ const DETALHE = [
   [/^hamburguer(es)?$/, 1, palavras('de da do vazia bovino bovina vaca novilho carne angus classico contrafile'), cabeca(1)],
   [/^pao de forma$/, 3, palavras('integral escuro shape familiar com de e cereais sementes'), cabeca(3)],
   [/^iogurte grego$/, 2, palavras('natural'), cabeca(2)], [/^queijo minas$/, 2, palavras('frescal'), cabeca(2)],
-  [/^peito de frango$/, 3, palavras('do campo fresco'), cabeca(3)], [/^carne (picada|moida)$/, 2, palavras('de bovina bovino vaca novilho'), cabeca(2)],
+  [/^peito de frango$/, 3, palavras('do campo fresco'), cabeca(3)],
+  // carne moída, sem mais, é a de porco (dono, 2026-12-24); a de boi fica com o nome e a lista junta-a em "Carne"
+  [/^carne (picada|moida)$/, 2, palavras('de porco'), cabeca(2)],
   [/^carnes?$/, 1, palavras('de bovina bovino vaca novilho'), () => 'Carne'], [/^frutas?$/, 1, palavras('fresca frescas da epoca variada variadas'), () => 'Fruta'],
   [/^fiambre$/, 1, palavras('de da perna extra duroc forno'), cabeca(1)], [/^(espinafres?|rucula)$/, 1, palavras('em folha folhas baby selvagem'), cabeca(1)],
   [/^manteiga$/, 1, palavras('com sal acores'), cabeca(1)], [/^azeite$/, 1, palavras('virgem extra'), cabeca(1)], [/^oleo$/, 1, palavras('de girassol alimentar'), cabeca(1)],
@@ -88,7 +90,7 @@ export function semDetalheNaLista(nome) {
 // natural; leite = o que mais se leva): o preço é o desse produto, não o da variante mais barata (dono, 2026-12-20).
 // aqui em casa "queijo", sem mais, é o gouda (dono, 2026-12-23), como "carne" é a bovina
 export const oQueProcura = (nome) => (/^queijos?$/i.test(String(nome || '').trim()) ? 'Queijo Gouda' : nome);
-export const pedeHabitual = (nome) => /^(requeij(ao|oes)|skyr|leite|queijo|salada|hamburguer(es)?|pao de forma|peito de frango|fiambre|azeite|mel)$/.test(semAcento(String(nome || '').trim()));
+export const pedeHabitual = (nome) => /^(requeij(ao|oes)|skyr|leite|queijo|salada|hamburguer(es)?|pao de forma|peito de frango|fiambre|presunto|presunto cozido|carne (picada|moida)|azeite|mel)$/.test(semAcento(String(nome || '').trim()));
 // O nome como se MOSTRA na lista. O guardado fica inteiro (é com ele que se acha o preço); quem compara itens da lista usa este.
 // Além do detalhe, sai o que só repete ou só localiza (dono, 2026-12-22: "simplifica os nomes"): o tipo antes do nome próprio
 // ("Queijo Gouda" → "Gouda"), "sem pele", a região, e a gama em coisas que se pedem sempre do mesmo jeito (pasta de dentes…).
@@ -119,6 +121,8 @@ export const nomeLista = (nome) => { const n = String(nome || '').normalize('NFC
 // morango, carne de porco). Tabela de juízo humano. Revisão: dono, 2026-12-23.
 const MASSAS = 'gnocchi|raviolis?|tagliatelle|spaghetti|esparguete|espaguete|paccheri|cappelletti|girasoli|lasanha';
 const PEDIDO = [
+  // em PT-BR "presunto" é o cozido (fiambre, no talão); o serrano é o cru (dono, 2026-12-24)
+  [/^(?:fiambre|presunto cozido)$/, 'Presunto'], [/^presunto (?:serrano|cru)\b.*$/, 'Presunto Cru'],
   [/^((?:mini )?croissants?) (?:de manteiga|folhado|brioche|pequeno|simples|frances)\b(?!.*chocolate).*$/], [/^croissants? folhado com chocolate.*$/, 'Croissant de Chocolate'], [/^(croissants? de chocolate) .*$/],
   [/^(alcatra|maminha|picanha|fraldinha) (?:de )?(?:bovino|novilho|vaca).*$/], [/^bovino (fraldinha|maminha|alcatra|picanha)$/], [/^(bifes?) (?:de (?:novilho|bovino|vaca|vitela|vitelo)|extra tenro)$/],
   [/^(?:parmigiano|grana padano|parmesao)\b.*$/, 'Parmesão'], [/^(gouda|emmental|edam|flamengo|havarti|gorgonzola|provolone|pecorino|scamorza) .*$/], [/^(m(?:ozz?arell?a|ucarela|ussarela)) (?:fatiad[ao]|light|magr[ao])$/],
