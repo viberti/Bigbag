@@ -2,7 +2,7 @@ import { nomeNaLista, nomeQuadro } from '../src/normaliza/nomeLista.js';
 import { nomesDaLista } from '../../frontend/src/produtoDisplay.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { limparFormaGeral as f, frescoGeral } from '../src/nomeGeral.js';
+import { limparFormaGeral as f, frescoGeral, semDetalheNaLista } from '../src/nomeGeral.js';
 
 test('tira contagens e tamanhos', () => {
   assert.equal(f('24 OVOS Frescos'), 'Ovos Frescos');
@@ -143,6 +143,10 @@ test('doce de fruta é geleia; doce de leite e marmelada ficam', async () => {
   const skus = ['Doce de Figo', 'Doce de Leite', 'Doce de Pêssego', 'Marmelada'].map((n) => ({ id: n, nome_canonico: n, grupo: 'doces' }));
   assert.deepEqual(skusDoNome('Geleia', skus).map((s) => s.id).sort(), ['Doce de Figo', 'Doce de Pêssego']);
   assert.ok(casaNomeLista('Geleia', ['Doce de Figo']) && !casaNomeLista('Geleia', ['Doce de Leite']));
+});
+test('tomate cherry é tomate; pelado e para pizza não', () => {
+  assert.deepEqual(['Tomate Cherry', 'Tomate Cherry Pera', 'Tomate Mini Alongado', 'Tomate Cacho Cocktail', 'Tomate Pelado', 'Tomate para Pizza', 'Tomate Seco'].map(semDetalheNaLista),
+    ['Tomate', 'Tomate', 'Tomate', 'Tomate', 'Tomate Pelado', 'Tomate para Pizza', 'Tomate Seco']);
 });
 test('papel vegetal é o papel para assar', () => {
   assert.deepEqual(['Papel Vegetal', 'Papel para Assar', 'Papel para forno'].map(nomeNaLista), ['Papel para Assar', 'Papel para Assar', 'Papel para forno']);

@@ -62,9 +62,9 @@ test('os parentes ficam seguidos, a família mais comprada primeiro; tocar ou j�
   assert.deepEqual(ver({ itens })[0], acougue);
   assert.deepEqual(ver({ itens, jaEstavam: new Set([1]) })[0], acougue.filter((n) => n !== 'Peito de Frango'));
 });
-test('drágeas, cerveja e pouch nunca aparecem nos quadros', () => {
-  const g = gruposParaMontar({ chave, habituais: [{ produto: 'Drágeas com Cobertura de Chocolate', vezes: 9 }, { produto: 'Drageias com Cobertura de Chocolate', vezes: 9 }, { produto: 'Cerveja', vezes: 9 }, { produto: 'Pouch Proteico', vezes: 9 }, { produto: 'Chocolate', vezes: 5 }] });
-  assert.ok(nomes(g).includes('Chocolate') && !nomes(g).some((n) => /dr|cerv|pouch/i.test(n)));
+test('drágeas, cerveja, pouch, pernil e pinsa nunca aparecem nos quadros', () => {
+  const g = gruposParaMontar({ chave, habituais: [{ produto: 'Drágeas com Cobertura de Chocolate', vezes: 9 }, { produto: 'Drageias com Cobertura de Chocolate', vezes: 9 }, { produto: 'Cerveja', vezes: 9 }, { produto: 'Pouch Proteico', vezes: 9 }, { produto: 'Pernil de Porco', vezes: 9 }, { produto: 'Pinsa', vezes: 9 }, { produto: 'Perna de Porco', vezes: 9 }, { produto: 'Chocolate', vezes: 5 }] });
+  assert.ok(nomes(g).includes('Chocolate') && !nomes(g).some((n) => /dr|cerv|pouch|pern|pinsa/i.test(n)));
 });
 test('casa e higiene: sempre à vista, na sua seção, sem repetir o que já se mostra com o mesmo nome', () => {
   const todos = SEMPRE.filter((n) => ['higiene', 'limpeza'].includes(secaoDoQuadro(n)));
@@ -84,9 +84,9 @@ test('temperos e molhos: sempre à vista na mercearia, seguidos; os secos não r
   const { casaNomeLista } = await import('../src/ingest/reconciliarLista.js');
   const { secoes } = gruposParaMontar({ chave: (n) => chaveItemLista(nomeItem(n)), habituais: [{ produto: 'Sal de Mesa', vezes: 3 }, { produto: 'Damasco Seco', vezes: 2 }] });
   assert.deepEqual(secoes.find((s) => s.s === 'Mercearia').itens.map((q) => q.nome), ['Sal de Mesa', 'Pimenta', 'Cominho', 'Alho Desidratado', 'Cebola Desidratada', 'Noz-moscada', 'Páprica', 'Canela', 'Cúrcuma',
-    'Orégano', 'Louro', 'Tomilho', 'Damasco Seco', 'Azeite', 'Vinagre', 'Ketchup', 'Mostarda', 'Maionese', 'Molho de Soja']);
+    'Orégano', 'Louro', 'Tomilho', 'Damasco Seco', 'Azeite', 'Vinagre', 'Ketchup', 'Mostarda', 'Maionese', 'Molho de Soja', 'Fermento']);
   for (const [pedido, sim, nao] of [['Alho Desidratado', 'Alho Granulado', 'Alho Seco'], ['Cebola Desidratada', 'Cebola em Pó', 'Cebola'], ['Alho', 'Alho Seco', 'Alho Granulado'], ['Cebola', 'Cebola Roxa', 'Cebola em Pó'],
-    ['Vinagre', 'Vinagre Balsâmico', 'Vinagre de Limpeza'], ['Vinagre de Limpeza', 'Vinagre de Limpeza com Limão', 'Vinagre de Sidra'], ['Cúrcuma', 'Açafrão da Índia', 'Canela'], ['Pimenta', 'Pimenta Preta Moída', 'Pimento Vermelho'],
+    ['Vinagre', 'Vinagre Balsâmico', 'Vinagre de Limpeza'], ['Vinagre de Limpeza', 'Vinagre de Limpeza com Limão', 'Vinagre de Sidra'], ['Cúrcuma', 'Açafrão da Índia', 'Canela'], ['Fermento', 'Fermento de Padeiro', 'Farinha com Fermento'], ['Pimenta', 'Pimenta Preta Moída', 'Pimento Vermelho'],
     ['Presunto', 'Presunto Extrafino', 'Presunto Serrano Reserva']]) assert.deepEqual([casaNomeLista(pedido, [sim]), casaNomeLista(pedido, [nao])], [true, false], pedido);
 });
 test('higiene (corpo) e limpeza (casa) são seções separadas', () => {

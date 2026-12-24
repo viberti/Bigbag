@@ -66,6 +66,8 @@ const DETALHE = [
   [/^croissants?$/, 1, palavras('de com manteiga simples frances brioche folhado folhados pequeno pequenos industrializado'), () => 'Croissant'],
   // muçarela fatiada, light ou magra é a muçarela (dono, 2026-12-24); de búfala, ralada, mini ou para pizza é outro pedido
   [/^(?:queijo )?(?:mozz?arell?a|mucarela|mussarela)$/, 0, palavras('fatiada fatiado fatias em light ligeira ligeiro magra magro'), () => 'Queijo Mozzarella'],
+  // tomate cherry é tomate (dono, 2026-12-24); pelado, seco, polpa ou para pizza é outro pedido
+  [/^tomates?$/, 1, palavras('cherry cereja cocktail pera mini alongado cacho rama chucha redondo salada maduro'), () => 'Tomate'],
   // arroz, sem mais, é o basmati (dono, 2026-12-24); o agulha/longo comum também é "arroz"; thai, integral, de risoto ou de sushi é outro pedido
   [/^arroz$/, 1, palavras('basmati agulha longo comum branco extra'), () => 'Arroz'],
   // feijão preto cozido é feijão preto, e o mesmo para os outros (dono, 2026-12-24)
@@ -102,7 +104,7 @@ export function semDetalheNaLista(nome) {
 // natural; leite = o que mais se leva): o preço é o desse produto, não o da variante mais barata (dono, 2026-12-20).
 // aqui em casa "queijo", sem mais, é o gouda (dono, 2026-12-23), como "carne" é a bovina
 export const oQueProcura = (nome) => (/^queijos?$/i.test(String(nome || '').trim()) ? 'Queijo Gouda' : nome);
-export const pedeHabitual = (nome) => /^(requeij(ao|oes)|skyr|leite|queijo|salada|arroz|feijao preto|geleia|hamburguer(es)?|pao de forma|peito de frango|fiambre|presunto|presunto cozido|carne (picada|moida)|azeite|mel)$/.test(semAcento(String(nome || '').trim()));
+export const pedeHabitual = (nome) => /^(requeij(ao|oes)|skyr|leite|queijo|salada|arroz|feijao preto|tomates?|geleia|hamburguer(es)?|pao de forma|peito de frango|fiambre|presunto|presunto cozido|carne (picada|moida)|azeite|mel)$/.test(semAcento(String(nome || '').trim()));
 // O nome como se MOSTRA na lista. O guardado fica inteiro (é com ele que se acha o preço); quem compara itens da lista usa este.
 // Além do detalhe, sai o que só repete ou só localiza (dono, 2026-12-22: "simplifica os nomes"): o tipo antes do nome próprio
 // ("Queijo Gouda" → "Gouda"), "sem pele", a região, e a gama em coisas que se pedem sempre do mesmo jeito (pasta de dentes…).

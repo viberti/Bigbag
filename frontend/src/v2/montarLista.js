@@ -47,13 +47,13 @@ export function parente(nome) {
 // Casa, higiene e temperos duram meses: pela frequência nunca apareciam. São os que a casa já comprou, mais os temperos que o dono pediu.
 export const SEMPRE = ['Vinho', 'Água das Pedras',
   'Pimenta', 'Cominho', 'Alho Desidratado', 'Cebola Desidratada', 'Noz-moscada', 'Páprica', 'Canela', 'Cúrcuma', 'Orégano', 'Louro', 'Tomilho',
-  'Azeite', 'Vinagre', 'Ketchup', 'Mostarda', 'Maionese', 'Molho de Soja',
+  'Azeite', 'Vinagre', 'Ketchup', 'Mostarda', 'Maionese', 'Molho de Soja', 'Fermento',
   'Papel Higiênico', 'Papel Toalha', 'Guardanapos', 'Detergente', 'Pastilhas para Máquina de Louça', 'Abrilhantador', 'Sabão para Roupa', 'Amaciante', 'Água Sanitária', 'Limpa Vidros',
   'Limpador Multiuso', 'Creme de Limpeza', 'Gel Sanitário', 'Vinagre de Limpeza', 'Esponja', 'Saco de Lixo', 'Papel Alumínio', 'Papel para Assar', 'Filme Plástico',
   'Sabonete', 'Gel de Banho', 'Xampu', 'Condicionador', 'Pasta de Dentes', 'Escova de Dentes', 'Fio Dental', 'Desodorante', 'Cotonetes',
   'Biscoito de Cachorro', 'Saquinho'];
 // Nunca nos quadros, por mais que se comprem (dono, 2026-12-24); escrevendo, vão para a lista como tudo.
-const FORA = /\bdragei?as?\b|^cervejas?\b|^pouch\b/;
+const FORA = /\bdragei?as?\b|^cervejas?\b|^pouch\b|^pernil\b|^perna de porco\b|^pinsas?\b/;
 export const MAIS_COMPRADOS = 15; // revisão: dono, 2026-12-24
 export function gruposParaMontar({ sugestoes = [], habituais = [], itens = [], jaEstavam = new Set(), chave: chaveDe }) {
   if (!habituais.length) return { secoes: [], produtos: [] };
@@ -68,7 +68,7 @@ export function gruposParaMontar({ sugestoes = [], habituais = [], itens = [], j
   const vistos = new Set();
   const quadro = (nome) => {
     const k = chave(nome);
-    if (!k || vistos.has(k) || FORA.test(normAlfa(nome))) return null;
+    if (!k || vistos.has(k) || FORA.test(normAlfa(curto(nome)))) return null;
     vistos.add(k);
     const seus = naLista.get(k) || [], geral = grupoGeral(nome), estrela = comEstrela.has(k);
     if (seus.some((x) => jaEstavam.has(x.id) && (x.estado !== 'carrinho' || !geral || pedidoGeral(x.nome)))) return null;
