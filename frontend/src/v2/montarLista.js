@@ -53,7 +53,7 @@ export const SEMPRE = ['Vinho', 'Água das Pedras',
   'Sabonete', 'Gel de Banho', 'Xampu', 'Condicionador', 'Pasta de Dentes', 'Escova de Dentes', 'Fio Dental', 'Desodorante', 'Cotonetes',
   'Biscoito de Cachorro', 'Saquinho'];
 // Nunca nos quadros, por mais que se comprem (dono, 2026-12-24); escrevendo, vão para a lista como tudo.
-const FORA = /\bdragei?as?\b|^cervejas?\b|^pouch\b|^pernil\b|^perna de porco\b|^pinsas?\b|^(pao|paes) de deus\b/;
+const FORA = /\bdragei?as?\b|^cervejas?\b|^pouch\b|^pernil\b|^perna de porco\b|^pinsas?\b|^(pao|paes) de deus\b|^pain au chocolat\b/;
 export const MAIS_COMPRADOS = 15; // revisão: dono, 2026-12-24
 export function gruposParaMontar({ sugestoes = [], habituais = [], itens = [], jaEstavam = new Set(), chave: chaveDe }) {
   if (!habituais.length) return { secoes: [], produtos: [] };

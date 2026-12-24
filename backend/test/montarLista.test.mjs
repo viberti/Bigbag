@@ -62,9 +62,9 @@ test('os parentes ficam seguidos, a família mais comprada primeiro; tocar ou j�
   assert.deepEqual(ver({ itens })[0], acougue);
   assert.deepEqual(ver({ itens, jaEstavam: new Set([1]) })[0], acougue.filter((n) => n !== 'Peito de Frango'));
 });
-test('drágeas, cerveja, pouch, pernil, pinsa e pão de Deus nunca aparecem nos quadros', () => {
-  const g = gruposParaMontar({ chave, habituais: [{ produto: 'Drágeas com Cobertura de Chocolate', vezes: 9 }, { produto: 'Drageias com Cobertura de Chocolate', vezes: 9 }, { produto: 'Cerveja', vezes: 9 }, { produto: 'Pouch Proteico', vezes: 9 }, { produto: 'Pernil de Porco', vezes: 9 }, { produto: 'Pinsa', vezes: 9 }, { produto: 'Pão de Deus', vezes: 9 }, { produto: 'Perna de Porco', vezes: 9 }, { produto: 'Chocolate', vezes: 5 }] });
-  assert.ok(nomes(g).includes('Chocolate') && !nomes(g).some((n) => /dr|cerv|pouch|pern|pinsa|deus/i.test(n)));
+test('drágeas, cerveja, pouch, pernil, pinsa, pão de Deus e pain au chocolat nunca aparecem nos quadros', () => {
+  const g = gruposParaMontar({ chave, habituais: [{ produto: 'Drágeas com Cobertura de Chocolate', vezes: 9 }, { produto: 'Drageias com Cobertura de Chocolate', vezes: 9 }, { produto: 'Cerveja', vezes: 9 }, { produto: 'Pouch Proteico', vezes: 9 }, { produto: 'Pernil de Porco', vezes: 9 }, { produto: 'Pinsa', vezes: 9 }, { produto: 'Pão de Deus', vezes: 9 }, { produto: 'Pain au Chocolat', vezes: 9 }, { produto: 'Napolitana de Chocolate', vezes: 9 }, { produto: 'Perna de Porco', vezes: 9 }, { produto: 'Chocolate', vezes: 5 }] });
+  assert.ok(nomes(g).includes('Chocolate') && !nomes(g).some((n) => /dr|cerv|pouch|pern|pinsa|deus|pain|napol/i.test(n)));
 });
 test('casa e higiene: sempre à vista, na sua seção, sem repetir o que já se mostra com o mesmo nome', () => {
   const todos = SEMPRE.filter((n) => ['higiene', 'limpeza'].includes(secaoDoQuadro(n)));
