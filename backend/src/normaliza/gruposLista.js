@@ -23,7 +23,7 @@ const NAO_FRUTA = /\b(?:sec[oa]s?|passas?|desidratad[oa]s?|liofilizad[oa]s?|cong
 
 const QUEIJOS = /^(?:queij(?:os?|inhos?)|gouda|edam|emmental|flamengo|brie|camembert|cheddar|feta|roquefort|gorgonzola|provolone|pecorino|manchego|havarti|scamorza|gruyere)\b/;
 // muçarela e parmesão (e o grana padano, que faz de parmesão) ficam pelo nome; cottage, ricota, burrata, mascarpone e requeijão não são "queijo" no pedido
-const NAO_QUEIJO = /\b(?:mozz?arell?a|mu(?:c|ss)arela|parmesao|parmigiano|grana|cottage|ricott?a|burrata|mascarpone|stracciatella|requeijao|sem lactose|vegan[oa]?|vegetal)\b/;
+const NAO_QUEIJO = /\b(?:mozz?arell?a|mu(?:c|ss)arela|parmesao|parmigiano|grana|cottage|ricott?a|burrata|mascarpone|stracciatella|requeijao|queijos? brancos?|sem lactose|vegan[oa]?|vegetal)\b/;
 
 const SECAS = /^(?:tamaras?|passas?|(?:damascos?|alperces?|figos?|ameixas?|uvas?|macas?|mangas?|bananas?|peras?|pessegos?|arandos?|mirtilos?|abacaxis?|ananas|papaias?|kiwis?|cerejas?|morangos?)\b.*\b(?:sec[oa]s?|desidratad[oa]s?|passas?))\b/;
 const NAO_SECA = /\b(?:barras?|barritas?|chocolate|cobertura|iogurte|bolachas?|cha|sumo|doce de|geleia|pasta)\b/;

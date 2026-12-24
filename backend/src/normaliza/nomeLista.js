@@ -54,7 +54,7 @@ const DETALHE = [
   [/^guardanapos?$/, 1, palavras('folhas folha de papel brancos branco'), () => 'Guardanapos'],
   [/^(tablete de )?chocolates?$/, 0, palavras('preto negro extra arriba equador cacau com de e sal marinho flor caramelo avelas mousse ao leite tablete'), () => 'Chocolate'],
   // requeijão de ovelha, cabra ou mistura, skyr natural ou de sabor: pede-se só "requeijão" e "skyr" (dono, 2026-12-20 e 24)
-  [/^requeij(ao|oes)$/, 1, palavras('de do da e com ovelha cabra vaca mistura serrano serra estrela dop tradicional fresco'), () => 'Requeijão'],
+  [/^requeij(ao|oes)$/, 1, palavras('de do da e com ovelha cabra vaca mistura serrano serra estrela dop tradicional fresco'), () => 'Requeijão'], [/^queijos? brancos?$/, 2, new Set(), () => 'Requeijão'],
   [/^(?:iogurtes? )?skyr$/, 0, palavras('natural de com e sabor fruta frutas morango mirtilo mirtilos framboesa coco ananas abacaxi pessego maracuja pessego-maracuja manga banana cereja baunilha limao vermelhos frutos'), () => 'Skyr'],
   [/^cafe$/, 1, palavras('moido intenso fortissimo fortissim platinum forte normal gold brasil colombia do torrado braseado ristretto soluvel instantaneo descafeinado em capsulas capsula'),
     (t) => { const c = tipoCafe(t.join(' ')); return `Café${c.includes('soluvel') ? ' Solúvel' : ''}${c.includes('descafeinado') ? ' Descafeinado' : ''}${c.includes('capsulas') ? ' em Cápsulas' : ''}`; }],
@@ -106,7 +106,7 @@ export function semDetalheNaLista(nome) {
 // natural; leite = o que mais se leva): o preço é o desse produto, não o da variante mais barata (dono, 2026-12-20).
 // aqui em casa "queijo", sem mais, é o gouda (dono, 2026-12-23), como "carne" é a bovina
 export const oQueProcura = (nome) => (/^queijos?$/i.test(String(nome || '').trim()) ? 'Queijo Gouda' : nome);
-export const pedeHabitual = (nome) => /^(requeij(ao|oes)|skyr|leite|queijo|salada|arroz|feijao preto|tomates?|geleia|hamburguer(es)?|pao de forma|peito de frango|fiambre|presunto|presunto cozido|carne (picada|moida)|azeite|mel)$/.test(semAcento(String(nome || '').trim()));
+export const pedeHabitual = (nome) => /^(requeij(ao|oes)|queijo branco|skyr|leite|queijo|salada|arroz|feijao preto|tomates?|geleia|hamburguer(es)?|pao de forma|peito de frango|fiambre|presunto|presunto cozido|carne (picada|moida)|azeite|mel)$/.test(semAcento(String(nome || '').trim()));
 // O nome como se MOSTRA na lista. O guardado fica inteiro (é com ele que se acha o preço); quem compara itens da lista usa este.
 // Além do detalhe, sai o que só repete ou só localiza (dono, 2026-12-22: "simplifica os nomes"): o tipo antes do nome próprio
 // ("Queijo Gouda" → "Gouda"), "sem pele", a região, e a gama em coisas que se pedem sempre do mesmo jeito (pasta de dentes…).
@@ -141,6 +141,8 @@ const MASSAS = 'gnocchi|raviolis?|tagliatelle|spaghetti|esparguete|espaguete|pac
 const PEDIDO = [
   [/^agua (?:com gas |das )?pedras\b.*$/, 'Água das Pedras'],
   // em PT-BR "presunto" é o cozido (fiambre, no talão); o serrano é o cru (dono, 2026-12-24)
+  // o requeijão português não é o brasileiro, de barrar: a casa chama-lhe queijo branco (dono, 2026-12-24)
+  [/^requeij(?:ao|oes)\b.*$/, 'Queijo Branco'],
   [/^(?:fiambre|presunto cozido)$/, 'Presunto'], [/^presunto (?:serrano|cru)\b.*$/, 'Presunto Cru'],
   [/^((?:mini )?croissants?) (?:de manteiga|folhado|brioche|pequeno|simples|frances)\b(?!.*chocolate).*$/], [/^croissants? folhado com chocolate.*$/, 'Croissant de Chocolate'], [/^(croissants? de chocolate) .*$/],
   [/^(alcatra|maminha|picanha|fraldinha) (?:de )?(?:bovino|novilho|vaca).*$/], [/^bovino (fraldinha|maminha|alcatra|picanha)$/], [/^(bifes?) (?:de (?:novilho|bovino|vaca|vitela|vitelo)|extra tenro)$/],

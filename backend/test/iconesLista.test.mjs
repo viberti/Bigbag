@@ -4,7 +4,7 @@ import { COR_SECAO, corDaSecao, iconeDaLista } from '../../frontend/src/v2/icone
 import { SEC_LABEL } from '../../frontend/src/listaFormato.js';
 import { SVG } from '../../frontend/src/v2/iconesSvg.js';
 
-const CASOS = { potequeijo: ['Cottage', 'Queijo Cottage'], requeijao: ['Requeijão', 'Requeijão Magro'], banana: ['Banana', 'Bananas'], hamburguer: ['Hambúrguer da Vazia'], paohamb: ['Pão para Hambúrguer', 'Pão de Hambúrguer Brioche'], folha: ['Rúcula'], ovos: ['Ovos'], clara: ['Claras'], paoforma: ['Pão de Forma Integral'],
+const CASOS = { potequeijo: ['Cottage', 'Queijo Cottage'], requeijao: ['Queijo Branco', 'Requeijão', 'Requeijão Magro'], banana: ['Banana', 'Bananas'], hamburguer: ['Hambúrguer da Vazia'], paohamb: ['Pão para Hambúrguer', 'Pão de Hambúrguer Brioche'], folha: ['Rúcula'], ovos: ['Ovos'], clara: ['Claras'], paoforma: ['Pão de Forma Integral'],
   detergente: ['Detergente'], limpeza: ['Creme de Limpeza com Limão'], pastilha: ['Pastilha Máquina de lavar louça'], borrifador: ['Vinagre de limpeza'], roupa: ['Sabão para máquina de lavar roupa', 'Detergente para Roupa'], leite: ['Leite', 'Leite sem Lactose'], natas: ['Creme de leite', 'Natas para Culinária'], manteiga: ['Manteiga'],
   osso: ['Mini Stick Dental', 'Biscoito de Cachorro', 'Snacks Dentários para Cães Adultos'],
   iogurte: ['Sobremesa Láctea Natural + Proteínas', 'Iogurte'], iogurtegrego: ['Iogurte Grego', 'Iogurte Grego Light'], skyrfruta: ['Iogurte de Morango', 'Skyr de Morango', 'Iogurte Skyr de Morango'], skyr: ['Skyr', 'Skyr Natural'], peito: ['Peito de Frango'], bifefrango: ['Bife de Frango'], peru: ['Peito de peru'], lombinhos: ['Lombinhos de Frango'], frango: ['Coxas de Frango', 'Frango'],

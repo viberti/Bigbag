@@ -19,7 +19,7 @@ test('fruta = todas menos a banana; seca, congelada, sumo e limpeza não', () =>
 });
 test('queijo = todos menos muçarela e parmesão', () => {
   for (const n of ['Queijo', 'Queijo Gouda Fatiado', 'Gouda', 'Edam', 'Flamengo Light', 'Queijo de Cabra', 'Queijo Minas', 'Queijo Fresco', 'Brie', 'Queijo para Sandes']) assert.equal(grupoGeral(n), 'queijo', n);
-  for (const n of ['Queijo Mozzarella', 'Muçarela Ralada', 'Mussarela', 'Parmesão', 'Queijo Parmesão Ralado', 'Queijo Parmigiano Reggiano', 'Queijo Grana Padano', 'Queijo Cottage', 'Requeijão', 'Pão de Queijo', 'Queijo sem Lactose']) assert.equal(grupoGeral(n), null, n);
+  for (const n of ['Queijo Mozzarella', 'Muçarela Ralada', 'Mussarela', 'Parmesão', 'Queijo Parmesão Ralado', 'Queijo Parmigiano Reggiano', 'Queijo Grana Padano', 'Queijo Cottage', 'Requeijão', 'Queijo Branco', 'Pão de Queijo', 'Queijo sem Lactose']) assert.equal(grupoGeral(n), null, n);
   assert.deepEqual(juntarGerais([{ id: 1, nome: 'Gouda', estado: 'ativo' }, { id: 2, nome: 'Muçarela' }, { id: 3, nome: 'Queijo Minas', estado: 'ativo' }]).map((x) => x.nome), ['Queijo', 'Muçarela']);
   assert.ok(casaNomeLista('Queijo', ['Queijo Edam Fatiado']) && !casaNomeLista('Queijo', ['Queijo Mozzarella']));
   assert.deepEqual(['Queijo', 'Carne'].map(geralSemPreco), [null, 'carne']);
