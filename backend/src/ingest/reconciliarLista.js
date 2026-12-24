@@ -7,7 +7,7 @@
 // ("Bananas" casa "Banana"). Conservador: token a mais na lista → NÃO casa.
 const STOP = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'com', 'sem', 'para', 'em', 'a', 'o', 'os', 'as', 'un', 'kg', 'g', 'ml', 'l', 'cl']);
 import { paraTalao } from '../normaliza/nomesBr.js';
-import { grupoGeral, pedidoGeral } from '../normaliza/gruposLista.js';
+import { grupoGeral, pedidoGeral, leiteDaMerenda } from '../normaliza/gruposLista.js';
 import { mesmoPedido } from '../normaliza/detalheCompra.js';
 import { normAlfa as norm, tokenRegional, singularizar } from '../normaliza/categoria.js'; // unificação 2026-06-13 (collapse/trim extra é inócuo: usos tokenizam)
 const stem = (t) => { const r = tokenRegional(t); return r !== singularizar(t) ? r : t.replace(/s$/, ''); }; // "Abobrinha" sai com o talão que diz "Curgete"
@@ -41,6 +41,17 @@ export function casaNomeLista(nomeLista, candidatos) {
   return false;
 }
 
+// O pacotinho de 200 ml só se reconhece na linha do talão ("LEITE UHT M/GORDO CNT 3*200ML"): é o leite da merenda, não o litro.
+const LEITE_SIMPLES = /^leites?( (uht|magro|meio gordo|inteiro|gordo|desnatado|semidesnatado|integral))*$/;
+export function riscaLinha(nome, p) {
+  const peq = LEITE_SIMPLES.test(norm(p.c)) && /(?:^|\D)(?:200\s*ml|20\s*cl)\b/i.test(p.d || '');
+  if (leiteDaMerenda(nome)) return peq;
+  return !(peq && LEITE_SIMPLES.test(norm(nome))) && casaNomeLista(nome, candidatos(nome, p));
+}
+// a linha crua do talão é abreviada e sem conectores ("CHOC LEITE") → só decide se não houver nome limpo
+// ou se a sua 1.ª palavra for a pedida ("NUTELLA 400G", cujo nome limpo é "Creme de Avelã")
+const candidatos = (nome, p) => [p.c, p.ns, !p.c || toks(nome).includes(toks(p.d)[0]) ? p.d : null];
+
 // Corre no fim da ingestão de cada fatura. Devolve { comprados: [nomes], restantes }.
 // Vale para TODAS as listas (migr. 099: 'bigbag' e 'simples') de propósito — o que o talão
 // prova que se comprou sai de qualquer lista da casa, não só da do BigBag.
@@ -56,10 +67,7 @@ export async function reconciliarListaComFatura(pool, faturaId) {
       WHERE i.fatura_id = ? AND i.is_non_product = 0`,
     [faturaId],
   );
-  // a linha crua do talão é abreviada e sem conectores ("CHOC LEITE") → só decide se não houver nome limpo
-  // ou se a sua 1.ª palavra for a pedida ("NUTELLA 400G", cujo nome limpo é "Creme de Avelã")
-  const candidatos = (nome, p) => [p.c, p.ns, !p.c || toks(nome).includes(toks(p.d)[0]) ? p.d : null];
-  const sai = listaItens.filter((li) => produtos.some((p) => casaNomeLista(li.nome, candidatos(li.nome, p))));
+  const sai = listaItens.filter((li) => produtos.some((p) => riscaLinha(li.nome, p)));
   if (sai.length) {
     await pool.query("UPDATE lista_item SET estado = 'comprado', fatura_id = ? WHERE id IN (?)", [faturaId, sai.map((x) => x.id)]);
   }

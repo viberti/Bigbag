@@ -42,12 +42,14 @@ export function grupoGeral(nome) {
   return FRUTAS.test(n) && !NAO_FRUTA.test(n) ? 'fruta' : null;
 }
 export const NOME_GERAL = { carne: 'Carne', fruta: 'Fruta', queijo: 'Queijo', massa: 'Massa', seca: 'Fruta Seca' };
-const SECAO = { carne: 'carne', fruta: 'frutas', queijo: 'lacticinios', massa: 'mercearia', seca: 'mercearia' };
+const SECAO = { carne: 'carne', fruta: 'frutas', queijo: 'lacticinios', massa: 'mercearia', seca: 'mercearia', leitemerenda: 'merenda' };
 // o item é o pedido geral, sem corte nem fruta escolhida? → 'carne' | 'fruta' | null
 export const pedidoGeral = (nome) => { const n = norm(nome); return Object.keys(GERAL).find((g) => GERAL[g].test(n)) || null; };
 export const secaoGeral = (g) => SECAO[g];
 // "Carne" e "Fruta" não têm preço antes de se escolher; "Queijo" tem, o do gouda
-export const geralSemPreco = (nome) => { const g = pedidoGeral(nome); return g === 'queijo' ? null : g; };
+// O leite da merenda (pacotinhos de 200 ml) é o mesmo produto do litro nas compras: sem isto levava o preço do litro (dono, 2026-12-24)
+export const leiteDaMerenda = (nome) => /^leites? (?:da |de |para )?(?:a )?merenda$/.test(norm(nome));
+export const geralSemPreco = (nome) => { if (leiteDaMerenda(nome)) return 'leitemerenda'; const g = pedidoGeral(nome); return g === 'queijo' ? null : g; };
 
 // Os itens da lista como se veem: carne e fruta num quadro cada, no lugar do primeiro. `itens` = os verdadeiros; `escolhidos` = os que
 // dizem qual é (o "Carne" sozinho não conta). Com um só, herda-lhe a quantidade.

@@ -38,7 +38,7 @@ test('o que já estava na lista ao abrir não se repete em baixo; tirado da list
 test('os mais comprados por seção do mercado, o mais comprado à frente em cada uma', () => {
   const habituais = ['Café', 'Tomate', 'Parmesão', 'Arroz', 'Batata', 'Fio Dentário'].map((produto) => ({ produto }));
   const { secoes } = gruposParaMontar({ chave, habituais });
-  assert.deepEqual(secoes.filter((s) => !['Bebidas', 'Doces e snacks', 'Peixe e marisco', 'Temperos e especiarias', 'Limpeza e casa', 'Pet'].includes(s.s)).map((s) => [s.s, s.itens.map((q) => q.nome).filter((n) => !SEMPRE.includes(n))]), [['Frutas e vegetais', ['Fruta', 'Tomate', 'Batata']], ['Açougue e frios', ['Carne']],
+  assert.deepEqual(secoes.filter((s) => !['Merenda', 'Bebidas', 'Doces e snacks', 'Peixe e marisco', 'Temperos e especiarias', 'Limpeza e casa', 'Pet'].includes(s.s)).map((s) => [s.s, s.itens.map((q) => q.nome).filter((n) => !SEMPRE.includes(n))]), [['Frutas e vegetais', ['Fruta', 'Tomate', 'Batata']], ['Açougue e frios', ['Carne']],
     ['Laticínios e ovos', ['Queijo', 'Parmesão']], ['Mercearia', ['Massa', 'Fruta Seca', 'Café', 'Arroz']], ['Higiene', ['Fio Dentário']]]);
 });
 test('a seção não muda quando o servidor devolve o item noutro corredor', () => {
@@ -107,4 +107,17 @@ test('Pet: seção própria, sem repetir o que os talões já trazem com outro n
   assert.deepEqual(pet([{ produto: 'Sal' }]), ['Biscoito de Cachorro', 'Saquinho']);
   assert.deepEqual(pet([{ produto: 'Sacos Higiénicos para Cães' }, { produto: 'Mini Stick Dental' }]), ['Saquinho', 'Biscoito de Cachorro']);
   assert.deepEqual(['Saquinho', 'Ração para gatos', 'Saco de Lixo', 'Pão de cachorro quente'].map((n) => grupoNaLista(n)), ['pet', 'pet', 'limpeza', 'padaria']);
+});
+test('merenda: leite de 200 ml, achocolatado e suco de laranja numa seção; o litro e o pacotinho não se riscam um ao outro', async () => {
+  const { riscaLinha } = await import('../src/ingest/reconciliarLista.js');
+  const { geralSemPreco } = await import('../src/normaliza/gruposLista.js');
+  const { secoes } = gruposParaMontar({ chave: (n) => chaveItemLista(nomeItem(n)), habituais: [{ produto: 'Leite', vezes: 9 }, { produto: 'Leite Achocolatado', vezes: 5 }, { produto: 'Sumo 100% Laranja', vezes: 4 }] });
+  assert.equal(secoes.find((s) => s.s === 'Merenda').itens.length, 3);
+  for (const n of ['Leite da Merenda', 'Leite com Chocolate', 'Achocolatado', 'Suco de Laranja', 'Sumo 100% Laranja']) assert.equal(grupoNaLista(n), 'merenda', n);
+  for (const n of ['Leite', 'Leite de Coco', 'Chocolate em Pó', 'Laranja', 'Suco de Uva']) assert.notEqual(grupoNaLista(n), 'merenda', n);
+  const peq = { c: 'Leite Meio Gordo', ns: null, d: 'LEITE UHT M/GORDO CNT 3*200ML' }, litro = { c: 'Leite Meio Gordo', ns: null, d: 'LEITE M/GORDO CNT 6*1L' }, choc = { c: 'Leite Achocolatado', ns: null, d: 'LEITE C/CHOC MIMOSA 4*200ML' };
+  assert.deepEqual([peq, litro, choc].map((p) => riscaLinha('Leite da Merenda', p)), [true, false, false]);
+  assert.deepEqual([peq, litro].map((p) => riscaLinha('Leite', p)), [false, true]);
+  assert.ok(riscaLinha('Leite Achocolatado', choc) && riscaLinha('Suco de Laranja', { c: 'Sumo 100% Laranja', ns: null, d: 'SUMO 100% LARANJA CNT 200ML' }));
+  assert.ok(geralSemPreco('Leite da Merenda') && !geralSemPreco('Leite'));
 });

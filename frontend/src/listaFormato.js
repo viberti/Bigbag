@@ -17,10 +17,10 @@ const eur = (v) => fmtPreco(v);
 
 // grupo (lente de loja) → rótulo de secção cartoon
 export const SEC_LABEL = { frutas: 'Frutas e vegetais', carne: 'Açougue e frios', peixe: 'Peixe e marisco',
-  lacticinios: 'Laticínios e ovos', padaria: 'Padaria', congelados: 'Congelados', bebidas: 'Bebidas',
+  lacticinios: 'Laticínios e ovos', padaria: 'Padaria', congelados: 'Congelados', bebidas: 'Bebidas', merenda: 'Merenda',
   doces: 'Doces e snacks', mercearia: 'Mercearia', especiarias: 'Temperos e especiarias', higiene: 'Higiene', limpeza: 'Limpeza e casa', pet: 'Pet', outros: 'Outros' };
 export const secDe = (it) => SEC_LABEL[it.grupo] || 'Outros';
-export const SEC_ORDER = ['Frutas e vegetais', 'Açougue e frios', 'Peixe e marisco', 'Padaria', 'Laticínios e ovos', 'Congelados', 'Mercearia', 'Temperos e especiarias', 'Bebidas', 'Doces e snacks', 'Higiene', 'Limpeza e casa', 'Pet', 'Outros'];
+export const SEC_ORDER = ['Frutas e vegetais', 'Açougue e frios', 'Peixe e marisco', 'Padaria', 'Laticínios e ovos', 'Merenda', 'Congelados', 'Mercearia', 'Temperos e especiarias', 'Bebidas', 'Doces e snacks', 'Higiene', 'Limpeza e casa', 'Pet', 'Outros'];
 export const ordSec = (s) => { const i = SEC_ORDER.indexOf(s); return i < 0 ? 99 : i; };
 
 // agrupa itens por secção, ordenando por SEC_ORDER (cada cabeçalho aparece 1×)
