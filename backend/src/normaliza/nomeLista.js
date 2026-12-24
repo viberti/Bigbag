@@ -63,6 +63,8 @@ const DETALHE = [
   [/^leites?$/, 1, palavras('uht magro m/gordo m/magro meio gordo meio-gordo desnatado semidesnatado inteiro integral fresco pasteurizado de vaca'), () => 'Leite'],
   // croissant de manteiga, brioche ou folhado é o croissant de sempre (dono, 2026-12-23); com chocolate, integral ou mini é outro pedido
   [/^croissants?$/, 1, palavras('de com manteiga simples frances brioche folhado folhados pequeno pequenos industrializado'), () => 'Croissant'],
+  // a mistura de folhas (aromática, gourmet, ibérica…) escolhe-se na loja: é "salada" (dono, 2026-12-24); de frutas, russa ou de rebentos é outro pedido
+  [/^saladas?$/, 1, palavras('gourmet iberica iberico aromatica aromaticas exotica riva variada mista premium lolo e tango estacoes'), () => 'Salada'],
   [/^hamburguer(es)?$/, 1, palavras('de da do vazia bovino bovina vaca novilho carne angus classico contrafile'), cabeca(1)],
   [/^pao de forma$/, 3, palavras('integral escuro shape familiar com de e cereais sementes'), cabeca(3)],
   [/^iogurte grego$/, 2, palavras('natural'), cabeca(2)], [/^queijo minas$/, 2, palavras('frescal'), cabeca(2)],
@@ -86,7 +88,7 @@ export function semDetalheNaLista(nome) {
 // natural; leite = o que mais se leva): o preço é o desse produto, não o da variante mais barata (dono, 2026-12-20).
 // aqui em casa "queijo", sem mais, é o gouda (dono, 2026-12-23), como "carne" é a bovina
 export const oQueProcura = (nome) => (/^queijos?$/i.test(String(nome || '').trim()) ? 'Queijo Gouda' : nome);
-export const pedeHabitual = (nome) => /^(requeij(ao|oes)|skyr|leite|queijo|hamburguer(es)?|pao de forma|peito de frango|fiambre|azeite|mel)$/.test(semAcento(String(nome || '').trim()));
+export const pedeHabitual = (nome) => /^(requeij(ao|oes)|skyr|leite|queijo|salada|hamburguer(es)?|pao de forma|peito de frango|fiambre|azeite|mel)$/.test(semAcento(String(nome || '').trim()));
 // O nome como se MOSTRA na lista. O guardado fica inteiro (é com ele que se acha o preço); quem compara itens da lista usa este.
 // Além do detalhe, sai o que só repete ou só localiza (dono, 2026-12-22: "simplifica os nomes"): o tipo antes do nome próprio
 // ("Queijo Gouda" → "Gouda"), "sem pele", a região, e a gama em coisas que se pedem sempre do mesmo jeito (pasta de dentes…).
@@ -125,7 +127,7 @@ const PEDIDO = [
   [/^(atum|cavala|sardinhas?) (?:em|ao) .*$/], [/^filetes? de (atum|anchovas?|pescada|panga)\b.*$/], [/^(?:lombos?|medalh(?:ao|oes)|postas?) de (salmao|bacalhau)$/], [/^(bacalhau) em postas$/],
   [/^(mortadela|salame|kefir|tofu|muesli|ketchup|mostarda|cerveja|tortilhas?|wraps?|canela|malagueta|gengibre|manjericao|tomilho) .*$/],
   [new RegExp(`^(${MASSAS}) .*$`)], [/^(penne|fusilli) rigat[ei]$/], [/^(passata) de tomate.*$/], [/^(pa(?:o|es) (?:de|para) hamburguer) .*$/], [/^(pa(?:o|es) de centeio) .*$/], [/^pao forma proteico$/, 'Pão Proteico'],
-  [/^(pao com nozes) .*$/], [/^(saladas?) (?:gourmet|iberica|aromatica|exotica|riva|variada|lolo.*|4 estacoes)$/], [/^(tomates? cherry) .*$/], [/^(cogumelos?) (?:portobello|laminados?|marron|brancos?)$/],
+  [/^(pao com nozes) .*$/], [/^(tomates? cherry) .*$/], [/^(cogumelos?) (?:portobello|laminados?|marron|brancos?)$/],
   [/^(azeitonas?) (?:verdes?|pretas?|gigantes|rodelas|chupadedos)$/], [/^(caju|avela) (?:frito|torrad[ao]).*$/], [/^(amendoas?) (?:com pele|laminadas?|palitadas?|moid[ao])$/], [/^(noz(?:es)?) em pedacos$/],
   [/^(tamaras?) .*$/], [/^sementes? de (chia|linhaca)\b.*$/], [/^(linhaca) .*$/], [/^flocos de (aveia)\b.*$/], [/^(milho) doce$/], [/^(peras?) (?:abate.*|rocha|conference)$/], [/^(batata doce) laranja$/],
   [/^(grao de bico) cozido$/], [/^(?:sumo|suco) 100% laranja$/, 'Suco de Laranja'], [/^(cafe) (?:encorpado|qualita oro|para maquina)$/], [/^(cha preto) .*$/], [/^(cereais) (?:especial|fitness|frosties|linha|multicereais$).*$/],

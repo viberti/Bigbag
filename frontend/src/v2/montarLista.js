@@ -36,7 +36,9 @@ export function gruposParaMontar({ sugestoes = [], habituais = [], itens = [], j
     return { chave: k, nome, grupo: secaoDoQuadro(nome), quantidade: quantidade || 1, ativos: seus.filter((x) => x.estado !== 'carrinho'), noCarrinho: seus.some((x) => x.estado === 'carrinho') };
   };
   const acabando = sugestoes.map((s) => quadro(s.nome, s.quantidade)).filter(Boolean);
+  // o que está acabando aparece TAMBÉM na sua seção, com a mesma quantidade (dono, 2026-12-24: procurou a rúcula nos vegetais e não a viu)
+  vistos.clear(); const quantos = new Map(acabando.map((q) => [q.chave, q.quantidade]));
   const mais = (habituais.length ? [...habituais, ...Object.values(NOME_GERAL).map((produto) => ({ produto }))] : [])
-    .sort((a, b) => !!grupoGeral(b.produto) - !!grupoGeral(a.produto)).map((h) => quadro(h.produto)).filter(Boolean).slice(0, MAX_HABITUAIS);
+    .sort((a, b) => !!grupoGeral(b.produto) - !!grupoGeral(a.produto)).map((h) => quadro(h.produto, quantos.get(chave(h.produto)))).filter(Boolean).slice(0, MAX_HABITUAIS);
   return [['acabando', acabando], ['mais', mais]].filter(([, xs]) => xs.length).map(([id, produtos]) => (id === 'mais' ? porSecao(produtos) : { id, produtos }));
 }

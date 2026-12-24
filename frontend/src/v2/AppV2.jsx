@@ -1044,7 +1044,7 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
   // nas figuras não há títulos (um produto por corredor dava uma fila quase vazia), mas fica a ordem dos corredores
   const porSec = agruparSec(vistos), grupos = figuras && aVista.length ? [{ s: '', itens: porSec.flatMap((g) => g.itens) }] : porSec;
   const quadros = useMemo(() => (noMercado || itens == null ? [] : gruposParaMontar({ sugestoes: sugCad, habituais, itens, jaEstavam: new Set([...jaEstavam].flatMap((id) => [id, idAtual(id)])), chave: (n) => nomeItem(String(n || '')).toLowerCase() })), [noMercado, sugCad, habituais, itens, jaEstavam]);
-  const nomesQ = useMemo(() => nomesDaLista(quadros.flatMap((g) => g.produtos).map((q) => ({ id: q.chave, nome: q.nome }))), [quadros]);
+  const nomesQ = useMemo(() => nomesDaLista([...new Map(quadros.flatMap((g) => g.produtos).map((q) => [q.chave, { id: q.chave, nome: q.nome }])).values()]), [quadros]);
   const fechar = noMercado || montando;
   const irAosProdutos = () => { if (produtosRef.current) rolo.current.scrollTo({ top: produtosRef.current.offsetTop - 74, behavior: 'smooth' }); }; // 74: por baixo da faixa
   useEffect(() => { // os produtos voltam a aparecer (fim da compra, "Juntar"): os que já estão na lista ficam de fora

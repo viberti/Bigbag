@@ -74,6 +74,12 @@ test('nomeNaLista: tira o enfeite, nunca o que é preciso saber para comprar nem
     'Queijo sem Lactose', 'Leite com proteína',  'Sabonete Líquido', 'Chocolate para Culinária', 'Pão de Queijo'])
     assert.equal(nomeNaLista(n), n);
 });
+test('as saladas de folhas são um pedido só; de frutas, russa e de rebentos ficam', async () => {
+  const { nomeLista } = await import('../src/normaliza/nomeLista.js');
+  for (const n of ['Salada Aromática', 'Saladas Aromáticas', 'SALADA GOURMET 200g', 'Salada Ibérica', 'Salada Lolo e Tango', 'Salada 4 Estações', 'Salada Premium']) assert.equal(nomeLista(n), 'Salada');
+  for (const n of ['Salada de Frutas', 'Salada Russa', 'Salada de Rebentos', 'Salada de Atum', 'Queijo para Saladas']) assert.equal(nomeLista(n), n);
+  assert.deepEqual([...nomesDaLista([{ id: 1, nome: 'Salada Aromática' }, { id: 2, nome: 'Salada Gourmet' }]).values()], ['Salada', 'Salada']);
+});
 test('nomesDaLista: sem a marca; dois itens que ficariam iguais mostram o nome maior', () => {
   const m = nomesDaLista([{ id: 1, nome: 'Massa Penne Rigate Barilla', marca: 'Barilla' }, { id: 2, nome: 'Queijo Fresco' }, { id: 3, nome: 'Queijo Fresco para Saladas com Ervas' }, { id: 4, nome: 'Leite Magro' }, { id: 5, nome: 'Leite Magro com Proteínas' }]);
   assert.equal(m.get(1), 'Penne');
