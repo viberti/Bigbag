@@ -22,7 +22,7 @@ export function secaoDoQuadro(nome) {
 // coxas de frango). A família mais comprada vem primeiro, e nela o mais comprado. Lê-se no nome curto em PT-BR; a primeira linha que casar decide,
 // e quem não está na tabela junta-se pela 1.ª palavra (batata, batata doce). Tabela de juízo humano. Revisão: dono, 2026-12-24.
 const PARENTES = [
-  ['fruta', /^(frutas?|bananas?)\b/], ['folhas', /^(saladas?|rucula|alfaces?|espinafres?|agri(ao|oes))\b/], ['couves', /^(brocolis|couves?|repolhos?)\b/],
+  ['fruta', /^(frutas?(?! seca)|bananas?)\b/], ['folhas', /^(saladas?|rucula|alfaces?|espinafres?|agri(ao|oes))\b/], ['couves', /^(brocolis|couves?|repolhos?)\b/],
   ['tempero', /^massa de (alho|pimentao)\b/], ['pao', /^(pao|paes)\b/], ['frango', /\bfrango\b/], ['peru', /\b(peru|pato)\b/], ['carne', /^(carnes?|hamburguer(es)?|almondegas?)\b/], ['porco', /\bporco\b/], ['frios', /^(presunto|mortadela|salame|bacon|salsichas?|linguicas?)\b/],
   ['queijo', /^(mini )?(queijos?|mussarela|parmesao|cottage|burrata|requeijao|ricota|mascarpone)\b/], ['iogurte', /^(iogurtes?|skyr|kefir)\b/], ['lacteo', /^(leites?(?! de coco)|achocolatado)\b/],
   ['folhado', /^(mini )?(croissants?|pain au chocolat|folhados?|brioches?)\b/], ['massafina', /^(tortilhas?|wraps?|pinsas?|tacos?|pizzas?)\b/],
@@ -47,7 +47,7 @@ export function parente(nome) {
 // Casa, higiene e temperos duram meses: pela frequência nunca apareciam. São os que a casa já comprou, mais os temperos que o dono pediu.
 export const SEMPRE = ['Vinho', 'Água das Pedras',
   'Pimenta', 'Cominho', 'Alho Desidratado', 'Cebola Desidratada', 'Noz-moscada', 'Páprica', 'Canela', 'Cúrcuma', 'Orégano', 'Louro', 'Tomilho',
-  'Azeite', 'Vinagre', 'Ketchup', 'Mostarda', 'Maionese', 'Molho de Soja', 'Farinha', 'Fermento', 'Milho', 'Cebola', 'Pimentão', 'Salmão', 'Salmão Defumado', 'Pescada',
+  'Azeite', 'Vinagre', 'Ketchup', 'Mostarda', 'Molho de Soja', 'Farinha', 'Fermento', 'Milho', 'Cebola', 'Pimentão', 'Salmão', 'Salmão Defumado', 'Pescada',
   'Papel Higiênico', 'Papel Toalha', 'Guardanapos', 'Detergente', 'Pastilhas para Máquina de Louça', 'Abrilhantador', 'Sabão para Roupa', 'Amaciante', 'Água Sanitária', 'Limpa Vidros',
   'Limpador Multiuso', 'Creme de Limpeza', 'Gel Sanitário', 'Vinagre de Limpeza', 'Esponja', 'Saco de Lixo', 'Papel Alumínio', 'Papel para Assar', 'Filme Plástico',
   'Sabonete', 'Gel de Banho', 'Xampu', 'Condicionador', 'Pasta de Dentes', 'Escova de Dentes', 'Fio Dental', 'Desodorante', 'Cotonetes',

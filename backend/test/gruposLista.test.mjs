@@ -15,7 +15,7 @@ test('carne = bovina, de qualquer corte', () => {
 test('fruta = todas menos a banana; seca, congelada, sumo e limpeza não', () => {
   for (const n of ['Fruta', 'frutas', 'Maçã Gala', 'Pêra', 'Uva Branca Sem Grainha', 'Limão', 'Abacate', 'Ananás', 'Abacaxi', 'Morangos', 'Dióspiro', 'Caqui', 'Melões']) assert.equal(grupoGeral(n), 'fruta', n);
   for (const n of ['Banana', 'Bananas da Madeira', 'Maçã Desidratada', 'Figo Seco', 'Uva Passa', 'Morangos Congelados', 'Sumo de Laranja', 'Doce de Figo', 'Tomate', 'Lima para Unhas', 'Lima Limão Lata', 'Iogurte de Morango', 'Frutos Secos', 'Marmelada'])
-    assert.equal(grupoGeral(n), null, n);
+    assert.notEqual(grupoGeral(n), 'fruta', n);
 });
 test('queijo = todos menos muçarela e parmesão', () => {
   for (const n of ['Queijo', 'Queijo Gouda Fatiado', 'Gouda', 'Edam', 'Flamengo Light', 'Queijo de Cabra', 'Queijo Minas', 'Queijo Fresco', 'Brie', 'Queijo para Sandes']) assert.equal(grupoGeral(n), 'queijo', n);
@@ -23,6 +23,13 @@ test('queijo = todos menos muçarela e parmesão', () => {
   assert.deepEqual(juntarGerais([{ id: 1, nome: 'Gouda', estado: 'ativo' }, { id: 2, nome: 'Muçarela' }, { id: 3, nome: 'Queijo Minas', estado: 'ativo' }]).map((x) => x.nome), ['Queijo', 'Muçarela']);
   assert.ok(casaNomeLista('Queijo', ['Queijo Edam Fatiado']) && !casaNomeLista('Queijo', ['Queijo Mozzarella']));
   assert.deepEqual(['Queijo', 'Carne'].map(geralSemPreco), [null, 'carne']);
+});
+test('fruta seca = damasco, figo, ameixa, tâmara, passas; nozes não', () => {
+  for (const n of ['Fruta Seca', 'Damasco Seco', 'Damascos Desidratados', 'Figo Seco', 'Figos Secos', 'Ameixa Desidratada', 'Ameixa Seca sem Caroço', 'Tâmara', 'Tâmaras Medjool', 'Uva Passa', 'Maçã Desidratada']) assert.equal(grupoGeral(n), 'seca', n);
+  for (const n of ['Noz', 'Amêndoa', 'Castanha do Brasil', 'Frutos Secos', 'Tomate Seco', 'Alho Seco', 'Pão de Passas', 'Barra de Tâmara', 'Damasco com Cobertura de Chocolate']) assert.equal(grupoGeral(n), null, n);
+  assert.deepEqual(['Figo', 'Ameixa', 'Damasco'].map(grupoGeral), ['fruta', 'fruta', 'fruta']);
+  assert.ok(casaNomeLista('Fruta Seca', ['Figo Seco']) && !casaNomeLista('Fruta Seca', ['Figo']) && !casaNomeLista('Fruta', ['Figo Seco']));
+  assert.deepEqual(['frutas secas', 'fruta'].map(nomeLista), ['Fruta Seca', 'Fruta']);
 });
 test('massa = espaguete, penne, ravióli…; a de alho, a folhada e a oriental não', () => {
   for (const n of ['Massa', 'Macarrão', 'Spaghetti Fresco', 'Esparguete com Ovo', 'Massa Fusilli', 'Massa Penne Rigati', 'Tagliatelle', 'Gnocchi de Batata', 'Raviolis Ricotta Espinafres', 'Tortelloni', 'Gran Tortello de Carne'.slice(5), 'Massa Recheada', 'Massa de Letras', 'Massa Cotovelos']) assert.equal(grupoGeral(n), 'massa', n);
@@ -46,7 +53,7 @@ test('o talão risca "Carne" com carne bovina e "Fruta" com fruta que não seja 
 test('montar: um só quadro "Carne" e um "Fruta", sempre presentes, marcados pelo corte que está na lista', () => {
   const { produtos: ps } = gruposParaMontar({ chave: (n) => n.toLowerCase(), sugestoes: [{ nome: 'Alcatra', quantidade: 3 }], habituais: [{ produto: 'Leite' }, { produto: 'Maçã' }, { produto: 'Maminha' }, { produto: 'Uva' }, { produto: 'Banana' }],
     itens: [{ id: 1, nome: 'Maminha', estado: 'ativo' }, { id: 2, nome: 'Maçã', estado: 'carrinho' }] });
-  assert.deepEqual(ps.map((p) => p.nome).filter((n) => !SEMPRE.includes(n)), ['Fruta', 'Banana', 'Carne', 'Queijo', 'Leite', 'Massa']);
+  assert.deepEqual(ps.map((p) => p.nome).filter((n) => !SEMPRE.includes(n)), ['Fruta', 'Banana', 'Carne', 'Queijo', 'Leite', 'Massa', 'Fruta Seca']);
   const carne = ps.find((p) => p.nome === 'Carne');
   assert.deepEqual([carne.quantidade, carne.ativos.map((x) => x.id), ps[0].noCarrinho], [1, [1], false]);
 });
