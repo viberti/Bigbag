@@ -1,10 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAIS_COMPRADOS, gruposParaMontar } from '../../frontend/src/v2/montarLista.js';
+import { chaveItemLista, grupoNaLista } from '../src/normaliza/categoria.js';
+import { nomeItem } from '../../frontend/src/produtoDisplay.js';
+import { MAIS_COMPRADOS, SEMPRE, gruposParaMontar } from '../../frontend/src/v2/montarLista.js';
 
 const chave = (n) => n.toLowerCase();
 const base = { sugestoes: [{ nome: 'Leite', quantidade: 6 }], habituais: [{ produto: 'Banana' }, { produto: 'leite' }, { produto: 'Café' }], chave };
-const nomes = (g) => g.produtos.map((p) => p.nome);
+const deCasa = (g) => g.secoes.find((s) => s.s === 'Higiene e limpeza').itens.map((q) => q.nome);
+const nomes = (g) => g.produtos.map((p) => p.nome).filter((n) => !SEMPRE.includes(n));
 
 test('uma coisa só, com a quantidade que se costuma levar', () => {
   const g = gruposParaMontar(base);
@@ -27,7 +30,7 @@ test('tocar não muda a ordem', () => {
 });
 test('o que já estava na lista ao abrir não se repete em baixo; tirado da lista, volta ao seu lugar', () => {
   const itens = [{ id: 1, nome: 'Banana', estado: 'ativo' }, { id: 2, nome: 'Maçã', estado: 'carrinho' }], jaEstavam = new Set([1, 2]);
-  const mais = (xs) => gruposParaMontar({ ...base, itens: xs, jaEstavam }).produtos.map((q) => q.nome);
+  const mais = (xs) => gruposParaMontar({ ...base, itens: xs, jaEstavam }).produtos.map((q) => q.nome).filter((n) => !SEMPRE.includes(n));
   assert.deepEqual(mais(itens), ['Fruta', 'Carne', 'Queijo', 'leite', 'Café'], 'com a maçã no carrinho ainda se pode pedir fruta');
   assert.deepEqual(mais([]), ['Fruta', 'Banana', 'Carne', 'Queijo', 'leite', 'Café']);
   assert.deepEqual(mais([...itens, { id: 3, nome: 'Café', estado: 'ativo' }]), ['Fruta', 'Carne', 'Queijo', 'leite', 'Café'], 'tocado agora: o lugar fica');
@@ -35,7 +38,7 @@ test('o que já estava na lista ao abrir não se repete em baixo; tirado da list
 test('os mais comprados por seção do mercado, o mais comprado à frente em cada uma', () => {
   const habituais = ['Café', 'Tomate', 'Parmesão', 'Arroz', 'Batata', 'Fio Dentário'].map((produto) => ({ produto }));
   const { secoes } = gruposParaMontar({ chave, habituais });
-  assert.deepEqual(secoes.map((s) => [s.s, s.itens.map((q) => q.nome)]), [['Frutas e vegetais', ['Fruta', 'Tomate', 'Batata']], ['Açougue e frios', ['Carne']],
+  assert.deepEqual(secoes.filter((s) => !['Bebidas', 'Pet'].includes(s.s)).map((s) => [s.s, s.itens.map((q) => q.nome).filter((n) => !SEMPRE.includes(n))]), [['Frutas e vegetais', ['Fruta', 'Tomate', 'Batata']], ['Açougue e frios', ['Carne']],
     ['Laticínios e ovos', ['Queijo', 'Parmesão']], ['Mercearia', ['Café', 'Arroz']], ['Higiene e limpeza', ['Fio Dentário']]]);
 });
 test('a seção não muda quando o servidor devolve o item noutro corredor', () => {
@@ -43,3 +46,32 @@ test('a seção não muda quando o servidor devolve o item noutro corredor', () 
   assert.deepEqual(sec([{ id: 1, nome: 'Figo Seco', grupo: 'frutas', estado: 'ativo' }]), sec([]));
 });
 test('sem nada: nenhum quadro', () => assert.deepEqual(gruposParaMontar({ chave }).produtos, []));
+test('vinho e água das Pedras aparecem sempre em Bebidas, uma vez só e sem estrela', () => {
+  const beb = (habituais) => gruposParaMontar({ chave, habituais }).secoes.find((s) => s.s === 'Bebidas').itens.map((q) => [q.nome, q.estrela]);
+  assert.deepEqual(beb([{ produto: 'Sal', vezes: 2 }]), [['Vinho', false], ['Água das Pedras', false]]);
+  assert.deepEqual(beb([{ produto: 'Vinho', vezes: 5 }]), [['Vinho', true], ['Água das Pedras', false]]);
+});
+test('drágeas nunca aparecem nos quadros', () => {
+  const g = gruposParaMontar({ chave, habituais: [{ produto: 'Drágeas com Cobertura de Chocolate', vezes: 9 }, { produto: 'Drageias com Cobertura de Chocolate', vezes: 9 }, { produto: 'Chocolate', vezes: 5 }] });
+  assert.ok(nomes(g).includes('Chocolate') && !nomes(g).some((n) => /dr/i.test(n)));
+});
+test('casa e higiene: sempre à vista, na sua seção, sem repetir o que já se mostra com o mesmo nome', () => {
+  const todos = SEMPRE.filter((n) => !['Vinho', 'Água das Pedras', 'Biscoito de Cachorro', 'Saquinho'].includes(n));
+  assert.deepEqual(deCasa(gruposParaMontar(base)), todos);
+  const cs = deCasa(gruposParaMontar({ chave, habituais: [{ produto: 'Creme de Limpeza com Limão' }, { produto: 'Rolo de Cozinha' }] }));
+  assert.equal(cs.length, todos.length); assert.ok(!cs.includes('Creme de Limpeza') && !cs.includes('Papel Toalha'));
+});
+test('os de casa são riscados pelo talão certo', async () => {
+  const { casaNomeLista } = await import('../src/ingest/reconciliarLista.js');
+  for (const [a, sim, nao] of [['Amaciante', 'Amaciador Roupa Concentrado', 'Amaciador de Cabelo'], ['Condicionador', 'Amaciador de Cabelo Penteia Fácil', 'Amaciador Azul'], ['Detergente', 'Detergente da Loiça Concentrado', 'Detergente Roupa Frescura'],
+    ['Sabão para Roupa', 'Detergente para Roupa Branca e Cor', 'Detergente da Loiça Concentrado'], ['Pastilhas para Máquina de Louça', 'Cápsulas Máquina Loiça', 'Detergente da Loiça Concentrado'], ['Limpa Vidros', 'Limpador de Vidros Multiusos', 'Limpador Multiuso com Bicarbonato'],
+    ['Água Sanitária', 'Lixívia Tradicional', 'Água'], ['Papel Toalha', 'Rolo de Cozinha Compacto', 'Papel Higiênico 3 Folhas'], ['Fio Dental', 'Fio Dentário', 'Escova de Dentes'], ['Papel Alumínio', 'Papel de Alumínio', 'Papel Vegetal'],
+    ['Saquinho', 'Sacos Higiénicos para Cães', 'Saco Lixo'], ['Biscoito de Cachorro', 'Mini Stick Dental', 'Bolacha Maria'], ['Biscoito de Cachorro', 'Snacks Dentários para Cães Adultos', 'Fio Dentário']])
+    assert.deepEqual([casaNomeLista(a, [sim]), casaNomeLista(a, [nao])], [true, false], a);
+});
+test('Pet: seção própria, sem repetir o que os talões já trazem com outro nome', () => {
+  const pet = (habituais) => gruposParaMontar({ chave: (n) => chaveItemLista(nomeItem(n)), habituais }).secoes.find((s) => s.s === 'Pet').itens.map((q) => nomeItem(q.nome));
+  assert.deepEqual(pet([{ produto: 'Sal' }]), ['Biscoito de Cachorro', 'Saquinho']);
+  assert.deepEqual(pet([{ produto: 'Sacos Higiénicos para Cães' }, { produto: 'Mini Stick Dental' }]), ['Saquinho', 'Biscoito de Cachorro']);
+  assert.deepEqual(['Saquinho', 'Ração para gatos', 'Saco de Lixo', 'Pão de cachorro quente'].map(grupoNaLista), ['pet', 'pet', 'higiene', 'padaria']);
+});

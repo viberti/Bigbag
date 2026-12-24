@@ -49,7 +49,7 @@ const REGRAS = [
   // higiene, limpeza e casa
   ['champo', 'xampu'], ['champos', 'xampus'], ['dentifrico', 'pasta de dente'], ['dentifricos', 'pastas de dente'],
   ['desodorizante', 'desodorante'], ['desodorizantes', 'desodorantes'],
-  ['amaciador', 'amaciante'], ['amaciador de cabelo', 'condicionador'],
+  ['fio dentario', 'fio dental'], ['amaciador', 'amaciante'], ['amaciador de cabelo', 'condicionador'],
   ['penso higienico', 'absorvente'], ['pensos higienicos', 'absorventes'], ['penso diario', 'protetor diário'], ['pensos diarios', 'protetores diários'],
   ['penso', 'curativo'], ['pensos', 'curativos'],
   ['toalhita|toalhita humida|toalhete', 'lenço umedecido'], ['toalhitas|toalhitas humidas|toalhetes|toalhetes humidos', 'lenços umedecidos'],
@@ -60,8 +60,13 @@ const REGRAS = [
   ['lixivia', 'água sanitária'], ['esfregona', 'esfregão'], ['lava loica', 'detergente de louça'],
   ['loica', 'louça'], ['maquina loica|maquina da loica|maquina de loica|maquina de lavar loica', 'máquina de lavar louça'],
 ];
+// "Doce de figo" é geleia (dono, 2026-12-24), e o mesmo com as outras frutas; doce de leite não.
+export const FRUTAS_DE_GELEIA = 'figo|figos|alperce|damasco|pessego|morango|morangos|framboesa|framboesas|mirtilo|mirtilos|arandos|amora|amoras|cereja|cerejas|laranja|ameixa|frutos|4 frutos|frutos vermelhos|frutos silvestres'.split('|');
 // Só para PROCURAR (o que se escreve em PT-BR de outra maneira).
-const SO_PROCURA = [['mucarela', 'mozzarella'], ['iogurte oikos', 'iogurte grego', /^iogurte oikos$/], ['oikos', 'iogurte grego', /^oikos$/], ['napolitana de chocolate|napolitanas de chocolate', 'pain au chocolat'], ['presunto', 'fiambre', /^presunto$/], ['presunto cru', 'presunto serrano', /^presunto cru$/], // em casa "presunto" é o cozido (dono, 2026-12-24)
+const SO_PROCURA = [['sabao para roupa|sabao de roupa|detergente para roupa|detergente roupa', 'sabao roupa'], ['detergente em pastilhas', 'pastilhas'], ['amaciador de cabelo', 'condicionador'], ['limpa vidros|limpa vidro', 'limpador de vidros'], ['papel aluminio', 'papel de aluminio'], ['esponja', 'esfregao esponja', /^esponjas?$/],
+  ['saquinho', 'sacos higienicos para caes', /^saquinhos?$/], ['saquinhos', 'sacos higienicos para caes', /^saquinhos?$/], ['mini stick dental|snacks dentarios para caes', 'biscoito de cachorro'],
+  ['pastilhas para louca|pastilhas para maquina de louca|capsulas maquina loica', 'pastilhas maquina loica'],
+  ...FRUTAS_DE_GELEIA.flatMap((f) => [[`doce de ${f}`, `geleia de ${f}`], [`doce extra de ${f}`, `geleia de ${f}`], [`compota de ${f}`, `geleia de ${f}`]]), ['agua das pedras|agua pedras', 'agua com gas pedras'], ['mucarela', 'mozzarella'], ['iogurte oikos', 'iogurte grego', /^iogurte oikos$/], ['oikos', 'iogurte grego', /^oikos$/], ['napolitana de chocolate|napolitanas de chocolate', 'pain au chocolat'], ['presunto', 'fiambre', /^presunto$/], ['presunto cru', 'presunto serrano', /^presunto cru$/], // em casa "presunto" é o cozido (dono, 2026-12-24)
   ['shampoo', 'champo'], ['picadinho de carne', 'carne picada'], ['file mignon', 'lombo de novilho'], ['detergente de louca', 'detergente da loica'],
   ['queijo creme', 'queijo fresco para barrar'], ['cream cheese', 'queijo fresco para barrar'],
   ['musli', 'muesli'], ['granola musli', 'muesli'], ['granola muesli', 'muesli']]; // a casa escreve "granola musli" e quer o muesli (dono, 2026-12-20)
@@ -81,7 +86,7 @@ function indice(regras) {
 const PT_BR = indice(REGRAS);
 // ao contrário: a 1.ª forma PT de cada nome BR. Ficam de fora as trocas que dependem do resto do nome
 // ("integral" não é sempre "gordo") e as que já são palavra corrente em Portugal.
-const SEM_VOLTA = new Set(['bebê', 'bebês', 'purê', 'esfregão', 'para passar', 'picles', 'moída', 'higiênico', 'higiênicos', 'pimentão', 'pimentões', 'defumado', 'defumada', 'defumados', 'defumadas', 'detergente de louça']);
+const SEM_VOLTA = new Set(['condicionador', 'bebê', 'bebês', 'purê', 'esfregão', 'para passar', 'picles', 'moída', 'higiênico', 'higiênicos', 'pimentão', 'pimentões', 'defumado', 'defumada', 'defumados', 'defumadas', 'detergente de louça']);
 const BR_PT = indice([
   ...REGRAS.filter(([, br, se]) => !se && !SEM_VOLTA.has(br)).map(([pt, br]) => [semAcento(br).replace(/-/g, ' '), pt.split('|')[0].replace('^', '')]),
   ['semidesnatado', 'meio gordo', leite], ['desnatado', 'magro', leite], ['integral', 'inteiro', leite], ...SO_PROCURA,

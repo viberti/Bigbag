@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { geralSemPreco, grupoGeral, juntarGerais, pedidoGeral } from '../src/normaliza/gruposLista.js';
 import { casaNomeLista } from '../src/ingest/reconciliarLista.js';
 import { nomeLista } from '../src/normaliza/nomeLista.js';
-import { gruposParaMontar } from '../../frontend/src/v2/montarLista.js';
+import { SEMPRE, gruposParaMontar } from '../../frontend/src/v2/montarLista.js';
 import { deveEstarAcabando, ehHabitual } from '../src/normaliza/ritmoCompra.js';
 
 test('carne = bovina, de qualquer corte', () => {
@@ -41,7 +41,7 @@ test('o talão risca "Carne" com carne bovina e "Fruta" com fruta que não seja 
 test('montar: um só quadro "Carne" e um "Fruta", sempre presentes, marcados pelo corte que está na lista', () => {
   const { produtos: ps } = gruposParaMontar({ chave: (n) => n.toLowerCase(), sugestoes: [{ nome: 'Alcatra', quantidade: 3 }], habituais: [{ produto: 'Leite' }, { produto: 'Maçã' }, { produto: 'Maminha' }, { produto: 'Uva' }, { produto: 'Banana' }],
     itens: [{ id: 1, nome: 'Maminha', estado: 'ativo' }, { id: 2, nome: 'Maçã', estado: 'carrinho' }] });
-  assert.deepEqual(ps.map((p) => p.nome), ['Fruta', 'Banana', 'Carne', 'Queijo', 'Leite']);
+  assert.deepEqual(ps.map((p) => p.nome).filter((n) => !SEMPRE.includes(n)), ['Fruta', 'Banana', 'Carne', 'Queijo', 'Leite']);
   assert.deepEqual([ps[2].quantidade, ps[2].ativos.map((x) => x.id), ps[0].noCarrinho], [1, [1], false]);
 });
 

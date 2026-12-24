@@ -11,7 +11,7 @@ import { escolherVisao, useVisao } from './visao.js';
 import { criarNavegacao } from './navegacao.js';
 import { definirNavegacao, useVoltarFecha } from './voltarFecha.js';
 import { createPortal } from 'react-dom';
-import { norm as normCat, singularizar, grupoDeNome, seccaoLista, chaveItemLista } from '../../../backend/src/normaliza/categoria.js';
+import { norm as normCat, singularizar, grupoDeNome, seccaoLista, chaveItemLista, grupoNaLista } from '../../../backend/src/normaliza/categoria.js';
 import { parseDia } from '../../../backend/src/normaliza/dia.js';
 import {
   verificarSessao, setAuth, clearAuth,
@@ -957,7 +957,7 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
           // OTIMISTA: mostra os itens ditados já (sem preço/marca ainda; secção pelo nome).
           const base = -Date.now();
           setItens((xs) => [
-            ...produtos.map((p, i) => ({ id: base - i, nome: p.nome, quantidade: p.quantidade || 1, estado: 'ativo', adicionado_por: ativoNome, grupo: grupoDeNome(p.nome), _otimista: true })),
+            ...produtos.map((p, i) => ({ id: base - i, nome: p.nome, quantidade: p.quantidade || 1, estado: 'ativo', adicionado_por: ativoNome, grupo: grupoNaLista(p.nome), _otimista: true })),
             ...(xs || []),
           ]);
           await juntarNaLista(produtos);
@@ -2236,7 +2236,7 @@ function Recibo({ go, back, id }) {
   const nota = d?.nota; const duvidosas = nota?.duvida?.linhas || [];
   const itens = agregarItensTalao((d?.itens || []).map((x) => (duvidosas.includes(x.id) ? { ...x, duvidoso: true } : x)), { separar: !!nota?.duvida });
   // figuras: seções (cores) juntas, como na Lista; leitura duvidosa fica na ordem do papel, para comparar
-  const comSecao = figuras ? itens.map((p) => ({ ...p, grupo: p.grupo && p.grupo !== 'outros' ? p.grupo : grupoDeNome(p.produto) })) : itens;
+  const comSecao = figuras ? itens.map((p) => ({ ...p, grupo: p.grupo && p.grupo !== 'outros' ? p.grupo : grupoNaLista(p.produto) })) : itens;
   const mostrados = figuras && !nota?.duvida ? agruparSec(comSecao).flatMap((g) => g.itens) : comSecao;
   // aberto ainda em acabamento: os nomes dos produtos vão chegando → atualiza até terminar
   const aConcluir = !!nota?.a_concluir;

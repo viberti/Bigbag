@@ -46,7 +46,7 @@ const FORTES = [
   ['clara', 'claras?( de ovo)?|ovo liquido'], ['espaguete', 'espaguetes?|esparguete|spaghetti|linguine|bucatini|udon|massa chinesa'], ['gnocchi', 'gnocchi|nhoques?'],
   ['ravioli', 'raviolis?|tortell\\w+|cappelletti|girasoli|massa recheada'], ['penne', 'penne|macarrao|macarrone|maccheroni|cotovelos|fusilli|paccheri|massa (cotovelos|lacos)'], ['cherry', 'tomates? (cherry|cereja)'],
   ['couveflor', 'couve ?flor'], ['pastadente', '(pasta|creme|gel) (de |dental|dentifric)dentes?|(pasta|gel) dent\\w*|dentifric\\w*'], ['fiodental', 'fio dent\\w*|fio (de )?dentes?|escovas? interdenta\\w+'],
-  ['caderno', 'cadernos?|blocos? de notas'], ['cao', 'sacos? higienicos?( para caes)?'], ['tofu', 'tofu|seitan|tempeh'], ['pipoca', 'pipocas?'],
+  ['caderno', 'cadernos?|blocos? de notas'], ['cao', 'sacos? higienicos?( para caes)?|saquinhos?$'], ['tofu', 'tofu|seitan|tempeh'], ['pipoca', 'pipocas?'],
   // compostos cuja 1.ª palavra enganava
   ['potequeijo', '(queijo )?(creme )?(cottage|ricota|requeij(ao|oes)|mascarpone|quark)|queijo creme'], // o que vem em pote e se come de colher (dono, 2026-12-23: o cottage não é uma fatia de queijo)
   ['bolasqueijo', '(queijo )?(mini )?(mucarelas?|mozz?arell?as?|muss?arelas?) (d[ei] bufala|bufala|fresca|em bola)|(queijo )?mini (mucarelas?|mozz?arell?as?|muss?arelas?)|(queijo )?burratas?'], // a muçarela que vem em bolas, na água (dono, 2026-12-23)
@@ -104,5 +104,5 @@ export function iconeDaLista(nome, grupo) {
 
 // Cor do quadro = seção do mercado (dono, 2026-12-22). Letras e desenho são brancos: contraste ≥ 4,5 (há teste).
 export const COR_SECAO = { frutas: '#3f7a3f', carne: '#b03636', peixe: '#1d6f8a', padaria: '#a3541f', lacticinios: '#3567b0', congelados: '#5a55b0',
-  mercearia: '#84660f', bebidas: '#87409a', doces: '#b83a78', higiene: '#0f766b', outros: '#626b5a' };
+  mercearia: '#84660f', bebidas: '#87409a', doces: '#b83a78', higiene: '#0f766b', pet: '#6b4f3a', outros: '#626b5a' };
 export const corDaSecao = (grupo) => COR_SECAO[grupo === 'laticinios' ? 'lacticinios' : grupo] || COR_SECAO.outros;

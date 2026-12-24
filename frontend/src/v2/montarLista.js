@@ -3,7 +3,9 @@
 // na mesma tela; o lugar fica vazio até sair da tela, para nenhum quadro fugir do dedo. O que já estava na lista ao abrir (`jaEstavam`) nem aparece.
 // Puro, testado em backend/test/montarLista.test.mjs.
 import { NOME_GERAL, grupoGeral, pedidoGeral, secaoGeral } from '../../../backend/src/normaliza/gruposLista.js';
-import { grupoDeNome, normAlfa } from '../../../backend/src/normaliza/categoria.js';
+import { ehPet, grupoDeNome, normAlfa } from '../../../backend/src/normaliza/categoria.js';
+import { nomeNaLista } from '../../../backend/src/normaliza/nomeLista.js';
+import { nomeBr } from '../../../backend/src/normaliza/nomesBr.js';
 import { agruparSec } from '../listaFormato.js';
 export const MAX_HABITUAIS = 120; // quem decide é a frequência (ritmoCompra.js); isto é só um teto de segurança
 
@@ -12,12 +14,22 @@ export const MAX_HABITUAIS = 120; // quem decide é a frequência (ritmoCompra.j
 const SECAO_DO_NOME = [['lacticinios', /\b(parmesao|parmigiano|grana padano|creme fraiche|achocolatado|kefir)\b/], ['higiene', /\b(fio dental|dentario|interdental)\b/], ['padaria', /\btacos?\b/]];
 export function secaoDoQuadro(nome) {
   const g = grupoGeral(nome); if (g) return secaoGeral(g);
+  if (ehPet(nome)) return 'pet';
   const s = grupoDeNome(nome); if (s !== 'outros') return s;
   const n = normAlfa(nome); return SECAO_DO_NOME.find(([, re]) => re.test(n))?.[0] || s;
 }
 
 // → { secoes: [{ s, itens }], produtos }. Uma coisa só (dono, 2026-12-24): já não há "deve estar acabando" à parte. Os MAIS_COMPRADOS levam
 // a estrela (`estrela`); as sugestões só dizem quantos se levam de cada vez (6 leites).
+// Sempre à mão, mesmo comprados só de vez em quando (dono, 2026-12-24).
+// Casa e higiene duram meses: pela frequência nunca apareciam. São os que a casa já comprou.
+export const SEMPRE = ['Vinho', 'Água das Pedras',
+  'Papel Higiênico', 'Papel Toalha', 'Guardanapos', 'Detergente', 'Pastilhas para Máquina de Louça', 'Abrilhantador', 'Sabão para Roupa', 'Amaciante', 'Água Sanitária', 'Limpa Vidros',
+  'Limpador Multiuso', 'Creme de Limpeza', 'Gel Sanitário', 'Vinagre de Limpeza', 'Esponja', 'Saco de Lixo', 'Papel Alumínio', 'Filme Plástico',
+  'Sabonete', 'Gel de Banho', 'Xampu', 'Condicionador', 'Pasta de Dentes', 'Escova de Dentes', 'Fio Dental', 'Desodorante', 'Cotonetes',
+  'Biscoito de Cachorro', 'Saquinho'];
+// Nunca nos quadros, por mais que se comprem (dono, 2026-12-24); escrevendo, vão para a lista como tudo.
+const FORA = /\bdragei?as?\b/;
 export const MAIS_COMPRADOS = 15; // revisão: dono, 2026-12-24
 export function gruposParaMontar({ sugestoes = [], habituais = [], itens = [], jaEstavam = new Set(), chave: chaveDe }) {
   if (!habituais.length) return { secoes: [], produtos: [] };
@@ -32,7 +44,7 @@ export function gruposParaMontar({ sugestoes = [], habituais = [], itens = [], j
   const vistos = new Set();
   const quadro = (nome) => {
     const k = chave(nome);
-    if (!k || vistos.has(k)) return null;
+    if (!k || vistos.has(k) || FORA.test(normAlfa(nome))) return null;
     vistos.add(k);
     const seus = naLista.get(k) || [], geral = grupoGeral(nome), estrela = comEstrela.has(k);
     if (seus.some((x) => jaEstavam.has(x.id) && (x.estado !== 'carrinho' || !geral || pedidoGeral(x.nome)))) return null;
@@ -42,6 +54,10 @@ export function gruposParaMontar({ sugestoes = [], habituais = [], itens = [], j
   };
   const quadros = [...habituais, ...Object.values(NOME_GERAL).map((produto) => ({ produto }))]
     .sort((a, b) => !!grupoGeral(b.produto) - !!grupoGeral(a.produto)).map((h) => quadro(h.produto)).filter(Boolean).slice(0, MAX_HABITUAIS);
+  // "Creme de Limpeza com Limão" já se mostra como "Creme de Limpeza": não se repete
+  const curto = (n) => nomeBr(nomeNaLista(n)).toLowerCase();
+  const jaHa = new Set([...habituais.map((h) => h.produto), ...itens.filter((x) => jaEstavam.has(x.id)).map((x) => x.nome)].map(curto));
+  quadros.push(...SEMPRE.filter((n) => vistos.has(chave(n)) || !jaHa.has(curto(n))).map(quadro).filter(Boolean));
   const secoes = agruparSec(quadros);
   return { secoes, produtos: secoes.flatMap((s) => s.itens) };
 }

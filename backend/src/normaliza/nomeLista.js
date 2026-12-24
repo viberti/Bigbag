@@ -1,6 +1,7 @@
 // O NOME CURTO na lista. Puro: usado no servidor e nas apps.
 import { tipoCafe } from './detalheCompra.js';
 import { grupoGeral } from './gruposLista.js';
+import { FRUTAS_DE_GELEIA } from './nomesBr.js';
 
 // Parte PURA (testável): tira quantidades/tamanhos e normaliza MAIÚSCULAS de talão/etiqueta.
 const RE_TAMANHO = /\b\d+([.,]\d+)?\s*(x\s*\d+([.,]\d+)?\s*)?(kg|g|gr|grs|mg|ml|cl|dl|l|lt|lts|un|uni|unid|unidades|saquetas?|cápsulas?|capsulas?|doses?)\b\.?/gi;
@@ -86,7 +87,9 @@ const DETALHE = [
   [/^sal$/, 1, palavras('fino de mesa marinho iodado'), cabeca(1)], [/^agua$/, 1, palavras('mineral natural sem gas'), cabeca(1)],
   [/^detergente$/, 1, palavras('da de para loica louca concentrado manual'), cabeca(1)],
 ];
+const GELEIA = new RegExp(`^(?:(?:doce|compota|geleia)(?: extra)? de (?:${FRUTAS_DE_GELEIA.join('|')})\\b.*|geleias?)$`);
 export function semDetalheNaLista(nome) {
+  if (GELEIA.test(semAcento(String(nome || '').trim()))) return 'Geleia';
   const toks = String(nome || '').trim().split(/\s+/); const t = toks.map(semAcento);
   for (const [quem, n, detalhe, geral] of DETALHE) {
     const k = n || (t[0] === 'tablete' || t[0] === 'pain' ? 3 : /^(?:iogurtes?|queijo)$/.test(t[0]) ? 2 : 1);
@@ -98,7 +101,7 @@ export function semDetalheNaLista(nome) {
 // natural; leite = o que mais se leva): o preço é o desse produto, não o da variante mais barata (dono, 2026-12-20).
 // aqui em casa "queijo", sem mais, é o gouda (dono, 2026-12-23), como "carne" é a bovina
 export const oQueProcura = (nome) => (/^queijos?$/i.test(String(nome || '').trim()) ? 'Queijo Gouda' : nome);
-export const pedeHabitual = (nome) => /^(requeij(ao|oes)|skyr|leite|queijo|salada|arroz|feijao preto|hamburguer(es)?|pao de forma|peito de frango|fiambre|presunto|presunto cozido|carne (picada|moida)|azeite|mel)$/.test(semAcento(String(nome || '').trim()));
+export const pedeHabitual = (nome) => /^(requeij(ao|oes)|skyr|leite|queijo|salada|arroz|feijao preto|geleia|hamburguer(es)?|pao de forma|peito de frango|fiambre|presunto|presunto cozido|carne (picada|moida)|azeite|mel)$/.test(semAcento(String(nome || '').trim()));
 // O nome como se MOSTRA na lista. O guardado fica inteiro (é com ele que se acha o preço); quem compara itens da lista usa este.
 // Além do detalhe, sai o que só repete ou só localiza (dono, 2026-12-22: "simplifica os nomes"): o tipo antes do nome próprio
 // ("Queijo Gouda" → "Gouda"), "sem pele", a região, e a gama em coisas que se pedem sempre do mesmo jeito (pasta de dentes…).
@@ -113,6 +116,7 @@ const LEGAL_IOGURTE = /^sobremesas? lacteas?(?: (?:natural|com|de|\+|proteinas?)
 const PETISCO_CAO = /^(?:mini )?(?:sticks?|snacks?|palitos?) denta(?:l|is|rios?)(?: (?:para )?(?:caes|cao|cachorros?)\b.*)?$/;
 function encurtar(nome) {
   if (PETISCO_CAO.test(semAcento(nome))) return 'Biscoito de Cachorro';
+  if (/^sacos? higienicos?(?: para (?:caes|cao|cachorros?))?$/.test(semAcento(nome))) return 'Saquinho'; // o saco do cachorro (dono, 2026-12-24)
   if (LEGAL_IOGURTE.test(semAcento(nome))) return 'Iogurte';
   let s = nome; const b = () => semAcento(s); // semAcento não muda o comprimento de texto já composto (NFC)
   for (const re of REPETE) { const m = re.exec(b()); if (m) s = s.slice(m[0].length); }
@@ -129,6 +133,7 @@ export const nomeLista = (nome) => { const n = String(nome || '').normalize('NFC
 // morango, carne de porco). Tabela de juízo humano. Revisão: dono, 2026-12-23.
 const MASSAS = 'gnocchi|raviolis?|tagliatelle|spaghetti|esparguete|espaguete|paccheri|cappelletti|girasoli|lasanha';
 const PEDIDO = [
+  [/^agua (?:com gas |das )?pedras\b.*$/, 'Água das Pedras'],
   // em PT-BR "presunto" é o cozido (fiambre, no talão); o serrano é o cru (dono, 2026-12-24)
   [/^(?:fiambre|presunto cozido)$/, 'Presunto'], [/^presunto (?:serrano|cru)\b.*$/, 'Presunto Cru'],
   [/^((?:mini )?croissants?) (?:de manteiga|folhado|brioche|pequeno|simples|frances)\b(?!.*chocolate).*$/], [/^croissants? folhado com chocolate.*$/, 'Croissant de Chocolate'], [/^(croissants? de chocolate) .*$/],
@@ -146,7 +151,7 @@ const PEDIDO = [
   [/^(bombons?|bombom) .*$/], [/^(chocolate) (?:com (?:coco|amendoas|avelas)|ferrero)$/], [/^(bolachas? digestive) .*$/], [/^(bolachas?) (?:francesa|integral|suecas|recheadas?|biscuits|de|com)\b.*$/], [/^(cookies?) .*$/],
   [/^((?:gelado|sorvete)) .*$/], [/^(agua com gas) .*$/], [/^(?:champo|xampu) .*$/, 'Xampu'], [/^(amaciador|amaciante)(?! de cabelo) .*$/], [/^(?:condicionador|amaciador de cabelo)\b.*$/, 'Condicionador'],
   [/^creme solar .*$/, 'Protetor Solar'], [/^leite de protecao solar.*$/, 'Protetor Solar'], [/^(caderno) .*$/], [/^(gel sanitario) .*$/], [/^(lixivia|agua sanitaria) .*$/], [/^(detergente) roupa .*$/, '$1 para Roupa'],
-  [/^(creme de limpeza) .*$/], [/^(?:capsulas?|pastilhas?|detergente em pastilhas para) maquina (?:de )?(?:lavar )?(?:loica|louca).*$/, 'Pastilhas para Louça'], [/^(limpador) multiusos?\b.*$/],
+  [/^(creme de limpeza) .*$/], [/^(?:capsulas?|pastilhas?|detergente em pastilhas)(?: para)? maquina (?:de )?(?:lavar )?(?:loica|louca).*$/, 'Pastilhas para Louça'], [/^(limpador multiusos?)\b.*$/],
 ];
 // dieta, criança e bicho nunca saem do nome: aí não é o mesmo pedido
 const NUNCA = /\b(?:sem (?:lactose|gluten|alcool|acucar)|bebes?|crian|infantil|caes|gatos?|bufala|vegan|vegetal|lentilhas?)/;

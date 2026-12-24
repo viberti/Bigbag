@@ -328,11 +328,15 @@ const RE_PEIXE = /(^| )(peixe|bacalhau|salmao|atum|truta|dourada|robalo|sardinha
 const RE_FRUTO_SECO = /^(miolo )?(amendoa|amendoim|caju|avela|noz|pistacio|passa|uva passa|sultana|castanha)( |$)/;
 const RE_TRANSFORMADO = /(^|\s)(desidratad\w*|liofilizad\w*|granulad\w*|moid\w+|sec[oa]s?|confitad\w*|cristalizad\w*|(em |de )?calda|(em )?conserva|em lata|em po|(em )?vinagr\w+|em oleo|em azeite)(\s|$)/;
 const RE_ANIMAL = /(^| )(para|p) (animais|caes|cao|cachorros?|gatos?)( |$)|(^| )(biscoitos?|petiscos?|snacks?|comida|racao) (de|do|da) (caes|cao|cachorros?|gatos?)( |$)|^(mini )?sticks? denta(l|is)$/;
+// Seção PET da lista (dono, 2026-12-24). Só na apresentação: a classificação continua a dizer 'outros', que é o que catálogo e preços usam.
+export const ehPet = (nome) => { const n = normAlfa(nome); return RE_ANIMAL.test(n) || /^(sacos? higienicos?|saquinhos?)$/.test(n); };
+export const grupoNaLista = (nome) => (ehPet(nome) ? 'pet' : grupoDeNome(nome));
+const RE_MAQ_LOICA = /^(pastilhas?|capsulas?|sal) (para )?(a )?maquina (de |da )?(lavar )?(a )?(loica|louca)/; // não são doces nem café
 export function grupoPorTipo(nome) {
   const n = norm(nome);
   if (!n) return null;
   if (RE_ANIMAL.test(normAlfa(nome))) return GRUPO_OUTROS;
-  if (ehHigiene(n)) return 'higiene';
+  if (ehHigiene(n) || RE_MAQ_LOICA.test(normAlfa(nome))) return 'higiene';
   if (/(^|[^a-z])(ultra)?congelad[oa]s?([^a-z]|$)/.test(n)) return 'congelados';
   const toks = tokensTipo(nome);
   for (let i = Math.min(MAX_PALAVRAS_TIPO, toks.length); i > 0; i--) {

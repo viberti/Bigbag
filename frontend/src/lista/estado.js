@@ -7,7 +7,7 @@
 // listaOutbox.js do BigBag (fonte única); aqui só se acrescenta a operação 'medida'
 // (peso absoluto de um item vendido a peso), que o outbox antigo não conhecia.
 import { coalescar } from '../listaOutbox.js';
-import { chaveItemLista, grupoDeNome } from '../../../backend/src/normaliza/categoria.js';
+import { chaveItemLista, grupoNaLista } from '../../../backend/src/normaliza/categoria.js';
 import { nomeLista } from '../../../backend/src/normaliza/nomeLista.js';
 
 // `aEnviar`: a 1.ª operação da fila está a caminho do servidor → é intocável (já seguiu com o valor
@@ -83,7 +83,7 @@ export function aplicar(itens, op, quem = null) {
       }
       return [...itens, {
         id: op.tmp, nome: op.nome, ean: op.ean || null, quantidade: op.quantidade || 1,
-        estado: 'ativo', grupo: grupoDeNome(op.nome) || 'outros', pendente: true, adicionado_por: quem,
+        estado: 'ativo', grupo: grupoNaLista(op.nome) || 'outros', pendente: true, adicionado_por: quem,
       }];
     }
     case 'inc':

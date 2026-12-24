@@ -125,6 +125,25 @@ test('feijão cozido é o feijão; a cor fica', async () => {
   const { nomeLista } = await import('../src/normaliza/nomeLista.js');
   for (const [a, b] of [['Feijão Preto Cozido', 'Feijão Preto'], ['Feijão Branco cozido em frasco', 'Feijão Branco'], ['Feijão Manteiga', 'Feijão Manteiga'], ['Feijão Preto com Arroz', 'Feijão Preto com Arroz']]) assert.equal(nomeLista(a), b);
 });
+test('água das Pedras: o nome da casa, achada nos talões como água com gás Pedras', async () => {
+  const { skusDoNome } = await import('../src/routes/lista.js');
+  const { casaNomeLista } = await import('../src/ingest/reconciliarLista.js');
+  assert.deepEqual(['Água com Gás Pedras Limão', 'Água das Pedras', 'Água com Gás'].map(nomeNaLista), ['Água das Pedras', 'Água das Pedras', 'Água com Gás']);
+  const skus = ['Água com Gás Pedras Limão', 'Água', 'Água com Gás'].map((n) => ({ id: n, nome_canonico: n, grupo: 'bebidas' }));
+  assert.deepEqual(skusDoNome('Água das Pedras', skus).map((s) => s.id), ['Água com Gás Pedras Limão']);
+  assert.ok(casaNomeLista('Água das Pedras', ['Água com Gás Pedras Limão']) && !casaNomeLista('Água das Pedras', ['Água']));
+  assert.ok(casaNomeLista('Vinho', ['Vinho Tinto Alentejo']) && !casaNomeLista('Vinho', ['Vinagre de Vinho']));
+});
+test('doce de fruta é geleia; doce de leite e marmelada ficam', async () => {
+  const { nomeLista } = await import('../src/normaliza/nomeLista.js');
+  const { skusDoNome } = await import('../src/routes/lista.js');
+  const { casaNomeLista } = await import('../src/ingest/reconciliarLista.js');
+  for (const n of ['Doce de Figo', 'Doce de Alperce', 'Doce Extra de Morango', 'Doce de 4 Frutos', 'Doce de Frutos Vermelhos com 30% menos Açúcar', 'Geleia']) assert.equal(nomeLista(n), 'Geleia', n);
+  for (const n of ['Doce de Leite', 'Marmelada', 'Alfajor de Doce de Leite']) assert.equal(nomeLista(n), n);
+  const skus = ['Doce de Figo', 'Doce de Leite', 'Doce de Pêssego', 'Marmelada'].map((n) => ({ id: n, nome_canonico: n, grupo: 'doces' }));
+  assert.deepEqual(skusDoNome('Geleia', skus).map((s) => s.id).sort(), ['Doce de Figo', 'Doce de Pêssego']);
+  assert.ok(casaNomeLista('Geleia', ['Doce de Figo']) && !casaNomeLista('Geleia', ['Doce de Leite']));
+});
 test('as saladas de folhas são um pedido só; de frutas, russa e de rebentos ficam', async () => {
   const { nomeLista } = await import('../src/normaliza/nomeLista.js');
   for (const n of ['Salada Aromática', 'Saladas Aromáticas', 'SALADA GOURMET 200g', 'Salada Ibérica', 'Salada Lolo e Tango', 'Salada 4 Estações', 'Salada Premium']) assert.equal(nomeLista(n), 'Salada');
