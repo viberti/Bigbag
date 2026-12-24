@@ -24,6 +24,11 @@ test('queijo = todos menos muçarela e parmesão', () => {
   assert.ok(casaNomeLista('Queijo', ['Queijo Edam Fatiado']) && !casaNomeLista('Queijo', ['Queijo Mozzarella']));
   assert.deepEqual(['Queijo', 'Carne'].map(geralSemPreco), [null, 'carne']);
 });
+test('massa = espaguete, penne, ravióli…; a de alho, a folhada e a oriental não', () => {
+  for (const n of ['Massa', 'Macarrão', 'Spaghetti Fresco', 'Esparguete com Ovo', 'Massa Fusilli', 'Massa Penne Rigati', 'Tagliatelle', 'Gnocchi de Batata', 'Raviolis Ricotta Espinafres', 'Tortelloni', 'Gran Tortello de Carne'.slice(5), 'Massa Recheada', 'Massa de Letras', 'Massa Cotovelos']) assert.equal(grupoGeral(n), 'massa', n);
+  for (const n of ['Massa de Alho', 'Massa Folhada', 'Massa Quebrada', 'Massa Tenra', 'Massa Chinesa com Ovo', 'Massa Udon', 'Lasanha à Bolonhesa', 'Molho para Massa', 'Pão Rústico com Massa Mãe', 'Macarons Sortidos', 'Farinha', 'Massa para Pizza']) assert.equal(grupoGeral(n), null, n);
+  assert.ok(casaNomeLista('Massa', ['Esparguete']) && !casaNomeLista('Massa', ['Massa de Alho']) && !casaNomeLista('Massa', ['Massa Folhada']));
+});
 test('só o pedido sem corte é o geral', () => {
   assert.deepEqual(['Carne', 'Carne de vaca', 'Fruta', 'Alcatra', 'Maçã', 'Carne de porco'].map(pedidoGeral), ['carne', 'carne', 'fruta', null, null, null]);
   assert.deepEqual(['carne bovina', 'frutas', 'carne de porco'].map(nomeLista), ['Carne', 'Fruta', 'Carne de porco']);
@@ -41,8 +46,9 @@ test('o talão risca "Carne" com carne bovina e "Fruta" com fruta que não seja 
 test('montar: um só quadro "Carne" e um "Fruta", sempre presentes, marcados pelo corte que está na lista', () => {
   const { produtos: ps } = gruposParaMontar({ chave: (n) => n.toLowerCase(), sugestoes: [{ nome: 'Alcatra', quantidade: 3 }], habituais: [{ produto: 'Leite' }, { produto: 'Maçã' }, { produto: 'Maminha' }, { produto: 'Uva' }, { produto: 'Banana' }],
     itens: [{ id: 1, nome: 'Maminha', estado: 'ativo' }, { id: 2, nome: 'Maçã', estado: 'carrinho' }] });
-  assert.deepEqual(ps.map((p) => p.nome).filter((n) => !SEMPRE.includes(n)), ['Fruta', 'Banana', 'Carne', 'Queijo', 'Leite']);
-  assert.deepEqual([ps[2].quantidade, ps[2].ativos.map((x) => x.id), ps[0].noCarrinho], [1, [1], false]);
+  assert.deepEqual(ps.map((p) => p.nome).filter((n) => !SEMPRE.includes(n)), ['Fruta', 'Banana', 'Carne', 'Queijo', 'Leite', 'Massa']);
+  const carne = ps.find((p) => p.nome === 'Carne');
+  assert.deepEqual([carne.quantidade, carne.ativos.map((x) => x.id), ps[0].noCarrinho], [1, [1], false]);
 });
 
 const hoje = '2026-12-23', ha = (...ds) => ds.map((d) => new Date(Date.parse(hoje) - d * 864e5).toISOString().slice(0, 10));
