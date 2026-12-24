@@ -54,7 +54,7 @@ const DETALHE = [
   [/^guardanapos?$/, 1, palavras('folhas folha de papel brancos branco'), () => 'Guardanapos'],
   [/^(tablete de )?chocolates?$/, 0, palavras('preto negro extra arriba equador cacau com de e sal marinho flor caramelo avelas mousse ao leite tablete'), () => 'Chocolate'],
   // requeijão de ovelha, cabra ou mistura, skyr natural ou de sabor: pede-se só "requeijão" e "skyr" (dono, 2026-12-20 e 24)
-  [/^requeij(ao|oes)$/, 1, palavras('de do da e com ovelha cabra vaca mistura serrano serra estrela dop tradicional fresco'), () => 'Requeijão'], [/^queijos? brancos?$/, 2, new Set(), () => 'Requeijão'],
+  [/^requeij(ao|oes)$/, 1, palavras('de do da e com ovelha cabra vaca mistura serrano serra estrela dop tradicional fresco'), () => 'Requeijão'], [/^queijos? brancos?$/, 2, new Set(), () => 'Requeijão'], [/^biscoitos? de aveia$/, 3, new Set(), () => 'Bolacha Digestive de Aveia'],
   [/^(?:iogurtes? )?skyr$/, 0, palavras('natural de com e sabor fruta frutas morango mirtilo mirtilos framboesa coco ananas abacaxi pessego maracuja pessego-maracuja manga banana cereja baunilha limao vermelhos frutos'), () => 'Skyr'],
   [/^cafe$/, 1, palavras('moido intenso fortissimo fortissim platinum forte normal gold brasil colombia do torrado braseado ristretto soluvel instantaneo descafeinado em capsulas capsula'),
     (t) => { const c = tipoCafe(t.join(' ')); return `Café${c.includes('soluvel') ? ' Solúvel' : ''}${c.includes('descafeinado') ? ' Descafeinado' : ''}${c.includes('capsulas') ? ' em Cápsulas' : ''}`; }],
@@ -158,7 +158,7 @@ const PEDIDO = [
   [/^(grao de bico) cozido$/], [/^(?:sumo|suco) 100% laranja$/, 'Suco de Laranja'], [/^(cafe) (?:encorpado|qualita oro|para maquina)$/], [/^(cha preto) .*$/], [/^(cereais) multicereais$/], [/^(cereais frosties) .*$/],
   // os de flocos integrais que a casa compra (silhueta, linha, fitness, farelo de trigo) são um pedido só (dono, 2026-12-24)
   [/^(?:cereais (?:especial|fitness|linha|integra(?:l|is))|special flakes|flocos com farelo de trigo)\b.*$/, 'Cereais Integrais'],
-  [/^(bombons?|bombom) .*$/], [/^(chocolate) (?:com (?:coco|amendoas|avelas)|ferrero)$/], [/^(bolachas? digestive) .*$/], [/^(bolachas?) (?:francesa|integral|suecas|recheadas?|biscuits|de|com)\b.*$/], [/^(cookies?) .*$/],
+  [/^(bombons?|bombom) .*$/], [/^(chocolate) (?:com (?:coco|amendoas|avelas)|ferrero)$/], [/^bolachas? digestive\b.*\baveia\b.*$/, 'Biscoito de Aveia'], [/^(bolachas? digestive) .*$/], [/^(bolachas?) (?:francesa|integral|suecas|recheadas?|biscuits|de|com)\b.*$/], [/^(cookies?) .*$/],
   [/^((?:gelado|sorvete)) .*$/], [/^(agua com gas) .*$/], [/^(?:champo|xampu) .*$/, 'Xampu'], [/^(amaciador|amaciante)(?! de cabelo) .*$/], [/^(?:condicionador|amaciador de cabelo)\b.*$/, 'Condicionador'],
   [/^creme solar .*$/, 'Protetor Solar'], [/^leite de protecao solar.*$/, 'Protetor Solar'], [/^(caderno) .*$/], [/^(gel sanitario) .*$/], [/^(lixivia|agua sanitaria) .*$/], [/^(detergente) roupa .*$/, '$1 para Roupa'],
   [/^(creme de limpeza) .*$/], [/^(?:capsulas?|pastilhas?|detergente em pastilhas)(?: para)? maquina (?:de )?(?:lavar )?(?:loica|louca).*$/, 'Pastilhas para Louça'], [/^(limpador multiusos?)\b.*$/],

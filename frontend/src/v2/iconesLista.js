@@ -22,7 +22,7 @@ const FORTES = [
   ['potecreme', 'creme (fraiche|azedo)|creme acido'], ['leitecoco', 'leite de coco|agua de coco'],
   ['mucarela', '(queijo )?(mucarelas?|mozz?arell?as?|muss?arelas?)( fatiada| light| ralada| magra| para pizza)?|queijo (para sanduiches?|fatiado|em fatias)'], ['parmesao', '(queijo )?(parmesao|parmigiano|grana padano|pecorino)'],
   ['bombom', 'bombo(m|ns)|bombon|trufas?|ferrero'], ['barra', 'barr(a|as|ita|itas) (de |com )?\\w+|barritas?'], ['alfajor', 'alfajor(es)?|bolachas? recheadas?'],
-  ['bolacha', 'bolachas? (digestive|maria|francesa)|digestive|bolachas?'], ['cracker', '(bolachas? )?cream crackers?|crackers?|(bolachas? )?marinheiras?|bolachas? de agua e sal'], ['azeite', 'azeites?'], ['oleo', 'oleos?'],
+  ['bolacha', 'biscoitos? de aveia|bolachas? (digestive|maria|francesa)|digestive|bolachas?'], ['cracker', '(bolachas? )?cream crackers?|crackers?|(bolachas? )?marinheiras?|bolachas? de agua e sal'], ['azeite', 'azeites?'], ['oleo', 'oleos?'],
   ['ketchup', 'ketchup'], ['mostarda', 'mostardas?'], ['vinagre', 'vinagres?'], ['xampu', 'xampus?|shampoo|champo'], ['condicionador', 'condicionador|amaciador de cabelo|mascara capilar'],
   ['gelbanho', '(gel|espuma) (de )?banho'], ['protetor', 'creme solar|leite de protecao solar|(filtro|protetor|protector) solar'], ['desodorante', 'desodorizante|desodorante|roll on'],
   ['limpeza', '(creme|gel|limpador|limpa) (de )?(limpeza|cozinha|chao)|lava tudo|creme de limpeza'], ['sanitario', 'gel sanitario|detergente (wc|sanitario)|limpa sanitas?|bloco sanitario|tira nodoas wc'],
