@@ -133,10 +133,9 @@ function Scanner({ onCodigo, onFechar }) {
   const video = useRef(null); const [erro, setErro] = useState('');
   const cb = useRef(onCodigo); cb.current = onCodigo;
   useEffect(() => {
-    let h = null; let vivo = true;
-    lerCodigoBarras(video.current, (c) => { if (vivo) { vivo = false; h?.stop(); cb.current(c); } }, () => setErro(t('lista.scanErro')))
-      .then((x) => { h = x; if (!vivo) x?.stop(); });
-    return () => { vivo = false; h?.stop(); };
+    const saiu = new AbortController();
+    lerCodigoBarras(video.current, (c) => cb.current(c), () => setErro(t('lista.scanErro')), { sinal: saiu.signal });
+    return () => saiu.abort();
   }, []);
   return (
     <div className="ls-scan">

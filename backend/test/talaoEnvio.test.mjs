@@ -1,6 +1,7 @@
 // Reenvio automático das fotos de talão (frontend/src/v2/talaoEnvio.js) com servidor e Cache API de mentira.
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+globalThis.navigator ??= { onLine: true }; // o Node 20 (o do servidor) não tem navigator
 
 const guardadas = new Map(); const eventos = {};
 const alvo = { addEventListener: (n, f) => { (eventos[n] ||= new Set()).add(f); }, removeEventListener: (n, f) => eventos[n]?.delete(f) };

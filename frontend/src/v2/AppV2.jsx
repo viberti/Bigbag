@@ -353,11 +353,19 @@ function Shell({ nome, onSair, pais }) {
   }[view.id] || Lista;
   return (
     <div className="v2"><Motif />
-      <Screen {...common} {...view.p} />
+      {/* a ficha é uma por produto: ao passar de um para outro nasce de novo, e o que ainda vinha do anterior perde-se com ele */}
+      <Screen key={view.id === 'ficha' ? `ficha:${view.p?.ean || ''}:${view.p?.sku_id || ''}` : view.id} {...common} {...view.p} />
       {navCur && <Nav cur={navCur} go={go} onTalao={onTalao} />}
       {conta && <MenuConta user={nome} pais={pais} onFechar={() => setConta(false)} onSair={onSair} />}
     </div>
   );
+}
+
+// a tela ainda está aberta? (câmera, microfone e respostas que chegam depois de sair)
+function useNaTela() {
+  const r = useRef(true);
+  useEffect(() => { r.current = true; return () => { r.current = false; }; }, []);
+  return r;
 }
 
 // a estrela dourada dos mais comprados (dono, 2026-12-24)
@@ -768,6 +776,7 @@ const FAIXA_ABAIXO_DE = 150; // px da lista ainda à vista
 // o mais recente à frente na faixa: ids provisórios (por enviar) antes dos do servidor
 const recencia = (it) => Math.max(...(it.itens || [it]).map((x) => (Number(x.id) > 0 ? Number(x.id) : 1e15 + (Number(String(x.id).slice(3, 16)) || 0))));
 function Lista({ go, destaque, destaqueNome, onTalao }) {
+  const naTela = useNaTela();
   const figuras = useVisao() === 'figuras';
   const [itens, setItens] = useState(() => listaGuardada(lerMercado())); // a última conhecida aparece já
   const [gravando, setGravando] = useState(false);
@@ -940,6 +949,7 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
     setAviso('');
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!naTela.current) { stream.getTracks().forEach((t) => t.stop()); return; } // saiu enquanto o microfone abria
       streamRef.current = stream;
       const mr = new MediaRecorder(stream); const pedacos = [];
       mr.ondataavailable = (e) => { if (e.data.size) pedacos.push(e.data); };
@@ -2929,9 +2939,9 @@ function Remedios({ back, standalone }) {
   // câmara: lê o código de barras → abre a ficha do remédio
   useEffect(() => {
     if (!scan) return undefined;
-    let leitor; setErro('');
-    (async () => { leitor = await lerCodigoBarras(videoRef.current, (cod) => abrir(cod), () => setErro('Câmera indisponível.')); })();
-    return () => leitor?.stop?.();
+    const saiu = new AbortController(); setErro('');
+    lerCodigoBarras(videoRef.current, (cod) => abrir(cod), () => setErro('Câmera indisponível.'), { sinal: saiu.signal });
+    return () => saiu.abort();
   }, [scan]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // pediu p/ acompanhar: logado → folha de baseline; senão → folha de login (ver continua livre)
@@ -3315,9 +3325,13 @@ function FichaRemedio({ info, abrir }) {
   );
 }
 
-function Scanner({ go, back, somente, itemId, nomeItem, paraLista, paraComparar, paraDespensa, addCmp, k, modoIni = 'codigo' }) { // itemId: identificar linha do talão; paraLista: ADICIONAR à lista; paraComparar: ADICIONAR ao cesto de comparação
+function Scanner({ go: irPara, back: voltar, somente, itemId, nomeItem, paraLista, paraComparar, paraDespensa, addCmp, k, modoIni = 'codigo' }) { // itemId: identificar linha do talão; paraLista: ADICIONAR à lista; paraComparar: ADICIONAR ao cesto de comparação
   // o que se lê volta para a tela que pediu: comparação ou despensa
   const junta = paraComparar || paraDespensa, entregar = paraDespensa ? guardarNaDespensa : addCmp;
+  // quem saiu da tela não é puxado para outra quando a resposta chega
+  const naTela = useNaTela();
+  const go = useCallback((...a) => { if (naTela.current) irPara(...a); }, [irPara, naTela]);
+  const back = useCallback(() => { if (naTela.current) voltar(); }, [voltar, naTela]);
   const [modo, setModo] = useState(modoIni);
   useEffect(() => { setModo(modoIni); setFoto(null); }, [k, modoIni]);
   const [erro, setErro] = useState(false);
@@ -3410,26 +3424,28 @@ function Scanner({ go, back, somente, itemId, nomeItem, paraLista, paraComparar,
   // (chk) ou em cadastro (registo) para não re-disparar.
   useEffect(() => {
     if (!code || chk || registo) return undefined;
-    let leitor; setErro(false); setTemLuz(false); setLuz(false);
+    const saiu = new AbortController(); setErro(false); setTemLuz(false); setLuz(false);
     (async () => {
-      leitor = await lerCodigoBarras(videoRef.current, aoCodigo, () => setErro(true));
-      const tr = leitor?.getTrack?.();
+      const leitor = await lerCodigoBarras(videoRef.current, aoCodigo, () => setErro(true), { sinal: saiu.signal });
+      if (saiu.signal.aborted) return;
+      const tr = leitor.getTrack();
       if (tr && (tr.getCapabilities?.() || {}).torch) { trackRef.current = tr; setTemLuz(true); }
     })();
-    return () => { leitor?.stop?.(); trackRef.current = null; };
+    return () => { saiu.abort(); trackRef.current = null; };
   }, [code, chk, registo, go, itemId, nomeItem]);
   // PRODUTO: câmara AO VIVO dentro do app (não abre a câmara nativa). O disparo
   // captura o frame atual e envia ao reconhecimento por imagem (matchFoto da v1).
   useEffect(() => {
     if (!camFoto) return undefined;
-    let stream;
+    let stream, saiu = false;
     (async () => {
       try {
         stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+        if (saiu) { stream.getTracks().forEach((t) => t.stop()); return; } // saiu enquanto a câmera abria
         if (fotoVideoRef.current) { fotoVideoRef.current.srcObject = stream; fotoVideoRef.current.play().catch(() => {}); }
-      } catch { if (registo) setRegisto((r) => r && { ...r, semcam: true }); else setFoto({ fase: 'semcam' }); }
+      } catch { if (saiu) return; if (registo) setRegisto((r) => r && { ...r, semcam: true }); else setFoto({ fase: 'semcam' }); }
     })();
-    return () => { stream?.getTracks().forEach((t) => t.stop()); };
+    return () => { saiu = true; stream?.getTracks().forEach((t) => t.stop()); };
   }, [camFoto]); // eslint-disable-line react-hooks/exhaustive-deps
   // CADASTRO: acumula fotos do produto novo e envia ao VLM (identificarProduto c/ ean+fotos).
   function capturarRegisto() {
@@ -3580,6 +3596,7 @@ function Scanner({ go, back, somente, itemId, nomeItem, paraLista, paraComparar,
 // VOZ: grava → vozParaProduto (nome) → consultarProdutoNome → ficha (mesma
 // mecânica e endpoints da v1; aqui só a UI cartoon). Toca no orbe para falar/parar.
 function Voz({ go, back }) {
+  const naTela = useNaTela();
   const [estado, setEstado] = useState('pronto'); // pronto|gravando|ouvindo|nada|embalado|erro
   const [ouvido, setOuvido] = useState('');
   const mrRef = useRef(null);
@@ -3594,17 +3611,20 @@ function Voz({ go, back }) {
     setOuvido('');
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!naTela.current) { stream.getTracks().forEach((t) => t.stop()); return; } // saiu enquanto o microfone abria
       streamRef.current = stream;
       const mr = new MediaRecorder(stream); const pedacos = [];
       mr.ondataavailable = (e) => { if (e.data.size) pedacos.push(e.data); };
       mr.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
+        if (!naTela.current) return; // saiu a meio da gravação: não há o que consultar
         setEstado('ouvindo');
         try {
           const { produto } = await vozParaProduto(new Blob(pedacos, { type: mr.mimeType || 'audio/webm' }));
           if (!produto) { setEstado('nada'); return; }
           setOuvido(produto);
           const r = await consultarProdutoNome(produto);
+          if (!naTela.current) return;
           if (r.encontrado && (r.sku_id || r.ean)) go('ficha', { sku_id: r.sku_id, ean: r.ean, nome: r.nome || produto });
           else setEstado('embalado');
         } catch { setEstado('erro'); }

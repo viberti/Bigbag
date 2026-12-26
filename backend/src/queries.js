@@ -16,7 +16,7 @@
 import { similaridadeTermo } from './normaliza/similaridade.js';
 import { facetasDe } from './normaliza/facetas.js';
 import { tokenCasa, tokenCanon } from './normaliza/categoria.js';
-import { familiaPorNome } from './normaliza/familia.js';
+import { familia, familiaPorNome } from './normaliza/familia.js';
 
 // Limiar do fallback fuzzy: ≥ casa; abaixo ignora (evita falsos positivos).
 const LIMIAR_FUZZY = 0.7;
@@ -72,16 +72,19 @@ const GRUPO_ALVOS = {
   congelado: 'congelados', congelados: 'congelados',
   higiene: 'higiene', limpeza: 'higiene',
   mercearia: 'mercearia',
-  padaria: 'padaria', cereais: 'padaria',
+  padaria: 'padaria',
 };
 
-// O corredor "frutas" junta fruta e vegetais; quem pergunta por "fruta" não quer as batatas.
+// O corredor junta coisas diferentes: em "frutas" há fruta e vegetais, em "mercearia" há de tudo. Quem pergunta
+// por "fruta" não quer as batatas, e quem pergunta por "cereais" não quer o pão (até 2026-12-26 somava a padaria).
 const FAMILIA_ALVOS = {
+  cereal: 'cereais_pa', cereais: 'cereais_pa', 'cereais matinais': 'cereais_pa',
   fruta: 'fruta', frutas: 'fruta',
   legume: 'vegetal', legumes: 'vegetal', vegetal: 'vegetal', vegetais: 'vegetal', verdura: 'vegetal', verduras: 'vegetal', hortalicas: 'vegetal',
 };
-async function familiaSkuIds(db, fam) {
-  const [skus] = await db.query("SELECT id, nome_canonico, marca FROM sku_normalizado WHERE grupo = 'frutas'");
+// Só dentro do corredor da família: "Creme de barrar com aveia" (doces) não é cereal.
+export async function familiaSkuIds(db, fam) {
+  const [skus] = await db.query('SELECT id, nome_canonico, marca FROM sku_normalizado WHERE grupo = ?', [familia(fam).grupo]);
   return skus.filter((s) => {
     const f = familiaPorNome(s.nome_canonico, s.marca);
     return f === fam || (fam === 'vegetal' && f === 'conservas_vegetais'); // no corredor dos frescos, "Espargos"/"Cogumelos" são frescos

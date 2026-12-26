@@ -1,21 +1,25 @@
 // LEITOR de código de barras ao vivo — a MESMA função PROVADA que a v1 usa
 // (App.jsx, 2026-06-13: corrige o caso "funciona no /diag mas não na app" do
 // telemóvel da Sue, funciona em vários Androids). Copiada VERBATIM para um módulo
-// para a v2 reutilizar SEM tocar na v1. Não reescrever — se mudar, mudar nos dois
-// (ou, mais tarde, fazer a v1 importar daqui e ficar fonte única).
+// para a v2 reutilizar SEM tocar na v1 (congelada; fica com a sua cópia).
 //
 //  (a) usa 1280×720 — a alta resolução (1920) falhava em vários Androids;
 //  (b) PREFERE o BarcodeDetector NATIVO (mais robusto/rápido que o ZXing) e só cai
 //      no ZXing como alternativa;
 //  (c) gere o getUserMedia nós (como o /diag) em vez do decodeFromConstraints.
+// `sinal` (AbortSignal): quem sai da tela ANTES de a câmera abrir (pedido de permissão, telefone
+// lento) ainda não tem o `stop` na mão; sem o sinal, a câmera abria depois e ficava ligada.
 // Devolve { stop, getTrack }. onCode recebe só dígitos (≥8). onErro se a câmara falhar.
-export async function lerCodigoBarras(videoEl, onCode, onErro, { continuo = false } = {}) {
+export async function lerCodigoBarras(videoEl, onCode, onErro, { continuo = false, sinal } = {}) {
   let parado = false, stream = null, zx = null, raf = 0, ultimo = '', ultimoT = 0, cand = '', candN = 0;
   const stop = () => {
     parado = true; cancelAnimationFrame(raf);
     try { zx?.stop(); } catch { /* noop */ }
     if (stream) stream.getTracks().forEach((t) => t.stop());
   };
+  if (sinal?.aborted) parado = true; else sinal?.addEventListener('abort', stop, { once: true });
+  const nada = { stop, getTrack: () => null };
+  if (parado) return nada;
   const checksumOk = (c) => {
     if (![8, 12, 13].includes(c.length)) return true;
     const d = c.split('').map(Number); const chk = d.pop();
@@ -41,9 +45,11 @@ export async function lerCodigoBarras(videoEl, onCode, onErro, { continuo = fals
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: false,
       video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
-  } catch (e) { onErro?.(e); return { stop, getTrack: () => null }; }
+  } catch (e) { if (!parado) onErro?.(e); return nada; }
+  if (parado) { stop(); return nada; } // saiu enquanto a câmera abria
   videoEl.srcObject = stream;
   try { await videoEl.play(); } catch { /* autoplay */ }
+  if (parado) return nada;
   let nativo = false;
   if ('BarcodeDetector' in window) {
     try {
@@ -68,7 +74,8 @@ export async function lerCodigoBarras(videoEl, onCode, onErro, { continuo = fals
       hints.set(lib.DecodeHintType.POSSIBLE_FORMATS, [lib.BarcodeFormat.EAN_13, lib.BarcodeFormat.EAN_8, lib.BarcodeFormat.UPC_A, lib.BarcodeFormat.UPC_E]);
       hints.set(lib.DecodeHintType.TRY_HARDER, true);
       zx = await new BrowserMultiFormatReader(hints).decodeFromVideoElement(videoEl, (r) => { if (r) emit(r.getText()); });
-    } catch (e) { onErro?.(e); }
+      if (parado) stop();
+    } catch (e) { if (!parado) onErro?.(e); }
   }
   return { stop, getTrack: () => stream?.getVideoTracks?.()[0] || null };
 }

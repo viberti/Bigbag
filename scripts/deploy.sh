@@ -14,8 +14,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-HOST=netcup-prod             # alias SSH do servidor (user root, Debian); ~/.ssh/config
-DEST=/home/dev/bigbag        # árvore do projeto no servidor (dono: dev)
+source scripts/_enviar.sh     # HOST, DEST, o que nunca se apaga no servidor, enviar()
 FRONT=0
 [[ "${1:-}" == "-f" ]] && FRONT=1
 
@@ -52,34 +51,5 @@ if ! git rev-parse -q --verify "refs/tags/$VER" >/dev/null; then
   git tag -a "$VER" -m "deploy $(date +%F)" && git push -q origin "$VER" && echo "tag $VER criada"
 fi
 
-# 3) servidor: recebe o tar do HEAD para uma staging FORA de $DEST (senão o rsync
-# --delete apaga a própria staging enquanto a lê) e ESPELHA com rsync.
-STAGE="$(dirname "$DEST")/.bigbag-stage"   # ex.: /home/dev/.bigbag-stage
-echo "a enviar HEAD ($(git rev-parse --short HEAD)) para $HOST:$DEST …"
-ssh "$HOST" "sudo -u dev rm -rf $STAGE && sudo -u dev mkdir -p $STAGE"
-git archive --format=tar HEAD | ssh "$HOST" "sudo -u dev tar -x -C $STAGE"
-# rsync-mirror: --delete apaga o que saiu do repo (ex.: auth/oidc.js), mas os excludes
-# PRESERVAM os ficheiros de runtime que não vivem no git (.env, uploads, dist, node_modules).
-# `:- .gitignore` (2026-10-16): TUDO o que o git ignora é runtime/gerado e fica protegido do
-# --delete. Antes cada deploy apagava backend/scripts/fretes_gratis.json (gerado pelo cron das
-# farmácias) e o /precos-ao-vivo perdia os limiares de frete grátis até ao cron seguinte.
-ssh "$HOST" "set -e
-  sudo -u dev rsync -a --delete --filter=':- .gitignore' \
-    --exclude='/backend/.lidlplus_token' \
-    --exclude='.env' --exclude='.env.*' --exclude='node_modules/' \
-    --exclude='/frontend/dist' --exclude='/frontend/dist.bak-*' \
-    --exclude='/backend/uploads' --exclude='/logs' --exclude='/bigbag.db' \
-    --exclude='/Notas pessoais' \
-    $STAGE/ $DEST/
-  sudo -u dev rm -rf $STAGE
-  sudo -u dev npm --prefix $DEST/backend install --no-audit --no-fund -s
-  if [ $FRONT -eq 1 ]; then
-    sudo -u dev npm --prefix $DEST/frontend install --no-audit --no-fund -s
-    (cd $DEST/frontend && sudo -u dev npm run build -s >/dev/null && echo 'frontend BUILT')
-  fi
-  sudo systemctl restart bigbag-backend
-  for i in 1 2 3 4 5 6; do sleep 2
-    h=\$(curl -s -o /dev/null -w '%{http_code}' http://localhost:4200/health)
-    if [ \"\$h\" = '200' ]; then echo 'health OK — deploy concluído'; exit 0; fi
-  done
-  echo 'ERRO: /health não respondeu 200 — ver journalctl -u bigbag-backend' >&2; exit 1"
+# 3) no servidor: receber a árvore, espelhar, npm install, build se -f, restart, health (_enviar.sh)
+enviar HEAD "$FRONT"
