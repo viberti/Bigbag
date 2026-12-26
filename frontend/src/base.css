@@ -1,0 +1,4 @@
+/* O mínimo da página para a v2 (o resto está em v2/cartoon.css, dentro de .v2). Antes vinha com styles.css, da versão antiga. */
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; }
+body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #0c1814; color: #e9edef; }

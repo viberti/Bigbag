@@ -8,7 +8,7 @@
 // O que o dono já aprovou ou recusou no /admin › EANs nunca é alterado aqui.
 import fs from 'node:fs';
 import { getPool } from '../src/db.js';
-import { FONTE_DA_CADEIA, indiceDoCatalogo, candidatosDoCatalogo, decidir, precoCompativel, escolherNoCatalogo, precosDaLinha } from '../src/normaliza/ligarCatalogo.js';
+import { NAO_LIGAR, FONTE_DA_CADEIA, indiceDoCatalogo, candidatosDoCatalogo, decidir, precoCompativel, escolherNoCatalogo, precosDaLinha } from '../src/normaliza/ligarCatalogo.js';
 import { atualizarConteudoFicha } from '../src/normaliza/conteudo.js';
 import { eanSuspeito } from '../src/ingest/enriquecer.js';
 import { refrescarPpb } from '../src/normaliza/ppb.js';
@@ -17,7 +17,6 @@ const arg = (n) => process.argv.find((a) => a === `--${n}` || a.startsWith(`--${
 const APLICAR = !!arg('aplicar'), AVALIAR = !!arg('avaliar'), FATURA = Number(arg('fatura')) || null;
 const cadeia = 'Continente', regra = FONTE_DA_CADEIA[cadeia], FONTE = `auto-${regra.fonte}`;
 const REGISTO = new URL('../../logs/ligacoes_catalogo.ndjson', import.meta.url); // para desfazer: linha a linha
-const NAO_LIGAR = new Set([1197]); // leite enriquecido Continente: à espera do dono conferir a embalagem (2026-12-20)
 const pool = getPool();
 
 if (arg('desfazer')) {

@@ -58,13 +58,15 @@ export default defineConfig({
         importScripts: ['share-target-sw.js'],
         // OpenCV.js (~9MB) não entra no precache (não pesa no arranque); é
         // carregado sob demanda e fica em cache só depois do 1.º uso.
-        globIgnores: ['**/vendor/opencv.js'],
+        // As telas antigas e de administração (outras.jsx) também não: só se buscam quando se abrem.
+        globIgnores: ['**/vendor/opencv.js', '**/{outras,App,Admin,Dashboard,Explorar,DiagScanner,styles}-*.{js,css}'],
         runtimeCaching: [
           {
             // Abrir o app: a página já guardada no telefone (abre logo, e sem rede), a CERTA para cada app. O BigBag e a Lista têm o
             // mesmo service worker: com o `navigateFallback` normal, lista.hal9klabs.com abria o BigBag a partir da 2.ª vez (2026-12-24).
+            // /admin, /v1 e afins vão sempre à rede: os seus pacotes não estão no telefone, e a página guardada podia pedir um que já não existe.
             // Uma versão nova instala-se em fundo e aparece na abertura seguinte. (A função vai inteira para o sw.js: não usar nada de fora.)
-            urlPattern: ({ request, url }) => request.mode === 'navigate' && !/^\/(api\/|health)/.test(url.pathname),
+            urlPattern: ({ request, url }) => request.mode === 'navigate' && !/^\/(api\/|health|(admin|dash|explorar|diag|v1)\/?$)/.test(url.pathname),
             handler: async ({ request, url }) => {
               const pagina = url.hostname.startsWith('lista.') || /^\/lista(\/|$)/.test(url.pathname) ? '/lista/index.html' : '/index.html';
               for (const nome of await caches.keys()) {

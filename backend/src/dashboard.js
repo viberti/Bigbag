@@ -1,5 +1,6 @@
 // Agregação para o DASHBOARD de gestão (/dash): panorama de fontes, países, visão global.
-// Cacheado em memória (as contagens são pesadas e os dados mudam devagar). Os custos de IA
+// Cacheado em memória (as contagens são pesadas, ~20 s, e os dados mudam devagar) e calculado SÓ quando alguém abre a
+// página: até 2026-12-26 refazia-se de 15 em 15 min, dia e noite, sem ninguém a ver. Os custos de IA
 // vêm do endpoint /admin/custos (não duplicar aqui).
 import { getPool } from './db.js';
 
@@ -69,11 +70,22 @@ async function offCounts(pool) {
   return _off;
 }
 
-let _cache = null; let _at = 0;
 const TTL = 20 * 60 * 1000; // 20 min
 
-export async function panoramaDashboard({ forcar = false } = {}) {
-  if (_cache && !forcar && Date.now() - _at < TTL) return { ..._cache, cacheado: true };
+// Há números guardados → mostra-os já (a página diz de quando são); velhos, refazem-se em fundo para a próxima vez.
+// Um cálculo de cada vez, por muito que se carregue em atualizar.
+export function comMemoria(calcular, { ttl = TTL, agora = Date.now } = {}) {
+  let guardado = null, em = 0, aCalcular = null;
+  const refazer = () => (aCalcular ||= calcular().then((r) => { guardado = r; em = agora(); return r; }).finally(() => { aCalcular = null; }));
+  return async ({ forcar = false } = {}) => {
+    if (forcar || !guardado) return { ...await refazer(), cacheado: false };
+    if (agora() - em >= ttl) refazer().catch((e) => console.error('[dashboard]', e.message));
+    return { ...guardado, cacheado: true };
+  };
+}
+export const panoramaDashboard = comMemoria(calcularPanorama);
+
+async function calcularPanorama() {
   const pool = getPool();
 
   // 1) métricas por fonte de catálogo
@@ -136,7 +148,5 @@ export async function panoramaDashboard({ forcar = false } = {}) {
     ean_com_nutricao_catalogo: Number(catNut.n),     // do catálogo de loja
   };
 
-  _cache = { fontes, paises, global, gerado_em: new Date().toISOString() };
-  _at = Date.now();
-  return { ..._cache, cacheado: false };
+  return { fontes, paises, global, gerado_em: new Date().toISOString() };
 }

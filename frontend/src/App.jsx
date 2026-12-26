@@ -1,3 +1,4 @@
+import './styles.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ImgAuth from './ImgAuth.jsx';
 import { verificarSessao, setAuth, clearAuth, consultar, enviarFatura, enviarVoz, carregarConversa, carregarHabituais, historicoProduto, listarNotas, detalhesNota, identificarProduto, infoProduto, alternativasProduto, fotoProdutoUrl, analiseProduto, listarDespensa, adicionarDespensa, removerDespensa, resumoGastos, listarPorIdentificar, consultarProdutoEan, consultarProdutoNome, compararProdutos, vozParaLista, obterLista, adicionarListaItem, atualizarListaItem, removerListaItem, limparListaCompras, restaurarLista, variantesLista, adicionarListaLote, sugestoesLista, refeicoesLista, obterListaPessoal, adicionarListaPessoal, removerListaPessoal, lerEanFoto, fotoInteligente, matchFoto, carregarPerfil, listarPerfis, ativarPerfil, avaliacaoPersonalizada, vozParaProduto, registarHistoricoProduto, listarHistoricoProduto } from './api.js';

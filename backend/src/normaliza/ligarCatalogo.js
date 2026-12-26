@@ -12,6 +12,8 @@ import { tamanhoDe } from './produtosDaCasa.js';
 import { mesmoDetalhe } from './detalheCompra.js';
 
 export const REGRAS = { nomeMinimo: 0.4, nomeSeguro: 0.55, margemSegura: 0.1, candidatosIA: 8, precoIgual: 0.004, precoLinha: 0.4 };
+// SKUs que nenhum script liga sozinho: leite enriquecido Continente, à espera do dono conferir a embalagem (2026-12-20)
+export const NAO_LIGAR = new Set([1197]);
 // Só cadeias com o catálogo da PRÓPRIA loja, com código de barras e preço; as outras, só depois de medidas.
 export const FONTE_DA_CADEIA = { Continente: { fonte: 'continente', noTalao: /\bcnt\b|continente|\bcont\b/i, noCatalogo: /continente|mylabel/i } };
 

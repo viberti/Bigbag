@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { verificarSessao, setAuth, clearAuth } from './api.js';
 import * as exp from './explorarApi.js';
+import './styles.css';
 import './explorar.css';
 
 const fmt = (v) => (v == null ? '—' : Number(v).toFixed(2).replace('.', ','));

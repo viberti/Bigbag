@@ -26,6 +26,8 @@ import { grupoDeNome } from '../normaliza/categoria.js';
 import { podeLigar } from '../normaliza/cadeiasIsoladas.js';
 import { atualizarConteudoFicha } from '../normaliza/conteudo.js';
 import { panoramaDashboard } from '../dashboard.js';
+import { refrescarPpb } from '../normaliza/ppb.js';
+import { comprasParaLigar, gravarNasCompras } from '../normaliza/ligarCompras.js';
 import { avisosModelos } from '../modelos.js';
 
 export const adminRouter = Router();
@@ -679,10 +681,10 @@ adminRouter.post('/match-eans/:id/aprovar', async (req, res) => {
   try {
     const pool = getPool();
     const id = Number(req.params.id);
-    const [[sug]] = await pool.query("SELECT descricao, ean FROM match_ean_sugestao WHERE id = ? AND estado = 'pendente'", [id]);
+    const [[sug]] = await pool.query("SELECT descricao, ean, fonte FROM match_ean_sugestao WHERE id = ? AND estado = 'pendente'", [id]);
     if (!sug) return res.status(404).json({ erro: 'Proposta não encontrada' });
     const ean = str(req.body?.ean, 20)?.replace(/\D/g, '') || sug.ean; // permite corrigir
-    if (!ean || ean.length < 8) return res.status(400).json({ erro: 'EAN inválido' });
+    if (!eanValido(ean)) return res.status(400).json({ erro: 'EAN inválido' });
 
     // mestre por EAN: nomes + marca + categoria + nutrição (consulta OFF se preciso).
     const mestre = await mestrePorEan(pool, ean);
@@ -692,12 +694,7 @@ adminRouter.post('/match-eans/:id/aprovar', async (req, res) => {
     const nutricao = mestre?.nutricao ? JSON.stringify(mestre.nutricao) : null;
     const offJson = mestre?.off ? JSON.stringify(mestre.off) : null;
 
-    // item representativo (o mais recente com este nome, ainda sem EAN) para a ficha.
-    const [[it]] = await pool.query(
-      `SELECT i.id, i.sku_id FROM item i JOIN fatura f ON f.id = i.fatura_id
-        WHERE i.descricao_original = ? AND i.is_non_product = 0 AND i.ean IS NULL
-          AND NOT EXISTS (SELECT 1 FROM produto_ean pe WHERE pe.item_id = i.id AND pe.ean IS NOT NULL)
-        ORDER BY f.data_compra DESC, i.id DESC LIMIT 1`, [sug.descricao]);
+    const { linhas, representante: it } = await comprasParaLigar(pool, { descricao: sug.descricao, ean, fonte: sug.fonte });
 
     // UPSERT da ficha (produto_ean é UNIQUE por ean → uma ficha por produto).
     await pool.query(
@@ -712,6 +709,8 @@ adminRouter.post('/match-eans/:id/aprovar', async (req, res) => {
          off_json = COALESCE(produto_ean.off_json, VALUES(off_json))`,
       [ean, it?.id || null, it?.sku_id || null, tituloProduto(nome), tituloProduto(marca), categoria, nutricao, offJson],
     );
+
+    const nCompras = await gravarNasCompras(pool, ean, linhas);
 
     // ciclo virtuoso: o nome do talão passa a ser uma variante CONHECIDA deste EAN
     // (melhora o matching futuro). INSERT IGNORE evita duplicar.
@@ -739,7 +738,9 @@ adminRouter.post('/match-eans/:id/aprovar', async (req, res) => {
     } catch (e) { console.error('[aprovar] propagar ocr:', e.message); }
 
     await pool.query("UPDATE match_ean_sugestao SET estado = 'aprovado', ean = ?, decidido_em = NOW() WHERE id = ?", [ean, id]);
-    res.json({ ok: true, ean, nome, com_nutricao: !!nutricao });
+    // a ficha traz o tamanho → €/kg das linhas que não o tinham (em fundo: não prende o operador)
+    if (nCompras) refrescarPpb(pool).catch((e) => console.error('[aprovar] €/kg:', e.message));
+    res.json({ ok: true, ean, nome, com_nutricao: !!nutricao, n_compras: nCompras });
   } catch (e) {
     console.error('[admin/match-eans/aprovar] erro:', e.message);
     res.status(500).json({ erro: 'Falha a aprovar' });

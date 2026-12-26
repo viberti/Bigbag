@@ -3,6 +3,7 @@
 // página solta que o SW interceta. Testa BarcodeDetector, getUserMedia, brilho
 // do frame (canvas) e deteção ao vivo. Tudo client-side; mostra o User-Agent
 // para comparar telemóveis. Porte fiel de scanner-diag.html.
+import './styles.css';
 import React, { useEffect, useRef } from 'react';
 
 export default function DiagScanner() {

@@ -1,6 +1,7 @@
 // Interface administrativa (operador) — layout desktop, duas abas:
 //  • Produtos: gerir SKUs canónicos (renomear, associar/dissociar descrições, fundir).
 //  • Notas: rever a leitura de cada nota (imagem + itens) e marcar certa/errada.
+import './styles.css';
 import { useEffect, useRef, useState } from 'react';
 import ImgAuth from './ImgAuth.jsx';
 import { verificarSessao, setAuth, clearAuth } from './api.js';
@@ -939,7 +940,7 @@ function TabEans() {
     setOcupado(true);
     try {
       const r = await adm.aprovarMatchEan(s.id, ean);
-      setMsg(`✓ "${s.descricao}" → EAN ${r.ean}${r.com_nutricao ? ' · com nutrição' : ''}`);
+      setMsg(`✓ "${s.descricao}" → EAN ${r.ean}${r.com_nutricao ? ' · com nutrição' : ''} · ligado a ${r.n_compras} compra(s)`);
       setSugestoes((l) => l.filter((x) => x.id !== s.id));
     } catch {
       setMsg('falha a aprovar');
