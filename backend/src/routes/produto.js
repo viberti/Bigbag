@@ -17,7 +17,7 @@ import { atualizarConteudoFicha } from '../normaliza/conteudo.js';
 import { grupoDe, grupoDeNome, grupoDeTexto, marcaEhTipo, tokenCasa, tokenCanon, singularizar, norm as normN, normAlfa, tipoConsumidor, cabecaNome } from '../normaliza/categoria.js';
 import { paraTalao, comecoNoTalao } from '../normaliza/nomesBr.js';
 import { facetasDe } from '../normaliza/facetas.js';
-import { fundirFichaEan, formatarMedida } from '../normaliza/fichaEan.js';
+import { fundirFichaEan, formatarMedida, juntarLeitura } from '../normaliza/fichaEan.js';
 import { acharPorNomeMarca, acharGemeo, nomeCondizGemeo } from '../normaliza/resolverPorNome.js';
 import { nutricaoPlausivel } from '../normaliza/validadores.js';
 import { confiancaNutricao } from '../normaliza/confiancaNutricao.js';
@@ -670,7 +670,10 @@ produtoRouter.post('/identificar', requireAuth, receberFotos, async (req, res) =
       // fichas anteriores SEM EAN (o upsert só dedupe por EAN; com ean=NULL,
       // cada foto criava uma linha nova → duplicados na despensa). As fichas COM
       // EAN ficam (catálogo por EAN; o ON DUPLICATE KEY UPDATE trata-as).
-      if (itemId && ((vlm && !vlm.erro) || off)) { // leitura falhada não apaga a anterior
+      const [[antes]] = itemId ? await getPool().query('SELECT vlm_json FROM produto_ean WHERE item_id = ? AND ean IS NULL ORDER BY id DESC LIMIT 1', [itemId]) : [[]];
+      const vlmNova = vlm;
+      const leu = !!((vlm && !vlm.erro) || off); // leitura falhada não apaga a ficha anterior nem põe outra vazia ao lado
+      if (itemId && leu) {
         await getPool().query('DELETE FROM produto_ean WHERE item_id = ? AND ean IS NULL', [itemId]);
       }
       // RESOLVEDOR ÚNICO (2026-06-13): a ficha é a FUSÃO de todas as fontes, com o
@@ -702,8 +705,10 @@ produtoRouter.post('/identificar', requireAuth, receberFotos, async (req, res) =
             rf.vlm ? JSON.stringify(rf.vlm) : null, rf.off ? JSON.stringify(rf.off) : null, JSON.stringify(rf.fusao)],
         );
         nutricao = f.nutricao || nutricao; // a resposta da rota reflete a fusão
-      } else {
-        // SEM EAN (fresco/ilegível): mantém a gravação simples ligada ao item
+      } else if (leu || !antes) {
+        // SEM EAN (fresco/ilegível): mantém a gravação simples ligada ao item, juntando a leitura à que já havia
+        const vlm = juntarLeitura(parseJsonCol(antes?.vlm_json), vlmNova) || vlmNova;
+        nutricao = off?.nutricao_100g || (vlm?.nutricao_100g && nutricaoPlausivel(vlm.nutricao_100g) ? vlm.nutricao_100g : null) || nutricao;
         const nutConfirmada = off ? 1 : nutricao ? 0 : 1;
         await getPool().query(
           `INSERT INTO produto_ean (ean, sku_id, item_id, nome, marca, quantidade, categoria, ingredientes, alergenios, validade, nutricao, nutricao_confirmada, fonte, vlm_json, off_json)

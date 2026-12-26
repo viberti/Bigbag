@@ -202,6 +202,8 @@ export function juntarLeitura(guardada, nova) {
   if (a.nome && n.nome && ![...pn].some((w) => pa.has(w))) return n;
   const r = { ...a };
   for (const [k, v] of Object.entries(n)) if (cheio(v) || !(k in r)) r[k] = v;
+  // tabela lida pela metade (ex.: só as calorias, na frente do pacote): completa-se com a guardada
+  if (cheio(a.nutricao_100g) && cheio(n.nutricao_100g)) r.nutricao_100g = { ...a.nutricao_100g, ...Object.fromEntries(Object.entries(n.nutricao_100g).filter(([, v]) => v != null)) };
   return r;
 }
 

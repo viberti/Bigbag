@@ -104,5 +104,6 @@ test('juntarLeitura: foto falhada ou só da frente não apaga a tabela nutricion
   const j = juntarLeitura(g, { nome: 'Iogurte Natural Magro', nutricao_100g: { sal: null }, ingredientes: null });
   assert.equal(j.nome, 'Iogurte Natural Magro'); assert.equal(j.nutricao_100g.sal, 0.1); assert.equal(j.ingredientes, 'leite');
   assert.equal(juntarLeitura(g, { nome: 'Arroz Basmati' }).nutricao_100g, undefined); // outro produto: nada se herda
+  assert.deepEqual(juntarLeitura({ nome: 'Granola', nutricao_100g: { sal: 0.1, fibra: 6, energia_kcal: 400 } }, { nome: 'Granola', nutricao_100g: { energia_kcal: 410, sal: null } }).nutricao_100g, { sal: 0.1, fibra: 6, energia_kcal: 410 });
   assert.equal(juntarLeitura(null, null), null);
 });

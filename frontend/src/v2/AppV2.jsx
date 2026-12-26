@@ -1899,7 +1899,7 @@ function Notas({ go, back, partilhado, enviarNasCompras }) {
   useEffect(() => {
     if (!jobs.some((j) => j.estado === 'em_analise' || j.a_concluir)) return undefined;
     // a loja e a data chegam em ~2 s: até lá pergunta mais vezes
-    const timer = setInterval(carregarJobs, jobs.some((j) => !j.local && semCabecalho(j)) ? 800 : 2000);
+    const timer = setInterval(carregarJobs, jobs.some((j) => !j.local && !j.erro && semCabecalho(j)) ? 800 : jobs.some((j) => j.a_concluir || (j.estado === 'em_analise' && !j.erro)) ? 2000 : 15000);
     return () => clearInterval(timer);
   }, [jobs, carregarJobs]);
   // Quando uma leitura TERMINA (pronto/precisa_revisao), recarrega as notas → o talão lido aparece sozinho.
@@ -1923,8 +1923,8 @@ function Notas({ go, back, partilhado, enviarNasCompras }) {
   const enviar = useCallback(async (f) => {
     if (!f) return;
     // guarda-se a foto ANTES de a preparar: sair desta tela ou fechar o app a meio não a perde (vai sozinha depois)
-    const id = await guardarTalao(f);
     setAPreparar((n) => n + 1);
+    const id = await guardarTalao(f);
     const p = { ...await prepararFoto(f), id };
     setAPreparar((n) => n - 1);
     if (p.cortada) {
