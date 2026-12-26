@@ -22,6 +22,7 @@ import { enriquecerEansFatura } from './enriquecer.js';
 import { reconciliarListaComFatura } from './reconciliarLista.js';
 import { verificarNomesFatura } from './verificarNomes.js';
 import { talaoSemValores, MSG_TALAO_SEM_VALORES } from './talaoValores.js';
+import { naVez } from '../naVez.js';
 import { dataCompraSuspeita, hojeEm } from '../normaliza/dia.js';
 
 export async function processarNotaDeFicheiro(
@@ -162,7 +163,8 @@ export async function processarNotaDeFicheiro(
   }
 
   // 2) persistir (com deduplicação) — a imagem já foi gravada pelo chamador
-  const resultado = await persistirFatura(pool, p.dados, {
+  // (na vez: "já existe?" e gravar não podem intercalar-se com o mesmo talão enviado duas vezes)
+  const resultado = await naVez('gravar', () => persistirFatura(pool, p.dados, {
     ficheiroOriginal,
     metodo,
     origemCaptura,
@@ -172,7 +174,7 @@ export async function processarNotaDeFicheiro(
     needsReview: p.needsReview,
     extracaoJson: p.extracaoJson,
     atcud: p.atcud,
-  });
+  }));
   if (resultado.duplicada) {
     return {
       duplicada: true,
@@ -248,7 +250,9 @@ export const ligarCatalogoFatura = (faturaId) => promisify(execFile)(process.exe
 // processamento foi interrompido depois de gravar (reinício do serviço a meio): sem isto a
 // nova tentativa via-a como duplicada e estes passos nunca corriam (itens sem produto, lista
 // por riscar). Best-effort: cada passo falha sozinho.
-export async function posPersistencia(pool, fatura_id, { cadeia } = {}) {
+// Um talão de cada vez (naVez.js); a leitura e a gravação continuam em paralelo, por isso o talão aparece logo na mesma.
+export const posPersistencia = (pool, fatura_id, opts) => naVez('produtos', () => acabamentos(pool, fatura_id, opts));
+async function acabamentos(pool, fatura_id, { cadeia } = {}) {
   await normalizarItensFatura(pool, fatura_id, { cadeia }).catch((e) =>
     console.error('[nota] canonicalização:', e.message));
   let verificacao = null;

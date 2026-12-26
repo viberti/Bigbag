@@ -88,5 +88,8 @@ const SPRAY = /^(?:azeite|oleo)\b.*\bspray\b/;
 const CHOC_PO = /^(?:chocolate|cacau)\b.*\b(?:po|soluvel)\b|^cacau puro\b/; // o de fazer bebida e bolo não é a tablete (dono, 2026-12-24)
 const INOX = /\binox\b/; // o creme de limpeza para inox é o "limpa inox"
 const ACUCAR = /^acucar\b/; // "iogurte sem açúcar" não é açúcar
-const mesmoTempero = (a, b) => { const [x, y] = [base(a), base(b)]; return SECO.test(x) === SECO.test(y) && DEFUMADO.test(x) === DEFUMADO.test(y) && PORO.test(x) === PORO.test(y) && FARINHA_OUTRA.test(x) === FARINHA_OUTRA.test(y) && SPRAY.test(x) === SPRAY.test(y) && INOX.test(x) === INOX.test(y) && CHOC_PO.test(x) === CHOC_PO.test(y) && (!ACUCAR.test(x) || ACUCAR.test(y)) && /^vinagre\b.*\blimpeza/.test(x) === /^vinagre\b.*\blimpeza/.test(y); };
+// a mesma 1.ª palavra, outro produto: leite de coco ou condensado não é leite; detergente de WC, de roupa ou de máquina não é o da louça (2026-12-24)
+const LEITE_OUTRO = /^leites? (?:de (?!vaca\b)|condensado|evaporado|em po\b|creme\b)/;
+const DETERGENTE_OUTRO = /^detergentes?\b.*\b(?:wc|sanita|sanitario|roupas?|maquina|casa de banho|banheiro|chao)\b/;
+const mesmoTempero = (a, b) => { const [x, y] = [base(a), base(b)]; return (!/^leites?\b/.test(x) || LEITE_OUTRO.test(x) === LEITE_OUTRO.test(y)) && (!/^detergentes?\b/.test(x) || DETERGENTE_OUTRO.test(x) === DETERGENTE_OUTRO.test(y)) && SECO.test(x) === SECO.test(y) && DEFUMADO.test(x) === DEFUMADO.test(y) && PORO.test(x) === PORO.test(y) && FARINHA_OUTRA.test(x) === FARINHA_OUTRA.test(y) && SPRAY.test(x) === SPRAY.test(y) && INOX.test(x) === INOX.test(y) && CHOC_PO.test(x) === CHOC_PO.test(y) && (!ACUCAR.test(x) || ACUCAR.test(y)) && /^vinagre\b.*\blimpeza/.test(x) === /^vinagre\b.*\blimpeza/.test(y); };
 export const mesmoPedido = (pedido, produto) => mesmoTempero(pedido, produto) && mesmaAve(pedido, produto) && mesmoCafe(pedido, produto) && mesmoPorte(pedido, produto) && mesmoCorte(pedido, produto);

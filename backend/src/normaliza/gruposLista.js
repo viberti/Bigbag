@@ -27,7 +27,7 @@ const NAO_QUEIJO = /\b(?:mozz?arell?a|mu(?:c|ss)arela|parmesao|parmigiano|grana|
 
 const SECAS = /^(?:tamaras?|passas?|(?:damascos?|alperces?|figos?|ameixas?|uvas?|macas?|mangas?|bananas?|peras?|pessegos?|arandos?|mirtilos?|abacaxis?|ananas|papaias?|kiwis?|cerejas?|morangos?)\b.*\b(?:sec[oa]s?|desidratad[oa]s?|passas?))\b/;
 const NAO_SECA = /\b(?:barras?|barritas?|chocolate|cobertura|iogurte|bolachas?|cha|sumo|doce de|geleia|pasta)\b/;
-const MASSAS = /^(?:massas? (?:frescas? |secas? )?(?:de |com )?)?(?:spaghett\w+|esparguetes?|espaguetes?|penne|fusilli|tagliatell\w+|talharim|linguin[ei]|fett?uccin[ei]|bucatini|paccheri|rigaton[ei]|farfalle|lacos|eliche|helices|conchigli\w+|gemelli|cotovelos|aletria|macarrao|gnocc?hi|nhoques?|ravioli?s?|tortell\w+|cappelletti|recheada|ovo|letras)\b/;
+const MASSAS = /^(?:massas? (?:frescas? |secas? )?(?:de |com )?(?=\S)(?:(?:recheadas?|ovos?|letras)\b)|(?:massas? (?:frescas? |secas? )?(?:de |com )?)?(?:spaghett\w+|esparguetes?|espaguetes?|penne|fusilli|tagliatell\w+|talharim|linguin[ei]|fett?uccin[ei]|bucatini|paccheri|rigaton[ei]|farfalle|lacos|eliche|helices|conchigli\w+|gemelli|cotovelos|aletria|macarrao|gnocc?hi|nhoques?|ravioli?s?|tortell\w+|cappelletti)\b)/;
 const NAO_MASSA = /\b(?:molho|sopa|salada|chines\w*|instantane[oa]s?|bolognesa pronta)\b/;
 
 // → 'carne' | 'fruta' | 'queijo' | 'massa' | 'seca' | null

@@ -51,6 +51,8 @@ export default defineConfig({
         clientsClaim: true,
         skipWaiting: true,
         cleanupOutdatedCaches: true,
+        navigateFallback: null,
+        directoryIndex: null, // "/" não é index.html em todos os domínios (ver a regra das páginas)
         // Share Target (Android): o handler que intercepta o POST da partilha do
         // talão é injetado no topo do SW gerado (corre antes do routing do workbox).
         importScripts: ['share-target-sw.js'],
@@ -59,11 +61,19 @@ export default defineConfig({
         globIgnores: ['**/vendor/opencv.js'],
         runtimeCaching: [
           {
-            // HTML (navegação) sempre da rede quando online; cai para cache só
-            // offline. Garante que um deploy novo aparece no próximo carregamento.
-            urlPattern: ({ request }) => request.mode === 'navigate',
-            handler: 'NetworkFirst',
-            options: { cacheName: 'html', networkTimeoutSeconds: 3, expiration: { maxEntries: 10 } },
+            // Abrir o app: a página já guardada no telefone (abre logo, e sem rede), a CERTA para cada app. O BigBag e a Lista têm o
+            // mesmo service worker: com o `navigateFallback` normal, lista.hal9klabs.com abria o BigBag a partir da 2.ª vez (2026-12-24).
+            // Uma versão nova instala-se em fundo e aparece na abertura seguinte. (A função vai inteira para o sw.js: não usar nada de fora.)
+            urlPattern: ({ request, url }) => request.mode === 'navigate' && !/^\/(api\/|health)/.test(url.pathname),
+            handler: async ({ request, url }) => {
+              const pagina = url.hostname.startsWith('lista.') || /^\/lista(\/|$)/.test(url.pathname) ? '/lista/index.html' : '/index.html';
+              for (const nome of await caches.keys()) {
+                if (!nome.includes('precache')) continue;
+                const r = await (await caches.open(nome)).match(pagina, { ignoreSearch: true });
+                if (r) return r;
+              }
+              return fetch(request);
+            },
           },
           {
             // OpenCV.js: cache-first após o 1.º download (offline a partir daí).

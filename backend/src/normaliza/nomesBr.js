@@ -117,9 +117,9 @@ function trocar(nome, idx) {
   return out + s.slice(fim);
 }
 // os mesmos nomes voltam milhares de vezes (catálogo, sondagem da lista): guarda-se a resposta
-const comMemoria = (idx) => { const m = new Map(); return (nome) => { const k = String(nome || ''); let r = m.get(k); if (r === undefined) { if (m.size > 20000) m.clear(); r = trocar(k, idx); m.set(k, r); } return r; }; };
-export const nomeBr = comMemoria(PT_BR);
-export const paraTalao = comMemoria(BR_PT);
+export const comMemoria = (fn) => { const m = new Map(); return (nome) => { const k = String(nome || ''); let r = m.get(k); if (r === undefined) { if (m.size > 20000) m.clear(); r = fn(k); m.set(k, r); } return r; }; };
+export const nomeBr = comMemoria((k) => trocar(k, PT_BR));
+export const paraTalao = comMemoria((k) => trocar(k, BR_PT));
 
 // O que se está ESCREVENDO ("abobri", "creme de l") → os nomes de talão que podem ser, para o autocomplete.
 export function comecoNoTalao(texto) {

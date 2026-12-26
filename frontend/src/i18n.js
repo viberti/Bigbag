@@ -51,6 +51,7 @@ const STRINGS = {
     'nota.reading': 'lendo a nota…',
     'talao.recebido': 'Talão recebido',
     'talao.enviando': 'enviando…',
+    'talao.tentaDepois': 'a leitura falhou; tento de novo sozinho',
     'talao.porEnviar': 'Talão por enviar',
     'talao.porEnviarSub': 'A foto está guardada. Com o app aberto, ela vai sozinha quando a internet voltar.',
     'talao.recusado': 'Talão não enviado',

@@ -1,4 +1,4 @@
-import { hojeEm } from '../normaliza/dia.js';
+import { hojeEm, diaExiste } from '../normaliza/dia.js';
 import { classificarLoja } from './classify.js';
 import { eanValido } from './produto.js';
 import { acharTalao } from '../normaliza/qrFiscal.js';
@@ -279,7 +279,7 @@ function toMysqlDate(iso) {
   // Cai para HOJE (o talão foi capturado hoje — a melhor aproximação) em vez de gravar lixo.
   const ano = Number(dia.slice(0, 4));
   const anoAgora = new Date().getFullYear();
-  if (!(ano >= 2010 && ano <= anoAgora + 1)) return hojeEm();
+  if (!(ano >= 2010 && ano <= anoAgora + 1) || !diaExiste(dia)) return hojeEm();
   return dia;
 }
 

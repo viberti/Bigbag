@@ -7,7 +7,7 @@ import { umaVez } from '../listaOp.js';
 import { agruparFormas, chaveMarca, marcaIndiferente, marcarCompras } from '../marcaCompra.js';
 import { precosComparaveis } from '../precoVariantes.js';
 import { formaGeral, formaLista, frescoGeral, oQueProcura, pedeHabitual, semDetalheNaLista } from '../nomeGeral.js';
-import { nomeLista } from '../normaliza/nomeLista.js';
+import { nomeLista, semTipoRepetido } from '../normaliza/nomeLista.js';
 import { Router } from 'express';
 import { createHash } from 'crypto';
 import { requireAuth } from '../auth.js';
@@ -62,23 +62,26 @@ export function recentesPorPedido(linhas, nomeDoSku, n = 3) {
   return [...porPedido.values()].flatMap((rs) => rs.sort((a, b) => String(b.data).localeCompare(String(a.data))).slice(0, n));
 }
 const casaNaLista = (w, qt) => tokenCasa(w, qt) && !(qt.startsWith(w) && qt.length - w.length > 2 && singularizar(w) !== singularizar(qt));
+const NEUTRAS = new Set(['de', 'do', 'da', 'dos', 'das', 'em', 'para']);
+const cabecasDoNome = (nome) => [nome, semTipoRepetido(nome)].map((n) => tokenCanon(norm(n).split(' ')[0] || '')); // "Queijo Mozzarella" é queijo e é mozzarella
 const nomesDoSku = (s) => `${paraTalao(s.nome_canonico)} ${paraTalao(s.nome_simplificado)}`;
 export function skusDoNome(pedido, skus) {
   const nome = paraTalao(pedido); // "Creme de leite" procura as natas dos talões
-  const q = norm(nome).split(' ').filter((t) => t.length >= 2);
+  // "de", "em", "para" não escolhem produto ("Aveia em Flocos" é "Flocos de Aveia"); "com" e "sem" sim
+  const q = norm(nome).split(' ').filter((t) => t.length >= 2 && !NEUTRAS.has(t));
   if (!q.length) return [];
-  const q0s = tokenCanon(q[0]);
+  const qs = cabecasDoNome(nome);
   const fortes = [], fracos = [];
   for (const s of skus) {
     const nt = s._toks || norm(nomesDoSku(s)).split(' ').filter(Boolean);
     const casa = q.every((qt) => nt.some((w) => casaNaLista(w, qt)));
     if (!casa || !mesmoPedido(nome, paraTalao(s.nome_canonico))) continue;
-    const head = s._head || tokenCanon(norm(paraTalao(s.nome_canonico)).split(' ')[0] || '');
-    (head.startsWith(q0s) ? fortes : fracos).push(s);
+    const heads = s._heads || cabecasDoNome(paraTalao(s.nome_canonico));
+    (heads.some((h, i) => h.startsWith(qs[i])) ? fortes : fracos).push(s);
   }
   const g = grupoDeNome(nome);
-  // um fresco não é o SABOR de outro produto: "Ananás" ≠ "Iogurte Skyr Ananás e Coco" (secção e preço)
-  const r = fortes.length ? fortes : g === 'frutas' ? fracos.filter((s) => s.grupo === 'frutas') : fracos;
+  // a palavra está no meio do nome: só serve se for da mesma seção. "Ananás" ≠ "Iogurte Skyr Ananás", "Orégano" ≠ "Provolone com Orégãos"
+  const r = fortes.length ? fortes : g === 'outros' ? fracos : fracos.filter((s) => s.grupo === g);
   // comida não herda de limpeza: "Vinagre" ≠ "Vinagre de Limpeza" (secção e preço)
   return g !== 'outros' && g !== 'higiene' ? r.filter((s) => s.grupo !== 'higiene') : r;
 }
@@ -97,7 +100,7 @@ async function carregarSkus(pool) {
   // os tokens e a cabeça singularizada uma vez — o match passa a ser só comparação.
   for (const s of skus) {
     s._toks = norm(nomesDoSku(s)).split(' ').filter(Boolean);
-    s._head = tokenCanon(norm(paraTalao(s.nome_canonico)).split(' ')[0] || '');
+    s._heads = cabecasDoNome(paraTalao(s.nome_canonico));
   }
   _skuCache = skus; _skuCacheAt = agora;
   return skus;
@@ -990,7 +993,7 @@ async function montarLista(pool, mercado, lista, pais, soMercado = false) {
 // compra nova (maxItemId: invalida os preços). É a base do 304.
 // Versão do RESOLVER: incrementar quando o cálculo derivado (preço/marca/tamanho)
 // muda de lógica — senão clientes com ETag antigo ficam em 304 sem ver o novo output.
-const RESOLVER_V = 36; // 32: saladas de folhas = salada, presunto = cozido, carne moída = de porco, napolitana = pain au chocolat, skyr, muçarela, arroz e feijão pelo nome geral, seção pet; 31: petisco de cachorro fora da higiene; 29: "queijo" com o preço do gouda, croissant de manteiga = croissant, leite magro = leite; 28: "Carne" e "Fruta" sem preço; 27: peito de peru/frango não é o fatiado; 26: preço do site do mercado escolhido (marca da loja, €/kg dos frescos); 25: legume ralado à parte do inteiro; 24: granola musli = muesli; 23: lista para um mercado estima com outro o que lá não tem preço; 22: nomes PT-BR casam com os do talão + lista para um mercado; 20: café, cápsulas, descafeinado e solúvel separados; 18: variantes do mesmo pedido partilham as 3 compras; 17: promoções dos folhetos; 16: marca no nome → só compras dessa marca; 15: higiene pelo nome + secção e preço aproximado do catálogo; 14: peso fantasma reparado; 13: €/kg de linhas sem peso (peso_em_falta) não conta; 12: peso↔preço coerente (€/kg em modo peso) + preço ≤0 ignorado + marca plausível; 11: guard marcaEhTipo (Fiambre não é marca); 10: EAN fabricante→embalado + peso à grelha 500g; 9: modo PESO derivado
+const RESOLVER_V = 37; // 32: saladas de folhas = salada, presunto = cozido, carne moída = de porco, napolitana = pain au chocolat, skyr, muçarela, arroz e feijão pelo nome geral, seção pet; 31: petisco de cachorro fora da higiene; 29: "queijo" com o preço do gouda, croissant de manteiga = croissant, leite magro = leite; 28: "Carne" e "Fruta" sem preço; 27: peito de peru/frango não é o fatiado; 26: preço do site do mercado escolhido (marca da loja, €/kg dos frescos); 25: legume ralado à parte do inteiro; 24: granola musli = muesli; 23: lista para um mercado estima com outro o que lá não tem preço; 22: nomes PT-BR casam com os do talão + lista para um mercado; 20: café, cápsulas, descafeinado e solúvel separados; 18: variantes do mesmo pedido partilham as 3 compras; 17: promoções dos folhetos; 16: marca no nome → só compras dessa marca; 15: higiene pelo nome + secção e preço aproximado do catálogo; 14: peso fantasma reparado; 13: €/kg de linhas sem peso (peso_em_falta) não conta; 12: peso↔preço coerente (€/kg em modo peso) + preço ≤0 ignorado + marca plausível; 11: guard marcaEhTipo (Fiambre não é marca); 10: EAN fabricante→embalado + peso à grelha 500g; 9: modo PESO derivado
 // muda quando entra um talão ou quando se confirma um duvidoso (os preços dele passam a contar)
 const MAX_ITEM = "SELECT CONCAT(MAX(id), '/', (SELECT COUNT(*) FROM fatura WHERE needs_review = 1)) AS m FROM item";
 function listaSig(itens, mercado, maxItemId, lista = '', promos = '') {

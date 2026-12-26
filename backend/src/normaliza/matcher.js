@@ -313,6 +313,9 @@ export async function fundirSku(conn, de, para) {
   await conn.query('UPDATE produto_nome SET sku_id = ? WHERE sku_id = ?', [para, de]);
   await conn.query('UPDATE produto_ean SET sku_id = ? WHERE sku_id = ?', [para, de]);
   await conn.query('UPDATE historico_produto SET sku_id = ? WHERE sku_id = ?', [para, de]);
+  // a despensa acompanha (uma linha por produto: se o que fica já lá está, a outra sai)
+  await conn.query('UPDATE IGNORE despensa SET sku_id = ? WHERE sku_id = ?', [para, de]);
+  await conn.query('DELETE FROM despensa WHERE sku_id = ?', [de]);
   await conn.query('DELETE FROM nome_sugestao WHERE sku_id = ?', [de]); // regenerável
   // produto_generico tem chave por sku_id: move se o destino não tiver, senão descarta o do 'de'.
   const [[temGen]] = await conn.query('SELECT 1 AS x FROM produto_generico WHERE sku_id = ? LIMIT 1', [para]);
@@ -368,11 +371,13 @@ export async function mergeNomesIdenticos(db, soNomesRaw) {
 // Apaga SKUs SEM itens e SEM alias manual — órfãos do "drift" de descrição no
 // reprocesso (a re-extração muda ligeiramente o texto → re-canonicaliza para
 // outro SKU e deixa o antigo vazio). NUNCA apaga SKUs com alias `manual`
+// nem os que estão na despensa
 // (curadoria do operador), mesmo que estejam a zero. Devolve { removidos }.
 export async function limparSkusOrfaos(db) {
   const [orf] = await db.query(
     `SELECT s.id FROM sku_normalizado s
       WHERE NOT EXISTS (SELECT 1 FROM item i WHERE i.sku_id = s.id)
+        AND NOT EXISTS (SELECT 1 FROM despensa d WHERE d.sku_id = s.id)
         AND NOT EXISTS (SELECT 1 FROM sku_alias a WHERE a.sku_id = s.id AND a.origem = 'manual')`,
   );
   if (!orf.length) return { removidos: 0 };

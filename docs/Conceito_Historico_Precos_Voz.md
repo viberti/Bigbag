@@ -459,3 +459,9 @@ Na ficha do produto, `/api/produto/personalizado` cruza o produto com o perfil a
 - O EAN+fotos (VLM) e o Open Food Facts dão, juntos, uma ficha de produto fiável o suficiente para o conselho de saúde? Quando divergem, qual ganha por campo?
 - A nutrição **estimada pelo nome** (frescos) é próxima o bastante da tabela oficial para um semáforo honesto?
 - O parecer factual aguenta a fronteira "não clínico" sem escorregar para prescrição? E o cruzamento com o perfil é robusto a fotos do **produto errado** (decisão em aberto §10.5)?
+
+### 4.13 Talões que não se perdem nem se misturam (2026-12-26)
+- **Um de cada vez** (`src/naVez.js`): a leitura é em paralelo, mas decidir os produtos (e a repescagem) corre em fila; dois talões juntos criavam o mesmo produto em dobro.
+- **IA em baixo** (402, 408, 429, 5xx, sem rede): espera 1, 2, 5, 15, 30 e 60 min (`ESPERAS_MIN`, `filaNotas.js`), com `lease_em` no futuro e a causa em `erro`. Leitura má: 3 tentativas, como antes.
+- **Dia que não existe** (31/11): `diaExiste` → data da captura + "conferir", em vez de erro ao gravar.
+- **Foto guardada antes de ser preparada** (`guardarTalao`): sair da tela ou fechar o app não a perde; cortada e já sem ninguém na tela, segue assim mesmo.

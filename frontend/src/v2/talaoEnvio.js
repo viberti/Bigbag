@@ -19,13 +19,24 @@ const avisar = () => ouvintes.forEach((f) => f());
 const recusa = (e) => e?.status >= 400 && e.status < 500 && ![401, 403, 408, 429].includes(e.status);
 
 const novoId = () => `local-${Date.now()}-${Math.random().toString(36).slice(2, 12).padEnd(10, '0')}`;
-export async function enviarTalao(file, origem, qr = null, id = novoId(), guardada = false) {
-  vivos.set(id, { file, qr, estado: 'em_analise' });
+async function guardar(id, file, qr) {
   try {
-    if (!guardada) await (await abrir())?.put(url(id), new Response(file, {
+    await (await abrir())?.put(url(id), new Response(file, {
       headers: { 'Content-Type': file.type || 'image/jpeg', 'X-Nome': encodeURIComponent(file.name || 'talao'), 'X-Qr': encodeURIComponent(qr || '') },
     }));
   } catch { /* sem espaço/sem cache → segue só em memória */ }
+}
+// A foto acabada de tirar, antes de se recortar e ler o QR → id. Nesta sessão não aparece como "por enviar" nem é reenviada
+// (`preparando`); se o app fechar, na próxima vez é uma foto guardada como as outras e segue sozinha.
+export async function guardarTalao(file) {
+  const id = novoId();
+  vivos.set(id, { file, qr: null, estado: 'preparando' });
+  await guardar(id, file, null);
+  return id;
+}
+export async function enviarTalao(file, origem, qr = null, id = novoId(), guardada = false) {
+  vivos.set(id, { file, qr, estado: 'em_analise' });
+  if (!guardada) await guardar(id, file, qr);
   try {
     const r = await enviarFatura(file, origem, qr, id);
     if (!r?.job_id) throw new Error(r?.erro || 'falha');
@@ -73,7 +84,7 @@ async function idsGuardados() {
 
 // Cartões do que ainda não chegou ao servidor (inclui os de uma sessão anterior).
 export async function taloesPorEnviar() {
-  return (await idsGuardados()).map((id) => {
+  return (await idsGuardados()).filter((id) => vivos.get(id)?.estado !== 'preparando').map((id) => {
     const v = vivos.get(id);
     return { id, local: true, estado: v?.estado || 'falhou', recusado: !!v?.recusado, ...cabecalhoDoQr(v?.qr) };
   });
@@ -85,7 +96,7 @@ export function reenviarPendentes(origem) {
   aReenviar ||= (async () => {
     for (const id of await idsGuardados()) {
       const v = vivos.get(id);
-      if (v?.estado === 'em_analise' || v?.recusado) continue;
+      if (v?.estado === 'em_analise' || v?.estado === 'preparando' || v?.recusado) continue;
       const envio = repetirTalao(id, origem);
       avisar(); // "enviando…"
       const ok = await envio;

@@ -71,3 +71,9 @@ test('hojeEm: dia-calendário em Lisboa, não o dia UTC', () => {
   // 2026-07-02 01:30 UTC = 1 de julho 22:30 em São Paulo
   assert.equal(hojeEm('America/Sao_Paulo', new Date('2026-07-02T01:30:00Z')), '2026-07-01');
 });
+
+import { diaExiste } from '../src/normaliza/dia.js';
+test('dia que não existe no calendário (31 de novembro) é data suspeita, não um erro ao gravar', () => {
+  assert.equal(diaExiste('2026-11-31'), false); assert.equal(diaExiste('2026-02-29'), false); assert.equal(diaExiste('2028-02-29'), true);
+  assert.ok(dataCompraSuspeita('2026-11-31', '2026-12-01', 'vlm'));
+});

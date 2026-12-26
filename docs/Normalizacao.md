@@ -626,3 +626,8 @@ barras e preço em todos os produtos. Corre a cada talão novo (`ligarCatalogoFa
 
 - **Item pesado na balança (2026-12-22):** a linha "0,532 kg x 2,99 EUR/kg" passa à IA como pista e fixa a unidade em kg. Só pelo nome, "AMEIXA" tinha virado "Sumo de Ameixa".
 - **Tamanho que o talão não imprime (2026-12-22, `normaliza/tamanhosLoja.js`):** tabela por loja + descrição impressa, com a fonte de cada tamanho e uma faixa de preço (fora dela não se inventa). Entra depois do peso impresso e do código de barras, antes do formato do produto; `null` impede herdar o tamanho de outra loja. Só casos com fonte; os duvidosos perguntam-se em casa.
+
+## O nome da lista e o produto do talão (2026-12-26)
+- **Riscar** (`reconciliarLista.js`): casa quando os dois nomes se mostram iguais na lista; fresco e seco, e secções diferentes, não casam ("Figo" ≠ "Figo Seco", "Água" ≠ "Água Micelar").
+- **Preço** (`skusDoNome`): "de", "em" e "para" não contam; um produto tem duas cabeças ("Queijo Mozzarella" é queijo e é mussarela); palavra solta no meio do nome só vale na mesma secção.
+- **Ficha por foto** (`juntarLeitura`): a leitura nova junta-se à guardada campo a campo; uma falhada, ou só da frente do pacote, não apaga a tabela nutricional.

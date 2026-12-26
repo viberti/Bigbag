@@ -1,7 +1,7 @@
 // Fila offline da lista na v2: cada mudança entra na fila (localStorage) e segue por ordem; sem rede
 // fica guardada e é enviada na próxima vez. Mesmas regras da app "Lista" (lista/estado.js).
 import { adicionarListaItem, atualizarListaItem, removerListaItem, obterLista, concluirLista, restaurarLista } from '../api.js';
-import { enfileirar, aplicar, marcarTentada, novoOid } from '../lista/estado.js';
+import { enfileirar, aplicar, marcarTentada } from '../lista/estado.js';
 import { resolverId } from '../listaOutbox.js';
 
 const K_FILA = 'bb_v2_lista_fila', K_CACHE = 'bb_v2_lista_cache', K_MERCADO = 'bb_v2_lista_cache_mercado';
@@ -75,9 +75,7 @@ export function mudar(op) {
 
 export const juntar = (produtos) => {
   for (const p of produtos) {
-    // com `oid` já se tentou enviar pelo /lote e pode ter ficado gravado: segue como tentada
-    const ja = p.oid ? { oid: p.oid, tentada: true } : {};
-    fila = enfileirar(fila, { op: 'add', tmp: p.tmp || novoTmp(), nome: p.nome, quantidade: p.quantidade || 1, ean: p.ean || null, ...ja }, aEnviar);
+    fila = enfileirar(fila, { op: 'add', tmp: p.tmp || novoTmp(), nome: p.nome, quantidade: p.quantidade || 1, ean: p.ean || null }, aEnviar);
   }
   mudancas += 1;
   gravar(K_FILA, fila);
@@ -100,9 +98,11 @@ const comPendentes = (itens) => fila.reduce((xs, op) => aplicar(xs, op), itens);
 const semPrecos = (it) => ({ ...it, melhor_preco: null, melhor_loja: null, preco_mercado: null, preco_pago: null, preco_ref: null, preco_outro: null, promo: null, la: undefined });
 export async function lerLista(mercado = null) {
   await despachar();
-  const antes = mudancas;
+  let antes = mudancas;
   try {
-    const d = await obterLista(mercado || undefined, undefined, !!mercado);
+    let d = await obterLista(mercado || undefined, undefined, !!mercado);
+    // mexeu-se na lista com a leitura a caminho: a resposta é de antes e fazia desaparecer o que se acabou de juntar
+    if (mudancas !== antes) { await despachar(); antes = mudancas; d = await obterLista(mercado || undefined, undefined, !!mercado); }
     vista = { mercado, etag: d.etag, mudancas: antes };
     gravar(K_CACHE, d.itens || []); gravar(K_MERCADO, { loja: mercado });
     return { itens: comPendentes(d.itens || []), offline: false };
@@ -135,6 +135,3 @@ export async function lerMudancas(mercado = null) {
     return { itens: d.itens || [], offline: false };
   } catch { return { offline: true }; }
 }
-// Adicionar fora da fila (/lote): também invalida as leituras pedidas antes.
-export const marcarMudanca = () => { mudancas += 1; };
-export const comOid = (produtos) => produtos.map((p) => ({ ...p, oid: novoOid() }));

@@ -190,6 +190,21 @@ function nomeDaCategoria(categoria) {
 }
 
 // ── fusão principal ──────────────────────────────────────────────────────────
+// Leitura nova das fotos por cima da guardada, campo a campo: a que falhou ({ erro }) ou só viu a frente do pacote não apaga a
+// tabela nutricional que já se tinha (2026-12-24). Nomes sem nenhuma palavra em comum = era outro produto → vale só a nova.
+const palavrasDe = (s) => new Set(norm(s || '').split(/[^a-z0-9]+/).filter((w) => w.length > 2));
+const cheio = (v) => v != null && v !== '' && !(typeof v === 'object' && !Object.values(v).some((x) => x != null && x !== ''));
+export function juntarLeitura(guardada, nova) {
+  const boa = (l) => (l && !l.erro ? l : null);
+  const a = boa(guardada), n = boa(nova);
+  if (!a || !n) return n || a;
+  const pa = palavrasDe(`${a.nome} ${a.nome_pt || ''}`), pn = palavrasDe(`${n.nome} ${n.nome_pt || ''}`);
+  if (a.nome && n.nome && ![...pn].some((w) => pa.has(w))) return n;
+  const r = { ...a };
+  for (const [k, v] of Object.entries(n)) if (cheio(v) || !(k in r)) r[k] = v;
+  return r;
+}
+
 // Devolve { ficha, fusao } prontos a gravar. `extra`: { off, vlm } trazidos pelo
 // chamador (OFF live / leitura de fotos); `atual`: linha produto_ean existente
 // (para respeitar campos 'manual' e reaproveitar vlm_json/off_json gravados).
@@ -288,7 +303,7 @@ export async function fundirFichaEan(pool, ean, { extra = {}, atual = null } = {
     // do Leite Meio Gordo: off_full tinha 48kcal mas o {} guardado ganhava.)
     nutricao_100g: temNut(offLive?.nutricao_100g) ? offLive.nutricao_100g : (offD?.nutricao_100g ?? null),
   } : null;
-  const vlm = extra.vlm || (atual?.vlm_json ? parse(atual.vlm_json) : null);
+  const vlm = juntarLeitura(atual?.vlm_json ? parse(atual.vlm_json) : null, extra.vlm);
   // ÁRBITRO multimodal (resolve conflito OFF↔VLM olhando as fotos) — vence OFF/VLM mas não o
   // catálogo curado. Só vem preenchido quando houve conflito no /identificar.
   const arbitro = extra.arbitro || null;

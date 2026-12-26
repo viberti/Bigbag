@@ -19,7 +19,7 @@ import {
   listarHistoricoProduto, registarHistoricoProduto, infoProduto, analiseProduto,
   avaliacaoPersonalizada, alternativasProduto, compararProdutos, consultarProdutoNome, consultarProdutoEan,
   listarPerfis, ativarPerfil, carregarPerfil, salvarSaude, matchFoto, vozParaProduto, buscarProduto, identificarProduto,
-  promocoesCasa, ondeIrLista, adicionarListaLote, vozParaLista, autocompleteProduto,
+  promocoesCasa, ondeIrLista, vozParaLista, autocompleteProduto,
   adotarPorNome, definirPais, sugestoesLista, habituaisDaLista, variantesLista,
   sugerirReceitas, avaliarReceita, receitasGostei,
   importarReceitaUrl, listarReceitasImportadas, apagarReceitaImportada,
@@ -33,7 +33,7 @@ import { fichaLocal, sincronizarFichasBulk, registarHitLocal } from '../baseLoca
 import { sincronizarCompras, refazerCompras, buscarCompras, sugestoesCompras, normBusca } from '../compras.js';
 import { limparMarca, nomeTalao, nomeItem, nomeCurto, nomesDaLista, formatoProduto, agregarItensTalao } from '../produtoDisplay.js';
 import { setMoeda as setMoedaLista, agruparSec, fmtMedida, fmtTamanho, qtdTxt, precoLista, SEM_PRECO, promoPartes, cupomCurto, cupomQuando } from '../listaFormato.js';
-import { lerLista, lerMudancas, listaGuardada, marcarMudanca, comOid, mudar, juntar as juntarFila, novoTmp, despachar, repor, idAtual } from './listaFila.js';
+import { lerLista, lerMudancas, listaGuardada, mudar, juntar as juntarFila, novoTmp, repor, idAtual } from './listaFila.js';
 import { gruposParaMontar, secaoDoQuadro } from './montarLista.js';
 import { voar } from './voo.js';
 import { NOME_GERAL, grupoGeral, juntarGerais, geralSemPreco, pedidoGeral, secaoGeral } from '../../../backend/src/normaliza/gruposLista.js';
@@ -41,7 +41,7 @@ import { useTelaAcesa } from './telaAcesa.js';
 import { aplicar } from '../lista/estado.js';
 import { lerMercado, gravarMercado } from './mercadoDoDia.js';
 import { partes, lerProduto, lerTexto } from './listaTexto.js';
-import { enviarTalao, repetirTalao, descartarTalao, taloesPorEnviar, reenvioAutomatico, aoMudarEnvio } from './talaoEnvio.js';
+import { enviarTalao, guardarTalao, repetirTalao, descartarTalao, taloesPorEnviar, reenvioAutomatico, aoMudarEnvio } from './talaoEnvio.js';
 import { notasGuardadas, atualizarNotas, talaoGuardado, esquecerNotas } from './taloesLocais.js';
 import { prepararFoto } from './talaoFoto.js';
 import { ICON } from './icons.js';
@@ -651,12 +651,12 @@ function produtoDeLa(it) {
   return [n.toLowerCase() !== nomeTalao(it.nome).toLowerCase() && n, it.la.marca && limparMarca(it.la.marca), !it.unidade && fmtTamanho(it.la.tamanho), it.la.pago && t('lista.pagoLa', { v: eur(it.la.pago) })].filter(Boolean).join(' · ') || null;
 }
 function ItemLista({ it, nome, cor, onApanhar, onRemover, onAbrir, mais, riscaCor, destaque, innerRef }) {
-  const longo = useToqueLongo(riscaCor || it._otimista ? null : () => onAbrir(it));
+  const longo = useToqueLongo(riscaCor ? null : () => onAbrir(it));
   const { dx, g, touch } = useSwipeDelete(() => onRemover(it));
   const q = qtdLinha(it), preco = precoOuNada(it);
   const promo = it.promo && !it.promo.comeca_depois ? it.promo : null;
   const cupom = it.cupons?.find((c) => !c.comeca_depois);
-  const apanhar = () => { if (!g.current.horiz && !it._otimista) onApanhar(it, !riscaCor); };
+  const apanhar = () => { if (!g.current.horiz) onApanhar(it, !riscaCor); };
   return (
     <div className="swrow" ref={innerRef} data-id={it.id}>
       <div className="swrow-bg" style={{ visibility: dx ? 'visible' : 'hidden' }}><Ico name="close" size={18} /></div>
@@ -669,7 +669,7 @@ function ItemLista({ it, nome, cor, onApanhar, onRemover, onAbrir, mais, riscaCo
         </button>
         {riscaCor
           ? <span className="risca-tick"><Ico name="check" size={17} stroke={3} color="#fff" /></span>
-          : <button className="lin-d" disabled={it._otimista || !mais} aria-label={t('lista.detalhes', { nome })} onClick={() => { if (!g.current.horiz) onAbrir(it); }}>
+          : <button className="lin-d" disabled={!mais} aria-label={t('lista.detalhes', { nome })} onClick={() => { if (!g.current.horiz) onAbrir(it); }}>
             {promo ? <span className="lin-promo"><LojaLogo nome={promo.loja} size={20} />{precoPromo(it, promo)}</span> : preco && <span>{preco}</span>}
             {mais && <Ico name="more" size={19} stroke={2.4} color="#6b7a5c" />}
           </button>}
@@ -685,20 +685,20 @@ const rotulo = (nome) => String(nome || '').replace(/(^|\s)(?!(?:de|da|do|das|do
 // O mesmo item na visão "figuras": tocar no quadro APANHA, "⋯" abre os detalhes (é lá que se apaga). Por baixo do nome,
 // UMA informação: não há neste mercado > promoção em vigor > cupom > preço. Quem pediu lê-se nos detalhes.
 function ItemFigura({ it, nome, onApanhar, onAbrir, mais, riscaCor, destaque, innerRef }) {
-  const longo = useToqueLongo(riscaCor || it._otimista ? null : () => onAbrir(it));
+  const longo = useToqueLongo(riscaCor ? null : () => onAbrir(it));
   const q = qtdLinha(it), preco = precoOuNada(it);
   const promo = it.promo && !it.promo.comeca_depois ? it.promo : null;
   const cupom = it.cupons?.find((c) => !c.comeca_depois);
   return (
     <div className={`fq ${riscaCor ? 'risca' : ''} ${destaque ? 'novo' : ''}`} ref={innerRef} data-id={it.id} style={{ background: riscaCor || corDaSecao(it.grupo) }}>
-      <button className="fq-a" {...longo} onClick={() => { if (!it._otimista) onApanhar(it, !riscaCor); }}>
+      <button className="fq-a" {...longo} onClick={() => onApanhar(it, !riscaCor)}>
         {riscaCor ? <Ico name="check" size={42} stroke={3} color="#fff" /> : <Desenho nome={nomeTalao(it.nome)} grupo={it.grupo} />}
         <b className={longa(nome)}>{rotulo(nome)}</b>
         {it.quais ? <small className="quais">{it.quais}</small> : it.la === null ? <small>{t('lista.nuncaLa')}</small> : promo ? <small className="promo"><LojaLogo nome={promo.loja} size={16} />{precoPromo(it, promo)}</small>
           : cupom ? <small className="promo">{cupomCurto(cupom)}</small> : preco && <small>{preco}</small>}
       </button>
       {q && <span className="fq-q">{q}</span>}
-      {mais && <button className="fq-d" disabled={!!riscaCor || it._otimista} aria-label={t('lista.detalhes', { nome })} onClick={() => onAbrir(it)}><Ico name="more" size={19} stroke={2.6} color="#fff" /></button>}
+      {mais && <button className="fq-d" disabled={!!riscaCor} aria-label={t('lista.detalhes', { nome })} onClick={() => onAbrir(it)}><Ico name="more" size={19} stroke={2.6} color="#fff" /></button>}
     </div>
   );
 }
@@ -808,20 +808,19 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
   const [mercado, setMercado] = useState(() => lerMercado()); // só hoje e só neste telefone (mercadoDoDia.js)
   const mercadoRef = useRef(mercado);
   const vendo = useRef(false);   // uma pergunta ao servidor de cada vez
-  const ocupado = useRef(0);     // a adicionar: os itens novos ainda só existem no ecrã
   // trocou de mercado com uma resposta a caminho: a antiga não vale
   const carregar = useCallback(() => { const m = mercadoRef.current; return lerLista(m).then((d) => { if (m !== mercadoRef.current) return; setItens(d.itens); setSemRede(d.offline); return d; }); }, []);
   const escolherMercado = (loja) => { mercadoRef.current = loja; setMercado(loja); gravarMercado(loja); carregar(); };
   useEffect(() => {
     carregar().then((d) => { if (d && !tocouEm.current) setJaEstavam(new Set(d.itens.map((x) => x.id))); });
     const ver = async () => {
-      if (document.visibilityState !== 'visible' || vendo.current || ocupado.current) return;
+      if (document.visibilityState !== 'visible' || vendo.current) return;
       vendo.current = true;
       try {
         const m = mercadoRef.current; const d = await lerMudancas(m);
         if (m !== mercadoRef.current) return;
         setSemRede(!!d.offline);
-        if (d.itens && !ocupado.current) setItens(d.itens);
+        if (d.itens) setItens(d.itens);
       } finally { vendo.current = false; }
     };
     const h = setInterval(ver, LISTA_POLL_MS);
@@ -857,19 +856,15 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
     // não-peso → PREÇO DO PACOTE pago (preco_pago) × quantidade; €/base só p/ peso (coerente c/ precoLista)
     return a + (Number(b.preco_pago ?? b.preco_mercado ?? b.melhor_preco ?? b.preco_ref) || 0) * (b.quantidade || 1);
   }, 0);
-  const semPrecoLa = ativos.filter((i) => !i._otimista && !geralSemPreco(i.nome) && !precoOuNada(i)).length;
-  // Adicionar: numa só ida quando há rede e nada pendente (o /lote devolve a lista já com preços);
-  // senão entra na fila offline e aparece na mesma.
+  const semPrecoLa = ativos.filter((i) => !i.pendente && !geralSemPreco(i.nome) && !precoOuNada(i)).length;
+  // Adicionar (texto e voz), como nos quadros: aparece já e fica guardado neste telefone ANTES de ir ao servidor (2026-12-24;
+  // com sinal fraco, o que se escrevia só existia no pedido em viagem). Os preços chegam com a leitura a seguir.
   async function juntarNaLista(lista) {
-    ocupado.current += 1; marcarMudanca();
-    try { await juntarJa(comOid(lista)); } finally { ocupado.current -= 1; marcarMudanca(); }
-  }
-  async function juntarJa(produtos) {
-    if (await despachar()) {
-      try { const m = mercado; const r = await adicionarListaLote(produtos, m || undefined, !!m); if (r?.itens && m === mercadoRef.current) { setItens(r.itens); return; } }
-      catch (e) { if (/\s4\d\d$/.test(e?.message || '')) { setAviso(t('lista.falhaAdicionar')); await carregar(); return; } await juntarFila(produtos); }
-    } else await juntarFila(produtos.map(({ oid, ...p }) => p)); // nunca se tentou enviar
-    await carregar();
+    const produtos = lista.filter((p) => p.nome.trim().length > 1).map((p) => ({ ...p, tmp: novoTmp() })); // uma letra o servidor recusa
+    if (produtos.length < lista.length) setAviso(t('lista.falhaAdicionar'));
+    if (!produtos.length) return;
+    setItens((xs) => produtos.reduce((l, p) => aplicar(l, { op: 'add', ...p }, ativoNome), xs || []));
+    if (await juntarFila(produtos)) await carregar(); else setSemRede(true);
   }
   async function delta(it, d) {
     setItens((xs) => xs.map((x) => (x.id === it.id ? { ...x, quantidade: Math.max(1, (x.quantidade || 1) + d) } : x)));
@@ -939,9 +934,7 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
     await repor(fora); carregar();
   }
   // VOZ → LISTA: grava, transcreve para itens (vozParaLista) e adiciona — SEM "Adicionei…" e
-  // SEM espera: assim que a transcrição volta, os itens aparecem JÁ (otimista, secção pelo nome
-  // no cliente) e reconciliam em fundo com a lista RESOLVIDA que o /lote devolve (uma só ida ao
-  // servidor a seguir — antes fazia adicionarListaLote + carregar, dois resolverItensLista).
+  // SEM espera: assim que a transcrição volta, os itens aparecem JÁ (juntarNaLista).
   async function alternarVoz() {
     if (gravando) { mrRef.current?.stop(); return; }
     setAviso('');
@@ -956,12 +949,6 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
           const { produtos } = await vozParaLista(new Blob(pedacos, { type: mr.mimeType || 'audio/webm' }));
           setProc(false);
           if (!produtos?.length) { setAviso(t('lista.vozNada')); return; }
-          // OTIMISTA: mostra os itens ditados já (sem preço/marca ainda; secção pelo nome).
-          const base = -Date.now();
-          setItens((xs) => [
-            ...produtos.map((p, i) => ({ id: base - i, nome: p.nome, quantidade: p.quantidade || 1, estado: 'ativo', adicionado_por: ativoNome, grupo: grupoNaLista(p.nome), _otimista: true })),
-            ...(xs || []),
-          ]);
           await juntarNaLista(produtos);
         } catch { setProc(false); setAviso(t('lista.vozFalhou')); }
       };
@@ -1186,7 +1173,7 @@ function OndeIr({ itens, mercado, onMercado, go }) {
   useEffect(() => { promocoesCasa().then((d) => { _promos = d.promocoes; _paradas = d.paradas; setPromos(_promos); setParadas(_paradas); }).catch(() => {}); }, []);
   const [r, setR] = useState(null); const [aberto, setAberto] = useState(false);
   // só volta a perguntar quando muda o que se compra, e depois de a lista sossegar
-  const chave = itens.filter((i) => !i._otimista).map((i) => `${i.id}:${i.nome}:${i.quantidade}:${i.qtd_medida || ''}`).sort().join('|');
+  const chave = itens.filter((i) => !i.pendente).map((i) => `${i.id}:${i.nome}:${i.quantidade}:${i.qtd_medida || ''}`).sort().join('|');
   useEffect(() => {
     let vivo = true;
     const tm = setTimeout(() => ondeIrLista().then((d) => vivo && setR(d)).catch(() => vivo && setR((x) => x || { mercados: [] })), 900);
@@ -1897,6 +1884,8 @@ function Notas({ go, back, partilhado, enviarNasCompras }) {
   const [repetidos, setRepetidos] = useState([]);   // reconhecidos no telefone, sem enviar a foto
   const [cortada, setCortada] = useState(null);     // { p, url }: foto cortada à espera da decisão
   const outraRef = useRef(null);
+  const aqui = useRef(true), porDecidir = useRef(null); // esta tela está aberta? · a foto cortada à espera
+  useEffect(() => { aqui.current = true; return () => { aqui.current = false; if (porDecidir.current) enviarTalao(porDecidir.current.file, 'v2', porDecidir.current.qr, porDecidir.current.id); porDecidir.current = null; }; }, []);
   const terminadosVistos = useRef(new Set());
   const carregar = useCallback(() => { atualizarNotas().then(setNotas).catch(() => setNotas((ns) => ns || [])); }, []);
   // os que ainda estão no telefone (por enviar) + os do servidor
@@ -1924,7 +1913,7 @@ function Notas({ go, back, partilhado, enviarNasCompras }) {
   const enviarPronta = useCallback(async (p) => {
     // RESPOSTA IMEDIATA: cartão otimista "Em análise" na hora; o VLM corre em fundo no servidor.
     // A foto fica guardada no telefone até o servidor a confirmar (talaoEnvio.js).
-    const envio = enviarTalao(p.file, 'v2', p.qr);
+    const envio = enviarTalao(p.file, 'v2', p.qr, p.id);
     // o cartão local não espera pelo servidor: com o QR já traz loja, dia e total
     taloesPorEnviar().then((l) => setJobs((js) => [...l, ...js.filter((j) => !j.local)]));
     await envio;
@@ -1933,27 +1922,35 @@ function Notas({ go, back, partilhado, enviarNasCompras }) {
   // O telefone recorta o talão, lê o QR e vê se ficou cortado ANTES de enviar (talaoFoto.js).
   const enviar = useCallback(async (f) => {
     if (!f) return;
+    // guarda-se a foto ANTES de a preparar: sair desta tela ou fechar o app a meio não a perde (vai sozinha depois)
+    const id = await guardarTalao(f);
     setAPreparar((n) => n + 1);
-    const p = await prepararFoto(f);
+    const p = { ...await prepararFoto(f), id };
     setAPreparar((n) => n - 1);
-    if (p.cortada) { setCortada({ p, url: URL.createObjectURL(p.file) }); return; }
+    if (p.cortada) {
+      if (!aqui.current) { enviarPronta(p); return; } // já não está aqui ninguém para decidir: antes cortada do que perdida
+      if (porDecidir.current) enviarPronta(porDecidir.current);
+      porDecidir.current = p; setCortada({ p, url: URL.createObjectURL(p.file) }); return;
+    }
     const ja = talaoGuardado(p.qr);
     if (ja) {
       // repetido: avisa já e não envia a foto. A cópia pode estar velha (talão apagado entretanto):
       // confere com a lista atual e, se já não lá está, envia como novo.
-      const id = `rep-${Date.now()}`;
-      setRepetidos((r) => [{ id, estado: 'pronto', duplicada: 1, fatura_id: ja.id, loja_nome: ja.loja, data_compra: ja.data }, ...r]);
+      const rep = `rep-${Date.now()}`;
+      setRepetidos((r) => [{ id: rep, estado: 'pronto', duplicada: 1, fatura_id: ja.id, loja_nome: ja.loja, data_compra: ja.data }, ...r]);
       const atuais = await atualizarNotas().catch(() => null);
       if (atuais) setNotas(atuais);
-      if (!atuais || talaoGuardado(p.qr)) return;
-      setRepetidos((r) => r.filter((x) => x.id !== id));
+      if (!atuais || talaoGuardado(p.qr)) { descartarTalao(id); return; }
+      setRepetidos((r) => r.filter((x) => x.id !== rep));
     }
     enviarPronta(p);
   }, [enviarPronta]);
   const decidirCortada = (acao) => {
     const { p, url } = cortada;
-    URL.revokeObjectURL(url); setCortada(null);
-    if (acao === 'enviar') enviarPronta(p); else if (acao === 'outra') outraRef.current?.click();
+    URL.revokeObjectURL(url); setCortada(null); porDecidir.current = null;
+    if (acao === 'enviar') { enviarPronta(p); return; }
+    descartarTalao(p.id);
+    if (acao === 'outra') outraRef.current?.click();
   };
   useVoltarFecha(() => decidirCortada(null), !!cortada);
   const repetir = useCallback(async (id, local) => {
@@ -2027,7 +2024,7 @@ function Notas({ go, back, partilhado, enviarNasCompras }) {
             ) : j.estado === 'em_analise' ? (
               <>
                 <span className="jc-spin" />
-                <div className="jc-b"><div className="jc-t">{j.loja_nome || t('talao.recebido')}</div><div className="jc-s">{j.local ? t('talao.enviando') : j.loja_nome ? t('talao.lendoItens') : t('talao.lendoCabecalho')}</div></div>
+                <div className="jc-b"><div className="jc-t">{j.loja_nome || t('talao.recebido')}</div><div className="jc-s">{j.local ? t('talao.enviando') : j.erro ? t('talao.tentaDepois') : j.loja_nome ? t('talao.lendoItens') : t('talao.lendoCabecalho')}</div></div>
               </>
             ) : (
               <>

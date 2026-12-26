@@ -10,6 +10,7 @@ import { norm, grupoDeNome, nomeSemMarca, GRUPO_OUTROS } from './categoria.js';
 import { marcaDeterministica } from './marca.js';
 import { familiaPorNome } from './familia.js';
 import { doMesmoTipo, cabecaDe } from './referenciaCatalogo.js';
+import { paraTalao } from './nomesBr.js';
 import { chaveMarca } from '../marcaCompra.js';
 
 export const DIAS_ANTES = 7;      // avisa de promoções que começam até daqui a uma semana
@@ -33,8 +34,9 @@ const OUTRO_COM_CABECA = { pao: /\bleite\b/, peito: /\b(forno|fatiad[oa]s?|natur
 const dias = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 
 // Puro: a promoção é do produto pedido?
-export function promoServe(item, promo) {
-  const nomeP = promo.nome;
+export function promoServe(itemBr, promo) {
+  // os dois lados em nome de talão: "Salmão Defumado" é o "Salmão Fumado" do folheto
+  const item = { ...itemBr, nome: paraTalao(itemBr.nome) }, nomeP = paraTalao(promo.nome);
   if (!doMesmoTipo(item.nome, [{ nome: nomeP }]).length) return false;
   if (item.marca && chaveMarca(item.marca) !== chaveMarca(promo.marca || '')) return false;
   const pedido = norm(item.nome);

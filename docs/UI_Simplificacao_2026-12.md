@@ -180,3 +180,7 @@ casa significa bovina"; "o mesmo para fruta, a exceção de banana"; "gelo e caj
 - À parte: hambúrguer, frango, porco, peru, cordeiro, carne moída que não diz ser bovina, fruta seca ou congelada.
 - **Sugestões**: só compras dos últimos 4 meses (`normaliza/ritmoCompra.js`). A cadência pede 4 compras em 3 meses diferentes (na v2 só dá a quantidade); "O que vocês
   compram", 3 compras em 2 meses diferentes (ou o mesmo na lista). Vale também na app Lista, que usa as mesmas sugestões.
+
+## Lista com sinal fraco e abertura dos dois apps (2026-12-26)
+- O que se escreve ou dita fica guardado no telefone antes de ir ao servidor (`juntarNaLista` → fila); a v2 já não usa `/api/lista/lote`. Cada pedido da lista desiste ao fim de 15 s e volta a tentar.
+- O service worker abre a página certa por domínio (`vite.config.js`): `lista.hal9klabs.com` abria o BigBag a partir da 2.ª vez.

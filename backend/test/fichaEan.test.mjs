@@ -96,3 +96,13 @@ test('escolherIngredientes: o MAIS COMPLETO vence (caso Penne: Auchan c/ alergé
   // sem candidatos válidos → null
   assert.equal(escolherIngredientes([{ texto: '', fonte: 'off' }]), null);
 });
+
+import { juntarLeitura } from '../src/normaliza/fichaEan.js';
+test('juntarLeitura: foto falhada ou só da frente não apaga a tabela nutricional guardada', () => {
+  const g = { nome: 'Iogurte Natural', nutricao_100g: { sal: 0.1 }, ingredientes: 'leite' };
+  assert.deepEqual(juntarLeitura(g, { erro: 'x' }), g);
+  const j = juntarLeitura(g, { nome: 'Iogurte Natural Magro', nutricao_100g: { sal: null }, ingredientes: null });
+  assert.equal(j.nome, 'Iogurte Natural Magro'); assert.equal(j.nutricao_100g.sal, 0.1); assert.equal(j.ingredientes, 'leite');
+  assert.equal(juntarLeitura(g, { nome: 'Arroz Basmati' }).nutricao_100g, undefined); // outro produto: nada se herda
+  assert.equal(juntarLeitura(null, null), null);
+});

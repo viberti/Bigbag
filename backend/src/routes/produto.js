@@ -670,7 +670,7 @@ produtoRouter.post('/identificar', requireAuth, receberFotos, async (req, res) =
       // fichas anteriores SEM EAN (o upsert só dedupe por EAN; com ean=NULL,
       // cada foto criava uma linha nova → duplicados na despensa). As fichas COM
       // EAN ficam (catálogo por EAN; o ON DUPLICATE KEY UPDATE trata-as).
-      if (itemId) {
+      if (itemId && ((vlm && !vlm.erro) || off)) { // leitura falhada não apaga a anterior
         await getPool().query('DELETE FROM produto_ean WHERE item_id = ? AND ean IS NULL', [itemId]);
       }
       // RESOLVEDOR ÚNICO (2026-06-13): a ficha é a FUSÃO de todas as fontes, com o
@@ -699,7 +699,7 @@ produtoRouter.post('/identificar', requireAuth, receberFotos, async (req, res) =
             f.ingredientes, f.alergenios, lim(f.validade, 60),
             f.nutricao ? JSON.stringify(f.nutricao) : null, f.nutricao_confirmada,
             (rf.fusao.proveniencia.nome || 'fusao').slice(0, 10),
-            vlm ? JSON.stringify(vlm) : null, rf.off ? JSON.stringify(rf.off) : null, JSON.stringify(rf.fusao)],
+            rf.vlm ? JSON.stringify(rf.vlm) : null, rf.off ? JSON.stringify(rf.off) : null, JSON.stringify(rf.fusao)],
         );
         nutricao = f.nutricao || nutricao; // a resposta da rota reflete a fusão
       } else {

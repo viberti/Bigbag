@@ -9,6 +9,16 @@ import { lojaDoNif } from './persist.js';
 import { lerQrFiscal } from '../normaliza/qrFiscal.js';
 
 const MAX_TENT = 3;
+// Falha do SERVIÇO de IA (sem crédito, em baixo, sem rede): não é culpa do talão e não custou nada. Espera-se cada vez mais, em vez de
+// gastar as 3 tentativas em dois minutos (2026-12-24). Minutos até à tentativa seguinte; esgotados (~2 h), fica 'falhou'.
+export const ESPERAS_MIN = [1, 2, 5, 15, 30, 60];
+const PASSAGEIRO = /OpenRouter (?:402|408|429|5\d\d)|fetch failed|ECONN|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|socket hang up/i;
+// Puro: depois da `n`-ésima tentativa falhada → minutos a esperar, ou null (desiste)
+export function esperaDepois(erro, n) {
+  if (erro?.semRetry === true) return null;
+  const passageiro = PASSAGEIRO.test(`${erro?.message || ''} ${erro?.cause?.code || ''}`);
+  return passageiro ? ESPERAS_MIN[n - 1] ?? null : n >= MAX_TENT ? null : 1;
+}
 const LEASE_MIN = 4;          // lease mais velho que isto = worker morreu → outro pode pegar
 const RENOVA_MS = 60_000;     // enquanto processa, renova o lease (talão denso pode passar dos 4 min)
 
@@ -38,7 +48,7 @@ export async function criarJob(pool, { ficheiro, mime, metodo = 'vlm', origemCap
 // real job 131, 2026-10-16: duas leituras VLM pagas.) Enquanto processa, renova o lease.
 export async function processarJob(pool, jobId) {
   const [upd] = await pool.query(
-    `UPDATE fatura_job SET lease_em = NOW(), tentativas = tentativas + 1
+    `UPDATE fatura_job SET lease_em = NOW(), tentativas = tentativas + 1, erro = NULL
       WHERE id = ? AND estado = 'em_analise' AND (lease_em IS NULL OR lease_em < (NOW() - INTERVAL ? MINUTE))`,
     [jobId, LEASE_MIN],
   );
@@ -110,13 +120,14 @@ export async function processarJob(pool, jobId) {
     return estado;
   } catch (e) {
     // Falha hoje, acerta amanhã: até MAX_TENT volta a 'em_analise' (a varredura repete
-    // após o lease expirar); a partir daí fica 'falhou' com a mensagem, p/ o user repetir.
+    // depois da espera); a partir daí fica 'falhou' com a mensagem, p/ o user repetir.
     // `semRetry` (ex.: talão sem valores) é determinístico → falha JÁ, sem gastar tentativas.
-    const falhou = e.semRetry === true || (job.tentativas || 1) >= MAX_TENT;
-    console.error('[filaNotas] job', jobId, falhou ? 'FALHOU:' : 'erro (vai repetir):', e.message);
+    const espera = esperaDepois(e, job.tentativas || 1), falhou = espera == null;
+    console.error('[filaNotas] job', jobId, falhou ? 'FALHOU:' : `erro (repete em ${espera} min):`, e.message);
     await pool.query(
-      'UPDATE fatura_job SET estado = ?, erro = ?, lease_em = NULL WHERE id = ?',
-      [falhou ? 'falhou' : 'em_analise', String(e.message || 'erro').slice(0, 255), jobId],
+      // `lease_em` no futuro (menos o prazo do lease) = ninguém lhe pega antes de passar a espera
+      `UPDATE fatura_job SET estado = ?, erro = ?, lease_em = ${falhou ? 'NULL' : '(NOW() + INTERVAL ? MINUTE)'} WHERE id = ?`,
+      [falhou ? 'falhou' : 'em_analise', String(e.message || 'erro').slice(0, 255), ...(falhou ? [] : [espera - LEASE_MIN]), jobId],
     );
     return falhou ? 'falhou' : 'em_analise';
   } finally {
@@ -133,11 +144,11 @@ export async function varrerPendentes(pool, { lote = 2, presoMin = LEASE_MIN } =
   await pool.query(
     `UPDATE fatura_job SET erro = IF(fatura_id IS NULL, 'Interrompido (o serviço reiniciou a meio). Tente de novo.', NULL),
             estado = IF(fatura_id IS NULL, 'falhou', 'precisa_revisao'), lease_em = NULL
-      WHERE estado = 'em_analise' AND tentativas >= ? AND lease_em IS NOT NULL AND lease_em < (NOW() - INTERVAL ? MINUTE)`,
+      WHERE estado = 'em_analise' AND tentativas >= ? AND erro IS NULL AND lease_em IS NOT NULL AND lease_em < (NOW() - INTERVAL ? MINUTE)`,
     [MAX_TENT, presoMin]);
   const [pend] = await pool.query(
     `SELECT id FROM fatura_job
-       WHERE estado = 'em_analise' AND tentativas < ?
+       WHERE estado = 'em_analise' AND (tentativas < ? OR erro IS NOT NULL)
          AND (lease_em IS NULL OR lease_em < (NOW() - INTERVAL ? MINUTE))
        ORDER BY criado_em LIMIT ?`,
     [MAX_TENT, presoMin, lote],

@@ -25,6 +25,10 @@ export async function call(path, opts = {}) {
   return res;
 }
 
+// Pedidos da lista: seguem um de cada vez, por isso um preso (sinal fraco no mercado) parava tudo sem aviso. Ao fim de 15 s desiste-se
+// e fica na fila do telefone; o reenvio leva o mesmo `op` e não soma duas vezes.
+const callLista = (path, opts = {}) => call(path, { ...opts, signal: AbortSignal.timeout?.(15000) });
+
 export async function verificarSessao() {
   const r = await call('/api/me');
   if (!r.ok) throw new Error('falha');
@@ -445,7 +449,7 @@ export async function obterLista(mercado, etag, so = false) {
   // ETag/304: enquanto a folha está aberta batemos aqui de 3 em 3s. Quando nada
   // mudou o servidor responde 304 e nem resolve preços — devolvemos { naoMudou }
   // e o cliente mantém a lista atual (poupa CPU no servidor e bateria no telefone).
-  const r = await call(
+  const r = await callLista(
     `/api/lista${mercado ? `?mercado=${encodeURIComponent(mercado)}${so ? '&so=1' : ''}` : ''}`,
     etag ? { headers: { 'If-None-Match': etag } } : {},
   );
@@ -455,7 +459,7 @@ export async function obterLista(mercado, etag, so = false) {
   return { ...data, etag: r.headers.get('ETag') }; // { itens, lojas, mercado, etag }
 }
 export async function adicionarListaItem({ nome, quantidade, categoria, somar, ean, op }) { // op: id igual nos reenvios (o servidor não soma duas vezes)
-  const r = await call('/api/lista', {
+  const r = await callLista('/api/lista', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ nome, quantidade, categoria, somar, ean, op }),
@@ -537,7 +541,7 @@ export async function variantesLista(nome) {
   return variantes || [];
 }
 export async function atualizarListaItem(id, dados) {
-  const r = await call(`/api/lista/${id}`, {
+  const r = await callLista(`/api/lista/${id}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(dados),
@@ -546,7 +550,7 @@ export async function atualizarListaItem(id, dados) {
   return r.json();
 }
 export async function removerListaItem(id) {
-  const r = await call(`/api/lista/${id}`, { method: 'DELETE' });
+  const r = await callLista(`/api/lista/${id}`, { method: 'DELETE' });
   if (!r.ok) throw new Error(`lista del ${r.status}`);
   return r.json();
 }
@@ -556,12 +560,12 @@ export async function limparListaCompras() {
   return r.json(); // { ok, limpos: [{id, estado}] } — p/ o Desfazer
 }
 export async function concluirLista() { // os riscados saem como COMPRADOS
-  const r = await call('/api/lista/concluir', { method: 'POST' });
+  const r = await callLista('/api/lista/concluir', { method: 'POST' });
   if (!r.ok) throw new Error(`lista concluir ${r.status}`);
   return r.json();
 }
 export async function restaurarLista(itens) {
-  const r = await call('/api/lista/restaurar', {
+  const r = await callLista('/api/lista/restaurar', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ itens }),

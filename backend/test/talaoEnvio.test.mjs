@@ -74,3 +74,13 @@ test('dois reenvios ao mesmo tempo enviam uma vez; descartada a meio não volta'
   await E.descartarTalao((await E.taloesPorEnviar())[0].id); await p;
   assert.equal((await E.taloesPorEnviar()).length, 0);
 });
+
+test('foto guardada antes de ser preparada: não se reenvia nesta sessão e segue com o mesmo id', async () => {
+  estado = 202; rede = true;
+  const id = await E.guardarTalao(foto());
+  assert.equal(guardadas.size, 1);
+  assert.equal((await E.taloesPorEnviar()).length, 0);
+  await E.reenviarPendentes('v2'); assert.equal(pedidos.length, 0);
+  assert.equal(await E.enviarTalao(foto(), 'v2', null, id), true);
+  assert.deepEqual(pedidos, [id]); assert.equal(guardadas.size, 0);
+});

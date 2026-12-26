@@ -16,6 +16,14 @@ export function parseDia(s) {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+// O texto diz um dia que existe? ('2026-11-31' e '2026-13-01' não)
+export function diaExiste(s) {
+  const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return false;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return d.getUTCMonth() === Number(m[2]) - 1 && d.getUTCDate() === Number(m[3]);
+}
+
 const DIA_MS = 86400000;
 
 // A data lida é PLAUSÍVEL face ao momento da captura? Caso real (2026-08-07): a linha da
@@ -28,6 +36,8 @@ const DIA_MS = 86400000;
 export function dataCompraSuspeita(dataCompra, dataCaptura, metodo = 'vlm', maxDias = 60) {
   const d = parseDia(dataCompra);
   const cap = parseDia(dataCaptura);
+  // um algarismo mal lido: "2026-11-31" não existe (o Date passava-o calado para 1-dez e a base recusava a fatura)
+  if (dataCompra && !diaExiste(dataCompra)) return 'data que não existe no calendário';
   if (!d || !cap) return null;
   const dias = Math.round((cap - d) / DIA_MS);
   if (dias < -1) return `data no FUTURO (${-dias} dias depois da captura)`;

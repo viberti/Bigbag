@@ -92,3 +92,9 @@ test('umaVez: a 2.ª vez devolve o resultado da 1.ª; erro desfaz tudo; sem op f
   assert.equal(n, 3);
   assert.equal(opValida({}), null);
 });
+
+test('leitura pedida antes de juntar um produto: volta a ler e o produto não some', async () => {
+  itens = [{ id: 1, nome: 'Ovos', quantidade: 1, estado: 'ativo' }]; versao = 90;
+  antesDeResponder = () => F.juntar([{ nome: 'Pão' }]);
+  assert.deepEqual((await F.lerLista()).itens.map((x) => x.nome), ['Ovos', 'Pão']);
+});

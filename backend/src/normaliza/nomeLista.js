@@ -113,6 +113,8 @@ export const pedeHabitual = (nome) => /^(requeij(ao|oes)|queijo branco|skyr|leit
 // Tabela de juízo humano. Revisão: dono, 2026-12-22.
 const REPETE = [/^queijo (?=(?:mozz?arell?a|mucarela|mussarela|gouda|emmental|edam|cheddar|cottage|ricota|brie|feta|roquefort|gorgonzola|parmigiano|parmesao|grana|pecorino|provolone|scamorza|manchego|havarti|flamengo|stracciatella)\b)/,
   /^iogurte (?=skyr\b)/, /^massa (?=(?:fusilli|penne|aletria|bucatini|conchiglie|gemelli|paccheri|spaghetti|tagliatelle|udon|cotovelos)\b)/, /^(?:gelado|sorvete) (?=(?:mini )?magnum\b)/];
+// "Queijo Mozzarella" → "Mozzarella": a palavra que diz qual é o produto, sem o tipo que só repete (também para escolher o preço, routes/lista.js)
+export function semTipoRepetido(nome) { let s = semAcento(String(nome || '')); for (const re of REPETE) s = s.replace(re, ''); return s; }
 const ATE_AQUI = /^(?:vinho (?:tinto|branco|rose|do porto)|espumante|(?:pasta|escova) de dentes?|(?:desodorizante|desodorante)|sabonete(?: liquido)?|gel de banho|mini panett?one|panett?one|presunto serrano|salmao (?:de)?fumado|grana padano|parmigiano reggiano|saco (?:para |de |do )?lixo|sacos (?:de |do )?lixo)\b/;
 const SOBRA = /(?: (?:sem (?:pele|osso|caroco)(?: e sem (?:pele|osso))?|em vacuo|igp|dop|doc|da argentina|do cabo|noruega|3 folhas|2 folhas|4 folhas))+$/;
 // "sobremesa láctea natural + proteínas" é o nome legal; em casa é iogurte (dono, 2026-12-23). Só para mostrar: o preço é o do produto.
