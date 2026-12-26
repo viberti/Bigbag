@@ -268,6 +268,8 @@ faturasRouter.get('/:id', requireAuth, async (req, res) => {
                  WHERE pe3.ean = COALESCE(i.ean, ident.ean) AND pe3.quantidade IS NOT NULL AND pe3.quantidade <> ''
                  ORDER BY pe3.id LIMIT 1) AS tamanho,
               (pg.nutricao IS NOT NULL) AS tem_generico,
+              -- identificado por foto, sem código de barras: a ficha está presa a ESTA compra
+              EXISTS (SELECT 1 FROM produto_ean pf WHERE pf.item_id = i.id AND pf.ean IS NULL AND pf.nome IS NOT NULL) AS ficha_da_compra,
               (
                 COALESCE(ident.tem_ficha, 0) = 1
                 OR pg.nutricao IS NOT NULL

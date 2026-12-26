@@ -2,6 +2,7 @@
 // devolve nome/ingredientes/alergénios na língua do rótulo de origem (ES/FR/EN…).
 // Regra: traduzir SÓ o que não está em português; MARCAS e nomes próprios nunca se
 // traduzem. O original fica intacto no off_json — só as colunas de exibição mudam.
+import { ehManual } from '../normaliza/fichaManual.js';
 import { chatCompletion } from '../openrouter.js';
 import { config } from '../config.js';
 import { tituloProduto } from '../normaliza/titulo.js';
@@ -85,7 +86,7 @@ export async function garantirFichaPT(pool, ean) {
     if (_tentados.has(ean) && !pareceEstrangeiro(r0?.nome)) return r0?.nome || null;
     if (_tentados.size > 5000) _tentados.clear();
     _tentados.add(ean);
-    const [[r]] = await pool.query('SELECT nome, ingredientes, alergenios, categoria FROM produto_ean WHERE ean = ?', [ean]);
+    const [[r]] = await pool.query('SELECT nome, ingredientes, alergenios, categoria, fusao FROM produto_ean WHERE ean = ?', [ean]);
     if (!r || (!r.nome && !r.ingredientes && !r.alergenios)) return r?.nome || null;
     const cat = r.categoria || null; // contexto p/ desambiguar blend/variedade (café "Dessert" ≠ sobremesa)
     // 2 VOTOS INDEPENDENTES e CROSS-FAMÍLIA (só na 1.ª tradução; re-leituras reusam o nome → zero LLM).
@@ -108,10 +109,12 @@ export async function garantirFichaPT(pool, ean) {
       const consenso = consensoTraducao([t.nome, t2.nome, t3?.nome]);
       if (consenso) { console.warn('[traduz] votos divergiram → consenso:', JSON.stringify({ original: r.nome, votos: [t.nome, t2.nome, t3?.nome], consenso })); nomeTrad = consenso; }
     }
-    const nomePT = tituloProduto(nomeTrad);
+    // o que o dono escreveu à mão não se traduz
+    const nomePT = ehManual(r.fusao, 'nome') ? r.nome : tituloProduto(nomeTrad);
+    const texto = (c) => (t?.mudou && !ehManual(r.fusao, c) ? t[c] ?? r[c] : r[c]);
     // ingredientes/alergénios só do voto-ficha (o único que os traduz); se esse não mexeu, ficam os originais.
     await pool.query('UPDATE produto_ean SET nome = ?, ingredientes = ?, alergenios = ? WHERE ean = ?', [
-      nomePT, t?.mudou ? (t.ingredientes ?? r.ingredientes) : r.ingredientes, t?.mudou ? (t.alergenios ?? r.alergenios) : r.alergenios, ean,
+      nomePT, texto('ingredientes'), texto('alergenios'), ean,
     ]);
     return nomePT;
   } catch (e) {

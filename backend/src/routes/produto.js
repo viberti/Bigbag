@@ -14,6 +14,7 @@ import { config, paisCfg } from '../config.js';
 import { POR_IDENTIFICAR_SQL } from '../criterios.js';
 import { extrairProdutoFotos, arbitrarMarcaNome, consultarOFF, consultarCatalogo, analisarProduto, caracterizarProdutoNome, eanValido, lerEanDeFoto, analisarFotoProduto, buscarOffPorNome, garantirGenericoSku } from '../ingest/produto.js';
 import { atualizarConteudoFicha } from '../normaliza/conteudo.js';
+import { comManual, ehManual } from '../normaliza/fichaManual.js';
 import { grupoDe, grupoDeNome, grupoDeTexto, marcaEhTipo, tokenCasa, tokenCanon, singularizar, norm as normN, normAlfa, tipoConsumidor, cabecaNome } from '../normaliza/categoria.js';
 import { paraTalao, comecoNoTalao } from '../normaliza/nomesBr.js';
 import { facetasDe } from '../normaliza/facetas.js';
@@ -670,7 +671,7 @@ produtoRouter.post('/identificar', requireAuth, receberFotos, async (req, res) =
       // fichas anteriores SEM EAN (o upsert só dedupe por EAN; com ean=NULL,
       // cada foto criava uma linha nova → duplicados na despensa). As fichas COM
       // EAN ficam (catálogo por EAN; o ON DUPLICATE KEY UPDATE trata-as).
-      const [[antes]] = itemId ? await getPool().query('SELECT vlm_json FROM produto_ean WHERE item_id = ? AND ean IS NULL ORDER BY id DESC LIMIT 1', [itemId]) : [[]];
+      const [[antes]] = itemId ? await getPool().query('SELECT vlm_json, marca, fusao FROM produto_ean WHERE item_id = ? AND ean IS NULL ORDER BY id DESC LIMIT 1', [itemId]) : [[]];
       const vlmNova = vlm;
       const leu = !!((vlm && !vlm.erro) || off); // leitura falhada não apaga a ficha anterior nem põe outra vazia ao lado
       if (itemId && leu) {
@@ -710,12 +711,14 @@ produtoRouter.post('/identificar', requireAuth, receberFotos, async (req, res) =
         const vlm = juntarLeitura(parseJsonCol(antes?.vlm_json), vlmNova) || vlmNova;
         nutricao = off?.nutricao_100g || (vlm?.nutricao_100g && nutricaoPlausivel(vlm.nutricao_100g) ? vlm.nutricao_100g : null) || nutricao;
         const nutConfirmada = off ? 1 : nutricao ? 0 : 1;
+        const marcaDoDono = ehManual(antes?.fusao, 'marca');
         await getPool().query(
-          `INSERT INTO produto_ean (ean, sku_id, item_id, nome, marca, quantidade, categoria, ingredientes, alergenios, validade, nutricao, nutricao_confirmada, fonte, vlm_json, off_json)
-             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-          [null, skuId, itemId, lim(tituloProduto(nome), 200), lim(tituloProduto(off?.marca || vlm?.marca), 120), lim(off?.quantidade || vlm?.quantidade || null, 60), lim(off?.categoria || vlm?.categoria || null, 255),
+          `INSERT INTO produto_ean (ean, sku_id, item_id, nome, marca, quantidade, categoria, ingredientes, alergenios, validade, nutricao, nutricao_confirmada, fonte, vlm_json, off_json, fusao)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          [null, skuId, itemId, lim(tituloProduto(nome), 200), marcaDoDono ? antes.marca : lim(tituloProduto(off?.marca || vlm?.marca), 120), lim(off?.quantidade || vlm?.quantidade || null, 60), lim(off?.categoria || vlm?.categoria || null, 255),
             off?.ingredientes || vlm?.ingredientes || null, off?.alergenios || vlm?.alergenios || null, lim(vlm?.validade || null, 60),
-            nutricao ? JSON.stringify(nutricao) : null, nutConfirmada, fonte, vlm ? JSON.stringify(vlm) : null, off ? JSON.stringify(off) : null],
+            nutricao ? JSON.stringify(nutricao) : null, nutConfirmada, fonte, vlm ? JSON.stringify(vlm) : null, off ? JSON.stringify(off) : null,
+            marcaDoDono ? JSON.stringify(comManual(null, ['marca'])) : null],
         );
       }
     } catch (e) { console.error('[produto/identificar] guardar:', e.message); }

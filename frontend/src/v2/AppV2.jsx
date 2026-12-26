@@ -354,7 +354,7 @@ function Shell({ nome, onSair, pais }) {
   return (
     <div className="v2"><Motif />
       {/* a ficha é uma por produto: ao passar de um para outro nasce de novo, e o que ainda vinha do anterior perde-se com ele */}
-      <Screen key={view.id === 'ficha' ? `ficha:${view.p?.ean || ''}:${view.p?.sku_id || ''}` : view.id} {...common} {...view.p} />
+      <Screen key={view.id === 'ficha' ? `ficha:${view.p?.ean || ''}:${view.p?.sku_id || ''}:${view.p?.item_id || ''}` : view.id} {...common} {...view.p} />
       {navCur && <Nav cur={navCur} go={go} onTalao={onTalao} />}
       {conta && <MenuConta user={nome} pais={pais} onFechar={() => setConta(false)} onSair={onSair} />}
     </div>
@@ -1508,7 +1508,8 @@ function infoDaBaseLocal(fl) {
     base: { nutricao_100g: fl.nutricao_100g || null, quantidade: fl.quantidade || null, marca: fl.marca || null, nome: fl.nome || null },
   };
 }
-function Ficha({ go, back, ean, sku_id, nome }) {
+// item_id: a compra identificada por foto sem código de barras (a ficha está presa a ela)
+function Ficha({ go, back, ean, sku_id, item_id, nome }) {
   const [info, setInfo] = useState(null);
   const [analise, setAnalise] = useState(null);
   const [aval, setAval] = useState(null);
@@ -1526,7 +1527,7 @@ function Ficha({ go, back, ean, sku_id, nome }) {
     // limpa o estado do produto ANTERIOR (senão o parecer/análise antigos persistiam ao navegar
     // entre EANs) e invalida quaisquer pedidos de parecer ainda em voo (guarda de corrida).
     setInfo(null); setAval(null); setAnalise(null); setAlt(null); setAvalLoading(true); avalSeq.current += 1;
-    const q = { itemId: undefined, ean, skuId: sku_id };
+    const q = { itemId: item_id, ean, skuId: sku_id };
     // LOCAL-FIRST: mostra a ficha da BASE LOCAL (instantâneo/offline). Aplica-se enquanto o /info
     // não teve SUCESSO e o ecrã está vazio OU em erro — assim, OFFLINE (o /info falha), a base
     // local aparece à mesma e não fica tapada pelo {erro}. Não sobrepõe uma resposta boa do servidor.
@@ -1541,7 +1542,7 @@ function Ficha({ go, back, ean, sku_id, nome }) {
     // o parecer personalizado corre num efeito SEPARADO ligado à nutrição (ver abaixo): a
     // nutrição pode chegar DEPOIS (VLM/adoção) e o parecer tem de re-correr, senão dizia
     // "sem ficha nutricional" para sempre.
-  }, [ean, sku_id]);
+  }, [ean, sku_id, item_id]);
   // histórico: regista com o NOME REAL do produto (depois de resolver), nunca o
   // do prop (que pode ser o do utilizador herdado, ou vazio no scan só-EAN).
   useEffect(() => {
@@ -1549,8 +1550,8 @@ function Ficha({ go, back, ean, sku_id, nome }) {
     const nm = info.nome || info.vlm?.nome || info.off?.nome || info.base?.nome || nome;
     if (!nm) return;
     registado.current = true;
-    registarHistoricoProduto({ ean, skuId: sku_id, nome: nm, marca: info.vlm?.marca || info.off?.marca || info.base?.marca });
-  }, [info, ean, sku_id, nome]);
+    registarHistoricoProduto({ ean: ean || (item_id && info.ean) || undefined, skuId: sku_id || (item_id && info.skuId) || undefined, nome: nm, marca: info.vlm?.marca || info.off?.marca || info.base?.marca });
+  }, [info, ean, sku_id, item_id, nome]);
   // 1.ª fonte com ao menos UM valor real (o vlm às vezes vem com todos os campos
   // null — objeto truthy mas vazio — e não pode ganhar do off/catálogo que têm dados)
   const nut = (() => {
@@ -1578,10 +1579,10 @@ function Ficha({ go, back, ean, sku_id, nome }) {
   const dispararParecer = useCallback(() => {
     const meu = (avalSeq.current += 1);
     setAvalLoading(true);
-    avaliacaoPersonalizada({ itemId: undefined, ean, skuId: sku_id })
+    avaliacaoPersonalizada({ itemId: item_id, ean, skuId: sku_id })
       .then((r) => { if (meu === avalSeq.current) { setAval(r?.perfil ? r : null); setAvalLoading(false); } })
       .catch(() => { if (meu === avalSeq.current) { setAval(null); setAvalLoading(false); } });
-  }, [ean, sku_id]);
+  }, [ean, sku_id, item_id]);
   useEffect(() => { dispararParecer(); }, [dispararParecer]); // dispara no mount, em PARALELO com o /info
   const ehAlimento = temNut || !!nsCalc;
   const marcaViaEan = info?.marca_via === 'ean_empresa'; // marca veio do prefixo do EAN (voto), não de uma fonte
@@ -1598,7 +1599,7 @@ function Ficha({ go, back, ean, sku_id, nome }) {
     setAdotando(true);
     try {
       await adotarPorNome({ ean: eanAdotar, ean_ref: sug.ean_ref });
-      const q = { itemId: undefined, ean, skuId: sku_id };
+      const q = { itemId: item_id, ean, skuId: sku_id };
       const fresh = await infoProduto(q); setInfo(fresh);
       analiseProduto(q).then((r) => setAnalise(r.analise || null)).catch(() => {});
       dispararParecer(); // a nutrição ADOTADA mudou → re-avalia (guarda de sequência mantém a ordem)
@@ -2271,13 +2272,14 @@ function Recibo({ go, back, id }) {
               const sub = [fmt, p.unit == null ? p.valores.map(eur).join(' + ') : qtd !== 1 ? `${qtd} × ${eur(unit)}` : null].filter(Boolean).join(' · ');
               // identificado = tem EAN (mesmo sem nutrição) OU é fresco OU já tem ficha;
               // só pede câmara quem NÃO tem EAN e não é fresco (ex.: "PEITO FAMILIAR").
-              const temFicha = !!p.ean || !!p.tem_dados || p.tipo_alimento === 'fresco';
+              const temFicha = !!p.ean || !!p.tem_dados || !!p.ficha_da_compra || p.tipo_alimento === 'fresco';
+              const abrir = () => go('ficha', { ean: p.ean, sku_id: p.sku_id, item_id: !p.ean && p.ficha_da_compra ? p.id : undefined, nome: p.produto });
               const identificar = () => go('scanner', { somente: ['codigo', 'produto'], itemId: p.id, nomeItem: p.produto }); // identifica a linha do talão (liga o EAN)
               if (figuras) {
                 const inteiro = p.nome_casa || p.produto, nome = nomeCurto(inteiro), desc = Number(p.desconto_direto) || 0;
                 return (
                   <div className={`fq ${p.duvidoso ? 'duv' : ''}`} key={i} style={{ background: corDaSecao(p.grupo) }}>
-                    <button className="fq-a" onClick={() => (temFicha ? go('ficha', { ean: p.ean, sku_id: p.sku_id, nome: p.produto }) : identificar())}>
+                    <button className="fq-a" onClick={() => (temFicha ? abrir() : identificar())}>
                       <Desenho nome={nomeTalao(inteiro)} grupo={p.grupo} /><b className={longa(nome)}>{rotulo(nome)}</b>
                       <small className={linha === 0 || desc > 0 || p.is_clearance ? 'promo so' : ''}>{linha === 0 ? t('talao.gratis') : eur(linha)}{linha > 0 && desc > 0 && <s>{eur(linha + desc)}</s>}</small>
                     </button>
@@ -2287,7 +2289,7 @@ function Recibo({ go, back, id }) {
                 );
               }
               return (
-                <div className={`rec-item ${p.duvidoso ? 'duv' : ''}`} key={i} onClick={() => (temFicha ? go('ficha', { ean: p.ean, sku_id: p.sku_id, nome: p.produto }) : identificar())}>
+                <div className={`rec-item ${p.duvidoso ? 'duv' : ''}`} key={i} onClick={() => (temFicha ? abrir() : identificar())}>
                   <span className="ri-nm">
                     {nomeTalao(p.produto)}{marca && <em className="ri-marca">{marca}</em>}
                     {sub && <small className="ri-sub">{sub}</small>}
@@ -3482,7 +3484,9 @@ function Scanner({ go: irPara, back: voltar, somente, itemId, nomeItem, paraList
       try {
         if (itemId) { // identificação por FOTO: liga a linha do talão (VLM lê EAN/rótulo) → ficha
           const r = await identificarProduto({ itemId, fotos: [file] });
-          go('ficha', { ean: r?.ean || undefined, sku_id: r?.sku_id || undefined, nome: nomeItem }, { replace: true });
+          if (!r?.ean && (!r?.vlm || r.vlm.erro)) throw new Error('foto não lida');
+          // sem código de barras no pacote, a ficha abre-se pela própria compra
+          go('ficha', r.ean ? { ean: r.ean, nome: nomeItem } : { item_id: itemId, nome: nomeItem }, { replace: true });
         } else { // consulta: reconhecimento por imagem → candidatos
           const r = await matchFoto(file);
           const cands = r.candidatos || [];

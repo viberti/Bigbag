@@ -44,7 +44,7 @@ export async function enriquecerDespensaLLM(pool, rows, { limite = 60 } = {}) {
       [ean, seccao, nome]).catch(() => {});
     // NOME PT — só quando o LLM diz que TRADUZIU (original não-PT): corrige a identidade canónica + a despensa
     if (nome && it.traduzido === true) {
-      await pool.query('UPDATE produto_ean SET nome = ? WHERE ean = ?', [nome, ean]).catch(() => {});
+      await pool.query("UPDATE produto_ean SET nome = ? WHERE ean = ? AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(fusao, '$.proveniencia.nome')), '') <> 'manual'", [nome, ean]).catch(() => {});
       await pool.query('UPDATE despensa SET nome = ? WHERE ean = ?', [nome, ean]).catch(() => {});
     }
     n += 1;

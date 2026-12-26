@@ -10,6 +10,7 @@ import { eanValido } from './produto.js';
 import { distribuirDesconto, validarLinhas, pistaCirurgica, problemasLeitura } from './reconcile.js';
 import { talaoSemValores } from './talaoValores.js';
 import { config } from '../config.js';
+import { parseJsonCol } from '../db.js';
 import { extrairFormato, precoPorBase } from '../normaliza/formato.js';
 import { normalizarItensFatura, mergeNomesIdenticos, limparSkusOrfaos } from '../normaliza/matcher.js';
 import { recomputarPpbFatura } from '../normaliza/ppb.js';
@@ -17,19 +18,41 @@ import { autoCorrigirOutliers } from '../normaliza/autoCorrige.js';
 
 const num = (v) => (v != null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
 
-// Liga cada item antigo que tinha ficha/fotos ao item novo correspondente: mesmo EAN, senão a
-// mesma descrição, senão (texto relido com diferenças) a mesma posição com o mesmo preço.
+// Liga cada item antigo ao item novo correspondente: mesmo EAN, senão a mesma descrição, senão (texto
+// relido com diferenças) a mesma posição com o mesmo preço. Linhas repetidas ("CROISSANT" duas vezes)
+// ficam uma para cada; só quando a leitura nova juntou linhas é que dois antigos partilham o mesmo novo.
 // `antigos`/`novos`: [{ id, descricao_original, ean, preco_liquido }] pela ordem do talão. Pura.
 export function religarItens(antigos, novos) {
   const n = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
-  const pares = new Map();
-  antigos.forEach((a, i) => {
-    const novo = (a.ean && novos.find((x) => x.ean === a.ean))
-      || novos.find((x) => n(x.descricao_original) === n(a.descricao_original))
-      || (antigos.length === novos.length && Number(novos[i].preco_liquido) === Number(a.preco_liquido) ? novos[i] : null);
-    if (novo) pares.set(a.id, novo.id);
+  const pares = new Map(), usados = new Set();
+  const precoIgual = (a, x) => Number(x.preco_liquido) === Number(a.preco_liquido);
+  const ligar = (serve, repetir = false) => antigos.forEach((a, i) => {
+    if (pares.has(a.id)) return;
+    const cand = novos.filter((x, k) => (repetir || !usados.has(x.id)) && serve(a, x, i, k));
+    const novo = cand.find((x) => precoIgual(a, x)) || cand[0];
+    if (novo) { pares.set(a.id, novo.id); usados.add(novo.id); }
   });
-  return pares;
+  const mesmoEan = (a, x) => !!a.ean && x.ean === a.ean, mesmoNome = (a, x) => n(x.descricao_original) === n(a.descricao_original);
+  ligar(mesmoEan);
+  ligar(mesmoNome);
+  ligar(mesmoEan, true);
+  ligar(mesmoNome, true);
+  if (antigos.length === novos.length) ligar((a, x, i, k) => i === k && precoIgual(a, x));
+  return new Map(antigos.filter((a) => pares.has(a.id)).map((a) => [a.id, pares.get(a.id)]));
+}
+
+// Códigos de barras a repor nos itens novos: Map(id novo → ean). O código que veio de fora do talão (lido no
+// telefone, aprovado no /admin, achado no catálogo) vale mais do que o da releitura; o que a própria leitura
+// anterior tinha tirado do papel (`lidos`) só preenche a falta.
+export function eansReligados(antigos, novos, pares, lidos = []) {
+  const doTalao = new Set(lidos.map((e) => String(e || '').replace(/\D/g, '')).filter(Boolean));
+  const porId = new Map(novos.map((x) => [x.id, x])), repor = new Map();
+  for (const a of antigos) {
+    const novo = a.ean ? porId.get(pares.get(a.id)) : null;
+    if (!novo || novo.ean === a.ean || repor.has(novo.id)) continue;
+    if (!novo.ean || !doTalao.has(a.ean)) repor.set(novo.id, a.ean);
+  }
+  return repor;
 }
 
 // Troca os itens e os totais de uma fatura gravada pelos de uma leitura nova, numa transação
@@ -41,6 +64,7 @@ export async function substituirLeitura(pool, faturaId, { dados, rec, itens, nee
     await conn.beginTransaction();
     const [antigos] = await conn.query(
       'SELECT id, descricao_original, ean, preco_liquido FROM item WHERE fatura_id = ? ORDER BY id', [faturaId]);
+    const [[antes]] = await conn.query('SELECT extracao_json FROM fatura WHERE id = ?', [faturaId]);
     const [fichas] = await conn.query('SELECT p.id, p.item_id FROM produto_ean p JOIN item i ON i.id = p.item_id WHERE i.fatura_id = ?', [faturaId]);
     const [fotos] = await conn.query('SELECT p.id, p.item_id FROM produto_foto p JOIN item i ON i.id = p.item_id WHERE i.fatura_id = ?', [faturaId]);
     const novos = [];
@@ -79,6 +103,8 @@ export async function substituirLeitura(pool, faturaId, { dados, rec, itens, nee
       novos.push({ id: ins.insertId, descricao_original: it.descricao_original, ean: eanItem && eanValido(eanItem) ? eanItem : null, preco_liquido: it.preco_liquido });
     }
     const pares = religarItens(antigos, novos);
+    const lidos = (parseJsonCol(antes?.extracao_json)?.itens || []).map((x) => x?.ean);
+    for (const [idNovo, ean] of eansReligados(antigos, novos, pares, lidos)) await conn.query('UPDATE item SET ean = ? WHERE id = ?', [ean, idNovo]);
     for (const [tabela, linhas] of [['produto_ean', fichas], ['produto_foto', fotos]]) {
       for (const l of linhas) {
         const para = pares.get(l.item_id);

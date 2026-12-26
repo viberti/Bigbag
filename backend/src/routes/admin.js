@@ -6,6 +6,7 @@
 // Operações de escrita usam transação onde tocam em várias tabelas.
 import { Router } from 'express';
 import { unlink } from 'node:fs/promises';
+import { camposMudados, comManual, limpo } from '../normaliza/fichaManual.js';
 import { requireAuth } from '../auth.js';
 import { getPool, parseJsonCol } from '../db.js';
 import { POR_IDENTIFICAR_SQL } from '../criterios.js';
@@ -208,43 +209,26 @@ adminRouter.patch('/fichas/:ean', async (req, res) => {
     const ean = String(req.params.ean || '').replace(/\D/g, '');
     if (!ean) return res.status(400).json({ erro: 'EAN inválido' });
     const b = req.body || {};
-    const sets = [], vals = [];
-    for (const c of ['nome', 'marca', 'quantidade', 'categoria', 'ingredientes', 'alergenios', 'validade']) {
-      if (!(c in b)) continue;
+    const [[atual]] = await getPool().query('SELECT * FROM produto_ean WHERE ean = ? ORDER BY id LIMIT 1', [ean]);
+    if (!atual) return res.status(404).json({ erro: 'Ficha não encontrada' });
+    const mudou = camposMudados(atual, b), sets = [], vals = [];
+    for (const [c, v] of Object.entries(mudou)) {
       sets.push(`${c} = ?`);
-      vals.push(String(b[c] ?? '').trim() || null);
+      vals.push(c === 'nutricao' && v ? JSON.stringify(v) : v);
     }
-    if ('nutricao' in b && b.nutricao && typeof b.nutricao === 'object') {
-      const [[cur]] = await getPool().query('SELECT CAST(nutricao AS CHAR) AS n FROM produto_ean WHERE ean = ?', [ean]);
-      let nut = {};
-      try { nut = cur?.n ? JSON.parse(cur.n) : {}; } catch { nut = {}; }
-      for (const [k, v] of Object.entries(b.nutricao)) {
-        if (v === '' || v == null) { delete nut[k]; continue; }
-        const num = Number(String(v).replace(',', '.'));
-        if (Number.isFinite(num)) nut[k] = num;
-      }
-      sets.push('nutricao = ?');
-      vals.push(Object.keys(nut).length ? JSON.stringify(nut) : null);
-      sets.push('nutricao_confirmada = 1'); // o operador reviu → confirmada
-    }
-    if ('nutricao_confirmada' in b) { // botão "confirmar" sem editar valores
+    // nutrição corrigida, ou botão "confirmar" sem editar valores
+    if ('nutricao' in mudou || 'nutricao_confirmada' in b) {
       sets.push('nutricao_confirmada = ?');
-      vals.push(b.nutricao_confirmada ? 1 : 0);
+      vals.push('nutricao' in mudou || b.nutricao_confirmada ? 1 : 0);
     }
-    if (!sets.length) return res.status(400).json({ erro: 'nada para atualizar' });
-    // o que o operador escreveu fica 'manual' → a re-fusão das fontes nunca o sobrescreve (fichaEan.js)
-    const editados = ['nome', 'marca', 'quantidade', 'categoria', 'ingredientes', 'alergenios', 'nutricao'].filter((c) => c in b);
-    if (editados.length) {
-      const [[at]] = await getPool().query('SELECT fusao FROM produto_ean WHERE ean = ?', [ean]);
-      const fusao = parseJsonCol(at?.fusao) || {};
-      fusao.proveniencia = { ...(fusao.proveniencia || {}), ...Object.fromEntries(editados.map((c) => [c, 'manual'])) };
-      sets.push('fusao = ?');
-      vals.push(JSON.stringify(fusao));
-    }
+    if (!sets.length) return res.json({ ok: true }); // guardou sem mudar nada
+    // só o que o operador MUDOU fica 'manual' → a re-fusão das fontes nunca o sobrescreve (fichaEan.js)
+    const editados = Object.keys(mudou).filter((c) => c !== 'validade');
+    if (editados.length) { sets.push('fusao = ?'); vals.push(JSON.stringify(comManual(atual.fusao, editados))); }
     vals.push(ean);
     const [r] = await getPool().query(`UPDATE produto_ean SET ${sets.join(', ')} WHERE ean = ?`, vals);
     if (!r.affectedRows) return res.status(404).json({ erro: 'Ficha não encontrada' });
-    if ('quantidade' in b) await atualizarConteudoFicha(getPool(), ean);
+    if ('quantidade' in mudou) await atualizarConteudoFicha(getPool(), ean);
     res.json({ ok: true });
   } catch (e) {
     console.error('[admin/fichas PATCH] erro:', e.message);
@@ -404,14 +388,21 @@ adminRouter.patch('/itens/:id', async (req, res) => {
       const m = String(b.marca || '').trim().slice(0, 120) || null;
       const [[it]] = await getPool().query('SELECT ean FROM item WHERE id = ?', [id]);
       if (it?.ean) {
-        await getPool().query(
-          "INSERT INTO produto_ean (ean, item_id, marca, fonte) VALUES (?,?,?,'manual') ON DUPLICATE KEY UPDATE marca = ?",
-          [it.ean, id, m, m],
-        );
+        const [[pe]] = await getPool().query('SELECT marca, fusao FROM produto_ean WHERE ean = ? ORDER BY id LIMIT 1', [it.ean]);
+        if (!pe || limpo(pe.marca) !== m) {
+          await getPool().query(
+            `INSERT INTO produto_ean (ean, item_id, marca, fonte, fusao) VALUES (?,?,?,'manual',?)
+             ON DUPLICATE KEY UPDATE marca = VALUES(marca), fusao = VALUES(fusao)`,
+            [it.ean, id, m, JSON.stringify(comManual(pe?.fusao, ['marca']))],
+          );
+        }
       } else {
-        const [r1] = await getPool().query('UPDATE produto_ean SET marca = ? WHERE item_id = ?', [m, id]);
-        if (!r1.affectedRows && m) {
-          await getPool().query("INSERT INTO produto_ean (ean, item_id, marca, fonte) VALUES (NULL, ?, ?, 'manual')", [id, m]);
+        const [fichas] = await getPool().query('SELECT id, marca, fusao FROM produto_ean WHERE item_id = ?', [id]);
+        for (const pe of fichas.filter((x) => limpo(x.marca) !== m)) {
+          await getPool().query('UPDATE produto_ean SET marca = ?, fusao = ? WHERE id = ?', [m, JSON.stringify(comManual(pe.fusao, ['marca'])), pe.id]);
+        }
+        if (!fichas.length && m) {
+          await getPool().query("INSERT INTO produto_ean (ean, item_id, marca, fonte, fusao) VALUES (NULL, ?, ?, 'manual', ?)", [id, m, JSON.stringify(comManual(null, ['marca']))]);
         }
       }
       marcaTratada = true;
