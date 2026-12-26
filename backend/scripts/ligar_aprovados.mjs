@@ -5,12 +5,14 @@ import fs from 'node:fs';
 import { getPool } from '../src/db.js';
 import { comprasParaLigar, gravarNasCompras } from '../src/normaliza/ligarCompras.js';
 import { NAO_LIGAR } from '../src/normaliza/ligarCatalogo.js';
+import { eanValido } from '../src/normaliza/ean.js';
 import { refrescarPpb } from '../src/normaliza/ppb.js';
 
 const aplicar = process.argv.includes('--aplicar'), pool = getPool();
 const [sugs] = await pool.query("SELECT descricao, ean, fonte, nome_cand FROM match_ean_sugestao WHERE estado = 'aprovado' AND ean IS NOT NULL ORDER BY descricao");
 let nomes = 0, n = 0;
 for (const s of sugs) {
+  if (!eanValido(s.ean)) continue; // código interno da loja, não é código de barras
   const { cadeia, linhas: todas } = await comprasParaLigar(pool, s);
   const linhas = todas.filter((l) => !NAO_LIGAR.has(l.sku_id));
   if (!linhas.length) continue;
