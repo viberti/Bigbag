@@ -221,3 +221,21 @@ export function contagemDoFormato(f) {
 
 const round3 = (v) => Math.round(v * 1000) / 1000;
 const round4 = (v) => Math.round(v * 10000) / 10000;
+
+// Peso (kg) de uma linha pesada ("1,185 kg x 1,19 EUR/kg"), para MOSTRAR no talão. Com €/kg impresso, a conta tem de
+// bater com o valor pago (antes ou depois do desconto): se não bate, o peso foi mal lido e não se mostra.
+const N_PESO = '(\\d+(?:[.,]\\d+)?)';
+const RE_PESADA = [new RegExp(`^\\s*${N_PESO}\\s*kg\\s*[x×*]?\\s*${N_PESO}`, 'i'), new RegExp(`^\\s*${N_PESO}\\s*[x×*]\\s*${N_PESO}`, 'i'),
+  new RegExp(`\\bkg\\s*[x×*]?\\s*${N_PESO}\\s+${N_PESO}\\s*(?:eur|€)`, 'i')];
+export function pesoDaLinha({ linha_peso, preco, desconto, unidade }) {
+  const l = String(linha_peso || ''); const num = (x) => Number(x.replace(',', '.'));
+  if (!l || (unidade && unidade !== 'kg')) return null; // "15 kg x 0,15" no pão são 15 pães
+  const so = l.match(new RegExp(`^\\s*${N_PESO}\\s*kg\\s*$`, 'i'));
+  if (so) return num(so[1]) || null;
+  for (const re of RE_PESADA) {
+    const m = l.match(re); if (!m) continue;
+    const kg = num(m[1]), conta = kg * num(m[2]);
+    if (kg > 0 && [0, Number(desconto) || 0].some((d) => Math.abs(conta - (Number(preco) + d)) < 0.02)) return kg;
+  }
+  return null;
+}

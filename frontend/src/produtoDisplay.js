@@ -66,8 +66,10 @@ export function agregarItensTalao(itens, { separar = false } = {}) {
       if (separar || linha < 0 || o.preco < 0 || !it.sku_id) return identica;
       return o.sku_id === it.sku_id && (!o.ean || !it.ean || o.ean === it.ean);
     });
-    if (!ex) { out.push({ ...it, quantidade: qtd, preco: linha, desconto_direto: desc, is_clearance: !!it.is_clearance, unit, valores: [linha] }); continue; }
+    const kg = Number(it.peso_kg) || null; // o peso do conjunto só se todas as linhas o trouxerem
+    if (!ex) { out.push({ ...it, peso_kg: kg, quantidade: qtd, preco: linha, desconto_direto: desc, is_clearance: !!it.is_clearance, unit, valores: [linha] }); continue; }
     if (ex.unit !== unit) ex.unit = null; // preços diferentes: "2 × média" seria inventado
+    ex.peso_kg = ex.peso_kg && kg ? Math.round((ex.peso_kg + kg) * 1000) / 1000 : null;
     ex.valores.push(linha); ex.quantidade += qtd; ex.preco = Math.round((ex.preco + linha) * 100) / 100; ex.desconto_direto = Math.round((ex.desconto_direto + desc) * 100) / 100;
     ex.is_clearance = ex.is_clearance || !!it.is_clearance; ex.duvidoso = ex.duvidoso || it.duvidoso;
     if (!ex.ean && it.ean) Object.assign(ex, { ean: it.ean, produto: it.produto, marca: ex.marca || it.marca });

@@ -11,7 +11,7 @@ import { config } from '../config.js';
 import { getPool, parseJsonCol } from '../db.js';
 import { duvidaTalao, diaCorrigido } from '../normaliza/duvidaTalao.js';
 import { hojeEm } from '../normaliza/dia.js';
-import { pecasDaLinha } from '../normaliza/formato.js';
+import { pecasDaLinha, pesoDaLinha } from '../normaliza/formato.js';
 import { criarJob, jobDoEnvio, processarJob, repetirJob } from '../ingest/filaNotas.js';
 import { opValida } from '../listaOp.js';
 import { lerQrFiscal } from '../normaliza/qrFiscal.js';
@@ -252,7 +252,7 @@ faturasRouter.get('/:id', requireAuth, async (req, res) => {
                           WHERE pe1.ean = COALESCE(i.ean, ident.ean) AND pe1.nome IS NOT NULL AND pe1.nome <> ''
                           ORDER BY pe1.id LIMIT 1), s.nome_canonico, i.descricao_original) AS produto,
               s.nome_canonico AS nome_casa, -- o nosso nome (sem marca): é o que os quadros do talão encurtam
-              i.quantidade, i.preco_liquido AS preco, s.unidade_base, i.preco_por_base,
+              i.quantidade, i.preco_liquido AS preco, i.linha_peso, s.unidade_base, i.preco_por_base,
               s.grupo,
               COALESCE(i.ean, ident.ean) AS ean,
               ident.marca AS marca,
@@ -301,7 +301,8 @@ faturasRouter.get('/:id', requireAuth, async (req, res) => {
     // "LEITE 6*1L 5,16" é uma embalagem no talão, mas são 6 leites a 0,86 €
     for (const it of itens) {
       it.pecas = pecasDaLinha({ descricao: it.descricao_raw, pago: it.pago_emb, ppb: it.preco_por_base, inferido: it.ppb_inferido, unidade: it.unidade_base, formato: it.formato_valor });
-      delete it.ppb_inferido; delete it.formato_valor; delete it.pago_emb;
+      it.peso_kg = pesoDaLinha({ linha_peso: it.linha_peso, preco: it.preco, desconto: it.desconto_direto, unidade: it.unidade_base });
+      delete it.linha_peso; delete it.ppb_inferido; delete it.formato_valor; delete it.pago_emb;
     }
     // leitura duvidosa: porquê, e a foto para comparar (enquanto a correção corre ainda não se sabe)
     const { needs_review, total_reconciliado, discrepancia, extracao_json, ficheiro_original, ...ver } = nota;

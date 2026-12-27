@@ -2268,7 +2268,7 @@ function Recibo({ go, back, id }) {
             {feito && !nota?.duvida && <p className="conf-ok" role="status">{t('talao.confirmado')}</p>}
             <div className={figuras ? 'fqs rec' : undefined}>{mostrados.map((p, i) => {
               const qtd = Number(p.quantidade) || 1; const linha = Number(p.preco) || 0; const unit = qtd ? linha / qtd : linha;
-              const marca = limparMarca(p.marca); const fmt = formatoProduto(p);
+              const marca = limparMarca(p.marca); const peso = p.peso_kg ? fmtMedida(p.peso_kg, 'kg') : null, fmt = peso || formatoProduto(p);
               const sub = [fmt, p.unit == null ? p.valores.map(eur).join(' + ') : qtd !== 1 ? `${qtd} × ${eur(unit)}` : null].filter(Boolean).join(' · ');
               // identificado = tem EAN (mesmo sem nutrição) OU é fresco OU já tem ficha;
               // só pede câmara quem NÃO tem EAN e não é fresco (ex.: "PEITO FAMILIAR").
@@ -2281,6 +2281,7 @@ function Recibo({ go, back, id }) {
                   <div className={`fq ${p.duvidoso ? 'duv' : ''}`} key={i} style={{ background: corDaSecao(p.grupo) }}>
                     <button className="fq-a" onClick={() => (temFicha ? abrir() : identificar())}>
                       <Desenho nome={nomeTalao(inteiro)} grupo={p.grupo} /><b className={longa(nome)}>{rotulo(nome)}</b>
+                      {peso && <small>{peso}</small>}
                       <small className={linha === 0 || desc > 0 || p.is_clearance ? 'promo so' : ''}>{linha === 0 ? t('talao.gratis') : eur(linha)}{linha > 0 && desc > 0 && <s>{eur(linha + desc)}</s>}</small>
                     </button>
                     {qtd !== 1 && <span className="fq-q">{String(Math.round(qtd * 1000) / 1000).replace('.', ',')}×</span>}
