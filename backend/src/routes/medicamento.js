@@ -588,7 +588,7 @@ async function precosMercado(pool, ean) {
     `SELECT t.fonte, t.preco, t.disponivel FROM medicamento_monitor_hist t
        JOIN (SELECT fonte, MAX(capturado_em) mx FROM medicamento_monitor_hist WHERE ean = ? GROUP BY fonte) g
          ON g.fonte = t.fonte AND g.mx = t.capturado_em
-      WHERE t.ean = ? AND t.preco > 0 AND t.disponivel = 1`, [ean, ean]);
+      WHERE t.ean = ? AND t.preco > 0 AND t.disponivel = 1 AND t.fonte IN ${inFarmacias}`, [ean, ean, ...FARMACIAS]); // farmácia retirada: o último preço ficou parado
   let arr = snaps.map((s) => ({ preco: Number(s.preco), fonte: s.fonte }));
   if (arr.length < 2) {                                   // denso ainda não cobre → catálogo (sem sinal de estoque)
     const [cat] = await pool.query(

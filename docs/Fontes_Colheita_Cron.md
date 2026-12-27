@@ -26,7 +26,7 @@
 | CMED | Qua 01:30 | `carregar_cmed.mjs` | identidade remédios BR |
 | Captura programa lab | diário/semanal | `diag/captura_prod.mjs` | sinal de programa |
 | `ean_lookup` (Noteca) | **diário 06:30** | `build_ean_lookup.mjs` (rebuild atómico + guard) | deriva de `catalogo_produto` + `medicamento` |
-| Pet shops BR | Sáb 03:00 | `refresh_fontes.mjs --manifesto=fontes_pet.json --only=cobasi,americanas-pet` | Cobasi + americanas-pet (~56k, ~92% EAN); Petz/Petlove geo → esperam proxy |
+| Pet shops BR | Sáb 03:00 | `refresh_fontes.mjs --manifesto=fontes_pet.json --only=cobasi,americanas-pet` | Cobasi + americanas-pet (~56k, ~92% EAN); Petz/Petlove fora: só abrem a partir do Brasil |
 
 > As linhas a **negrito** foram **criadas em 2026-06-30** (não tinham cron — catálogos de supermercado 2-3 semanas velhos). As outras foram repostas com o crontab pós-migração.
 
@@ -36,7 +36,7 @@
 - **Mercadona ES**: `scrape_mercadona.mjs` (API). UPSERT + histórico (corrigido).
 - **Farmácias não-VTEX**: `harvest_raiadrogasil.mjs` (JSON-LD por EAN), `harvest_panvel.mjs` (BFF), `harvest_nissei.mjs`, `harvest_araujo.mjs` (schema.org PDP). Todas UPSERT + histórico.
 - **JSON-LD genérico** (sitemap+schema.org): `harvest_jsonld.mjs`.
-- **Geo-bloqueadas** (DPSP Pacheco/SP, Ultrafarma): `--proxy` (Lightsail SP). Ver CLAUDE.md.
+- **Só abrem a partir do Brasil** (Pacheco, Drogaria São Paulo, Ultrafarma, Petz, Petlove): **não se colhem** desde 2026-12-27, a saída no Brasil foi apagada. Ver CLAUDE.md.
 
 ## Casos especiais
 - **Nutripédia (PT):** a RECOLHA corre **no PC** (Cloudflare 403 a IPs de datacenter) → produz NDJSON → `scp` p/ `/home/dev/nutripedia.ndjson`; o **carregador** (`carregar_nutripedia.mjs`, agendado Dom) lê-o e faz UPSERT. Sem NDJSON novo, o cron não faz nada.

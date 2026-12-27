@@ -4,7 +4,10 @@
 // re-poluir o escopo de remédio em silêncio.
 import { readFileSync } from 'node:fs';
 const ler = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8')).map((f) => f.fonte);
-const FARMACIAS = new Set(ler('../../scripts/fontes_farmacia.json'));
+// Farmácias que deixámos de colher (dono, 2026-12-27): saem do manifesto, logo das telas, mas o que já foi colhido fica
+// guardado e continua a ser de farmácia. Só se colhiam por uma saída no Brasil que já não existe.
+const RETIRADAS = ['pacheco', 'drogariasaopaulo'];
+const FARMACIAS = new Set([...ler('../../scripts/fontes_farmacia.json'), ...RETIRADAS]);
 // supermercados: o manifesto VTEX de mercearia + os 4 órfãos (têm dados BRL mas ficam fora
 // dos manifestos — paodeacucar/condor/extra/superprix; ingestão não-declarada, ver backlog).
 const MERCEARIAS = new Set([...ler('../../scripts/fontes_vtex.json'), 'condor', 'extra', 'paodeacucar', 'superprix']);

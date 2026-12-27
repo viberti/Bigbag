@@ -11,7 +11,11 @@
 //   f) dispara: grava alerta_log (entregue=0) + atualiza ultimo_alerta_em
 // preco_cond (PBM) é INFORMATIVO: capturado p/ o alerta, nunca dispara. Bônus de calibração:
 // conta quantos DISPARARIAM se o gatilho fosse sobre preco_cond (sem agir).
+import { readFileSync } from 'node:fs';
 import { getPool } from '../db.js';
+
+// só farmácias que ainda se colhem: o último preço de uma retirada ficou parado e não pode disparar alerta
+const ATIVAS = JSON.parse(readFileSync(new URL('../../scripts/fontes_farmacia.json', import.meta.url), 'utf8')).map((f) => f.fonte);
 
 export async function avaliarAlertas({ log = console.log } = {}) {
   const pool = getPool();
@@ -27,7 +31,7 @@ export async function avaliarAlertas({ log = console.log } = {}) {
       `SELECT t.fonte, t.preco, t.preco_cond, t.disponivel FROM medicamento_monitor_hist t
          JOIN (SELECT fonte, MAX(capturado_em) mx FROM medicamento_monitor_hist WHERE ean = ? GROUP BY fonte) g
            ON g.fonte = t.fonte AND g.mx = t.capturado_em
-        WHERE t.ean = ?`, [m.ean, m.ean]);
+        WHERE t.ean = ? AND t.fonte IN (?)`, [m.ean, m.ean, ATIVAS]);
 
     // b) filtra estoque ANTES de calcular
     let ofertas = snaps.filter((s) => s.preco != null && Number(s.preco) > 0);
