@@ -6,6 +6,14 @@ import { config } from './config.js';
 
 let pool;
 
+// Depois de o MySQL reiniciar, o primeiro login (caching_sha2_password) precisa da chave
+// pública do servidor. Desde o mysql2 3.27 o driver recusa pedi-la sem TLS e NENHUMA consulta
+// passava (2026-12-28, após desligar o VPS). Dentro da própria máquina não há rede pelo meio,
+// por isso aceita-se; para qualquer outro host mantém-se a recusa.
+export function hostLocal(host) {
+  return ['127.0.0.1', 'localhost', '::1'].includes(String(host || '').toLowerCase());
+}
+
 export function getPool() {
   if (!pool) {
     pool = mysql.createPool({
@@ -17,6 +25,7 @@ export function getPool() {
       waitForConnections: true,
       connectionLimit: 5,
       charset: 'utf8mb4',
+      allowPublicKeyRetrieval: hostLocal(config.db.host),
       // DECIMAL como número (e não string) para as somas/comparações de preço.
       decimalNumbers: true,
       // Colunas DATE (data-CALENDÁRIO: dia, sem hora nem fuso — ex.: fatura.data_compra)
