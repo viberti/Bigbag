@@ -154,13 +154,27 @@ Vhost que serve `frontend/dist/` e faz proxy `/api` → `127.0.0.1:4200`. `Limit
 ## 10. Smoke test (testar antes de dar por feito)
 
 ```sh
-curl -s https://<dominio>/health   # → {"status":"ok",...}
+curl -s https://<dominio>/health   # → {"status":"ok",...} (não prova a BD: ver §12)
 systemctl status bigbag-backend    # active (running)
 ```
 
 ## 11. Revogar sudo temporário (🛑 — regra 5 do CLAUDE.md)
 
 No fim da instalação, remover `/etc/sudoers.d/90-bigbag-nopasswd` e **confirmar que ficou feito**.
+
+## 12. Desligar e voltar a ligar o servidor (ex.: pedido da netcup) (🛑)
+
+Feito em 2026-12-28. Afeta **todos** os projetos do servidor.
+
+1. **Antes:** cópia recente da BD, também fora do servidor (`/tmp/backup_bigbag.log`); nenhuma colheita, compilação ou publicação a correr; serviços `enabled` e contentores com política `unless-stopped`. Um contentor parado à mão (`docker stop`) **não** volta sozinho.
+2. **Desligar:** no painel do servidor (SCP), desligar normal (ACPI), esperar que apareça desligado e só então ligar. Nunca o corte forçado: a BD tem de fechar.
+3. **Depois:** `systemctl --failed` vazio, `docker ps` completo e uma rota que **leia a BD**, não só o `/health` (que responde 200 sem BD):
+
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' 'https://<dominio>/api/medicamento/buscar?q=dipirona'   # → 200
+```
+
+4. **Outros projetos:** um serviço que só tenta a BD ao arrancar pode ficar "ativo" sem trabalhar, se arrancou antes dela. Ver o log de cada um.
 
 ---
 
