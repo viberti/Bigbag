@@ -1,7 +1,7 @@
 // O NOME CURTO na lista. Puro: usado no servidor e nas apps.
 import { tipoCafe } from './detalheCompra.js';
 import { grupoGeral } from './gruposLista.js';
-import { FRUTAS_DE_GELEIA } from './nomesBr.js';
+import { FRUTAS_DE_GELEIA, comMemoria } from './nomesBr.js';
 
 // Parte PURA (testável): tira quantidades/tamanhos e normaliza MAIÚSCULAS de talão/etiqueta.
 const RE_TAMANHO = /\b\d+([.,]\d+)?\s*(x\s*\d+([.,]\d+)?\s*)?(kg|g|gr|grs|mg|ml|cl|dl|l|lt|lts|un|uni|unid|unidades|saquetas?|cápsulas?|capsulas?|doses?)\b\.?/gi;
@@ -133,7 +133,8 @@ function encurtar(nome) {
   const f = SOBRA.exec(b()); if (f && f.index) s = s.slice(0, f.index);
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
-export const nomeLista = (nome) => { const n = String(nome || '').normalize('NFC'); return encurtar(semDetalheNaLista(frescoGeral(limparFormaGeral(n) || n))); };
+// com memória: cada toque num quadro refaz os nomes de toda a tela (2027-01-01)
+export const nomeLista = comMemoria((nome) => { const n = nome.normalize('NFC'); return encurtar(semDetalheNaLista(frescoGeral(limparFormaGeral(n) || n))); });
 
 // O PEDIDO EM UMA OU DUAS PALAVRAS (dono, 2026-12-23: "se o nome tiver mais de uma palavra, simplifica se possível"; feito sobre tudo o que a
 // casa já comprou). Vale na lista e no talão, SÓ para mostrar: preço, busca e comparação usam o nome guardado, que se vê ao abrir o item.
@@ -223,7 +224,7 @@ const GAMA_LISTA = new Set(`natural naturais tradicional tradicionais inteiro in
   premium extra regular sortidos sortidas industrializado selecionado selecao finos`.split(/\s+/));
 // o iogurte grego de sempre é, em casa, "o Oikos" (dono, 2026-12-24); no talão fica "Iogurte Grego", porque às vezes é de outra marca
 const OIKOS = /^iogurte (?:grego|oikos)$/;
-export function nomeNaLista(nome) {
+export const nomeNaLista = comMemoria((nome) => {
   if (OIKOS.test(semAcento(nomeLista(nome)))) return 'Iogurte Oikos';
   const base = leiteCom(nomeLista(nome)), curto = pedidoNaLista(base); if (curto !== base) return curto;
   let s = base; const b = () => semAcento(s);
@@ -234,4 +235,4 @@ export function nomeNaLista(nome) {
   while (toks.length > 1 && !/^(sabao|sabonete|detergente|ovos?|leite)$/.test(semAcento(toks[0])) && semAcento(toks.at(-2)) !== 'ao' && GAMA_LISTA.has(semAcento(toks.at(-1)))) toks.pop();
   s = nomeLista(toks.join(' ')) || base;
   return pedidoNaLista(s.charAt(0).toUpperCase() + s.slice(1));
-}
+});

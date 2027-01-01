@@ -2,6 +2,7 @@
 // O nome decide: a palavra conhecida que vem PRIMEIRO ganha ("Iogurte de morango" é iogurte). As palavras FRACAS
 // (corte, embalagem) só contam se não houver outra ("Bife de Frango" é frango). Sem nenhuma → o desenho do corredor.
 // Vocabulário de juízo: rever quando a lista trouxer nomes novos (última revisão 2026-12-23, dono: Gustavo).
+import { comMemoria } from '../../../backend/src/normaliza/nomesBr.js';
 import { grupoDeNome, normAlfa } from '../../../backend/src/normaliza/categoria.js';
 
 const FORTES = [
@@ -97,10 +98,12 @@ function primeira(regras, n) {
   }
   return melhor?.k;
 }
-export function iconeDaLista(nome, grupo) {
+const icone = comMemoria((chave) => {
+  const [nome, grupo] = chave.split('\n');
   const n = normAlfa(nome).replace(/\s+/g, ' ').trim();
   return primeira(F, n) || primeira(W, n) || DO_GRUPO[grupo && grupo !== 'outros' ? grupo : grupoDeNome(nome)] || 'sacola';
-}
+});
+export const iconeDaLista = (nome, grupo) => icone(`${String(nome || '').replace(/\n/g, ' ')}\n${grupo || ''}`); // com memória: a tela pede-os a cada toque
 
 // Cor do quadro = seção do mercado (dono, 2026-12-22). Letras e desenho são brancos: contraste ≥ 4,5 (há teste).
 export const COR_SECAO = { frutas: '#3f7a3f', carne: '#b03636', peixe: '#1d6f8a', padaria: '#a3541f', lacticinios: '#3567b0', congelados: '#5a55b0',

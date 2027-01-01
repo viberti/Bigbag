@@ -5,18 +5,18 @@
 import { NOME_GERAL, grupoGeral, pedidoGeral, secaoGeral } from '../../../backend/src/normaliza/gruposLista.js';
 import { grupoNaLista, normAlfa } from '../../../backend/src/normaliza/categoria.js';
 import { nomeNaLista } from '../../../backend/src/normaliza/nomeLista.js';
-import { nomeBr } from '../../../backend/src/normaliza/nomesBr.js';
+import { comMemoria, nomeBr } from '../../../backend/src/normaliza/nomesBr.js';
 import { agruparSec } from '../listaFormato.js';
 export const MAX_HABITUAIS = 120; // quem decide é a frequência (ritmoCompra.js); isto é só um teto de segurança
 
 // A seção do quadro sai SÓ do nome: não muda quando o servidor responde, senão o quadro mudava de sítio depois do toque.
 // Nomes curtos que o vocabulário geral não conhece. Revisão: dono, 2026-12-23.
 const SECAO_DO_NOME = [['lacticinios', /\b(parmesao|parmigiano|grana padano|creme fraiche|achocolatado|kefir)\b/], ['higiene', /\b(fio dental|dentario|interdental)\b/], ['padaria', /\btacos?\b/]];
-export function secaoDoQuadro(nome) {
+export const secaoDoQuadro = comMemoria((nome) => {
   const g = grupoGeral(nome); if (g) return secaoGeral(g);
   const s = grupoNaLista(nome); if (s !== 'outros') return s;
   const n = normAlfa(nome); return SECAO_DO_NOME.find(([, re]) => re.test(n))?.[0] || s;
-}
+});
 
 // PARENTES (dono, 2026-12-24): dentro da seção, os produtos do mesmo tipo ficam seguidos (café, café em cápsulas, descafeinado; peito, lombinhos e
 // coxas de frango). A família mais comprada vem primeiro, e nela o mais comprado. Lê-se no nome curto em PT-BR; a primeira linha que casar decide,
@@ -36,10 +36,10 @@ const PARENTES = [
   ['cozinha', /^(sacos?|papel|filme)\b/], ['limpeza', /^(agua sanitaria|limpa|limpador|creme de limpeza|vinagre de limpeza|gel sanitario)\b/],
 ];
 const curto = (n) => nomeBr(nomeNaLista(n)).toLowerCase();
-export function parente(nome) {
+export const parente = comMemoria((nome) => {
   const n = normAlfa(curto(grupoGeral(nome) ? NOME_GERAL[grupoGeral(nome)] : nome));
   return PARENTES.find(([, re]) => re.test(n))?.[0] || n.split(' ')[0].replace(/s$/, '');
-}
+});
 
 // → { secoes: [{ s, itens }], produtos }. Uma coisa só (dono, 2026-12-24): já não há "deve estar acabando" à parte. Os MAIS_COMPRADOS levam
 // a estrela (`estrela`); as sugestões só dizem quantos se levam de cada vez (6 leites).

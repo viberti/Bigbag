@@ -42,7 +42,7 @@ idempotente). **Este documento é o `fichaEan` da CATEGORIA.**
   (o nó "massa"; o formato penne/pérola é **faceta de dose**, não nó).
 - **Lentes como projeções, não sistemas paralelos:** `grupo` (corredor), `seccao_lista`,
   `departamento` (food/non-food), `unidade_base` (€/kg·L·un) são **roll-ups** do nó. Isto
-  **subsume** o `grupo`/`tipoConsumidor`/`cat_exib` de hoje.
+  **subsume** o `grupo`/`tipoConsumidor` de hoje.
 - **Facetas ortogonais** (dieta/sabor/teor) ficam **ao lado** da árvore: a árvore diz
   **"o que é"**, as facetas dizem **"como é"**. (Reconcilia com o modelo facetado do
   `Taxonomia_Produto`: árvore para a âncora + facetas para os atributos — o que o §9 desse

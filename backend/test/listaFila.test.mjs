@@ -98,3 +98,11 @@ test('leitura pedida antes de juntar um produto: volta a ler e o produto não so
   antesDeResponder = () => F.juntar([{ nome: 'Pão' }]);
   assert.deepEqual((await F.lerLista()).itens.map((x) => x.nome), ['Ovos', 'Pão']);
 });
+
+test('"Terminei" e sair logo da tela: ao voltar, os produtos já comprados não reaparecem', async () => {
+  itens = [{ id: 51, nome: 'Arroz', quantidade: 1, estado: 'carrinho' }, { id: 52, nome: 'Sal', quantidade: 1, estado: 'ativo' }];
+  versao += 1;
+  await F.lerLista();
+  await F.mudar({ op: 'concluir' }); // sem nova leitura da lista a seguir
+  assert.deepEqual(F.listaGuardada().map((x) => x.nome), ['Sal']);
+});

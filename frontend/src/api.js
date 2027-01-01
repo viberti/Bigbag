@@ -17,10 +17,15 @@ export function cabecalhosAuth() {
   return auth ? { Authorization: `Basic ${auth}` } : {};
 }
 
+export const temSessao = () => Object.keys(cabecalhosAuth()).length > 0;
+
 export async function call(path, opts = {}) {
   const headers = { ...(opts.headers || {}), ...cabecalhosAuth() };
   const res = await fetch(path, { ...opts, headers });
-  if (res.status === 401) { clearToken(); clearAuth(); throw new Error('401'); } // token/credenciais inválidos
+  if (res.status === 401) { // token/credenciais inválidos (um pedido antigo que chega tarde não apaga a sessão de quem entrou entretanto)
+    if (headers.Authorization === cabecalhosAuth().Authorization) { clearToken(); clearAuth(); }
+    throw new Error('401');
+  }
   if (res.status === 403) throw new Error('403');                  // autenticado mas SEM acesso
   return res;
 }

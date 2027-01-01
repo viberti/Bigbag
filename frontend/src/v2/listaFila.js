@@ -50,6 +50,8 @@ async function esvaziarFila() {
       // pedido recusado (4xx) → descarta; 401 (sessão), rede e 5xx → mantém para depois
       if (!/\s4\d\d$/.test(e?.message || '')) return false;
     } finally { aEnviar = false; }
+    // "Terminei" e logo a seguir ler o talão: a lista fecha antes da leitura seguinte, e ao voltar apareciam os produtos já comprados
+    if (op.op === 'concluir') gravar(K_CACHE, aplicar(ler(K_CACHE), op));
     mudancas += 1;
     fila = fila.slice(1).map((x) => (x.id != null ? { ...x, id: resolverId(x.id, remap) } : x));
     gravar(K_FILA, fila);

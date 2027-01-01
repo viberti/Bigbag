@@ -96,6 +96,24 @@ export function marcaPlausivelNoNome(seq, partes) {
   return true;
 }
 
+// ÍNDICE pela 1.ª palavra da marca (2027-01-01): percorrer as dezenas de milhares de marcas a cada nome levava 5–30 ms e parava o
+// servidor vários segundos após cada arranque (promoções, sugestões). Uma marca só vale com TODAS as palavras no nome, logo basta
+// ver as que começam por uma palavra dele. `ordem` = posição no gazetteer: num empate ganha a que entrou primeiro, como na varredura.
+// O gazetteer só pode CRESCER depois de usado; outra mudança pede um Map novo.
+const _indices = new WeakMap(); // gazetteer → { tamanho, porPalavra }
+function indiceDe(gazetteer) {
+  let ix = _indices.get(gazetteer);
+  if (ix?.tamanho === gazetteer.size) return ix.porPalavra;
+  const porPalavra = new Map(); let ordem = 0;
+  for (const [k, display] of gazetteer) {
+    const partes = k.split(' '), m = { k, display, partes, ordem: ordem++ };
+    const l = porPalavra.get(partes[0]); if (l) l.push(m); else porPalavra.set(partes[0], [m]);
+  }
+  ix = { tamanho: gazetteer.size, porPalavra };
+  _indices.set(gazetteer, ix);
+  return porPalavra;
+}
+
 export function detetarMarca(descricao, gazetteer, idf = null) {
   const s = String(descricao || '');
   for (const [re, marca] of MARCADORES_CADEIA) {
@@ -104,8 +122,9 @@ export function detetarMarca(descricao, gazetteer, idf = null) {
   const seq = norm(s).split(' ').filter(Boolean);
   const toksDesc = new Set(seq);
   let melhor = null;
-  for (const [k, display] of gazetteer) {
-    const partes = k.split(' ');
+  const indice = indiceDe(gazetteer);
+  const candidatas = [...toksDesc].flatMap((w) => indice.get(w) || []).sort((a, b) => a.ordem - b.ordem);
+  for (const { k, display, partes } of candidatas) {
     if (!partes.every((p) => toksDesc.has(p))) continue;
     if (!marcaPlausivelNoNome(seq, partes)) continue;
     // distintividade: nenhuma parte pode ser palavra comum de produto
@@ -120,9 +139,8 @@ export function detetarMarca(descricao, gazetteer, idf = null) {
 }
 
 // Wrapper com BD (cacheado). Devolve { marca, origem } ou null.
-const _memoMarca = new Map(); // norm(descricao) → resultado (detetarMarca varre o
-// gazetteer INTEIRO por chamada; a lista/despensa chamam-na por item, nomes que
-// se repetem entre cargas/polls. Memo limitada por processo.)
+const _memoMarca = new Map(); // norm(descricao) → resultado: a lista/despensa chamam-na por item e
+// os nomes repetem-se entre cargas/polls. Memo limitada por processo.
 export async function marcaDeterministica(pool, descricao) {
   const k = norm(descricao);
   if (_memoMarca.has(k)) return _memoMarca.get(k);

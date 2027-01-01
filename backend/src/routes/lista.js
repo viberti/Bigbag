@@ -269,7 +269,7 @@ async function resolverComHistorico(pool, itens, mercado, opts) {
   await aplicarDadosEan(pool, itens, opts.so ? catalogoDoMercado(opts.so) : null); // preço-ref + marca da ficha (corre haja ou não SKU casado)
   mark('dadosEan');
   await aplicarSeccaoCatalogo(pool, itens, opts.pais); // nome desconhecido → o corredor onde as lojas arrumam esse tipo
-  await aplicarCatalogoLista(pool, itens); // voto do catálogo: cat_exib (folha p/ seção) + grupo-fallback
+  await aplicarCatalogoLista(pool, itens); // ainda em 'outros' → a seção pelo voto do catálogo
   mark('catalogo');
   await aplicarTamanhoPorNome(pool, itens); // peso em falta → match por nome no catálogo
   mark('tamanhoNome');
@@ -520,45 +520,29 @@ async function aplicarDadosEan(pool, itens, fontesPreco = null) { // fontesPreco
   }
 }
 
-// CLASSIFICAÇÃO POR CATÁLOGO na lista (2026-06-13). Para CADA item, o voto do
-// catálogo (linhas diretas por EAN; senão vizinhos por nome) dá:
-//  - cat_exib: a FOLHA do caminho ("Chá Preto", "Polpa Tomate") — REGRA DO DONO:
-//    a seção do usuário é a ÚLTIMA subcategoria, senão metade do catálogo cai
-//    em "Mercearia". Só com voto fiável e não-estrangeiro; sem voto, o cliente
-//    cai nos tipos à mão (massa/pão/…) e por fim no grupo.
-//  - grupo: fallback quando o nome deixou o item em 'outros'.
-// Cache por nome|ean: o catálogo muda devagar e o poll é de 3s.
+// CLASSIFICAÇÃO POR CATÁLOGO na lista: SÓ para quem o nome e a loja deixaram em 'outros', o voto do catálogo (linhas diretas por EAN;
+// senão vizinhos por nome) dá a seção. Até 2027-01-01 votava-se TODOS os itens para calcular também `cat_exib` (a folha do caminho),
+// que já nenhuma tela lia: depois de um arranque a lista e a despensa ficavam sempre à espera do catálogo inteiro na memória (~20 s).
+// Ainda espera quando sobra um nome em 'outros' sem código de barras.
+// Cache por nome|ean: o catálogo muda devagar e o poll é de 4 s.
 const _gvCache = new Map();
 async function aplicarCatalogoLista(pool, itens) {
   for (const it of itens) {
-    if (!it.nome) continue;
+    if (!it.nome || it.grupo_catalogo || (it.grupo && it.grupo !== 'outros')) continue;
     const k = `${norm(it.nome)}|${it.ean || ''}`;
     if (!_gvCache.has(k)) {
       if (_gvCache.size > 500) _gvCache.clear();
-      let v = null;
+      let grupo = null;
       try {
-        const r = await classificarPorCatalogo(pool, { nome: it.nome, ean: it.ean || null });
-        // item COM EAN só aceita o voto da via-EAN: se o código não está no
+        const r = await classificarPorCatalogo(pool, { nome: it.nome, ean: it.ean || null, soEan: !!it.ean });
+        // item COM EAN só aceita o voto da via-EAN (soEan): se o código não está no
         // catálogo, vizinhar pelo NOME trai a especificidade do EAN (caso real:
         // massa "Pérolas" Hacendado → vizinhos 'pérola' de Roupa).
-        if (r?.fiavel && !(it.ean && r.via === 'vizinhanca')) {
-          let folha = r.es ? null : r.folha;
-          // folha RASA = label de corredor ("Mercearia" do Continente raso): não
-          // acrescenta nada — é o caso que a regra quer evitar → fallback.
-          if (folha && /^(mercearia|frescos|bebidas|congelados|higiene|limpeza|alimentacao|laticinios|lacticinios|talho|peixaria|padaria|charcutaria|drogaria|outros)$/.test(norm(folha))) folha = null;
-          // voto via EAN cujo grupo sai 'outros' quando o NOME já classifica =
-          // provável COLISÃO de EAN no catálogo (caso real: massa "Pérolas" com
-          // path de Roupa) → não exibir a folha.
-          if (folha && r.grupo === 'outros' && it.grupo && it.grupo !== 'outros') folha = null;
-          v = { folha, grupo: r.grupo !== 'outros' ? r.grupo : null };
-        }
+        if (r?.fiavel && r.grupo !== 'outros') grupo = r.grupo;
       } catch { /* catálogo indisponível → segue sem voto */ }
-      _gvCache.set(k, v);
+      _gvCache.set(k, grupo);
     }
-    const v = _gvCache.get(k);
-    if (!v) continue;
-    if (v.folha) it.cat_exib = v.folha;
-    if ((!it.grupo || it.grupo === 'outros') && !it.grupo_catalogo && v.grupo) it.grupo = v.grupo;
+    if (_gvCache.get(k)) it.grupo = _gvCache.get(k);
   }
 }
 

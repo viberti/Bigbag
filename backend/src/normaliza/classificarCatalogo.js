@@ -99,7 +99,7 @@ export function votarCategoria(cands) {
 // ── orquestração ─────────────────────────────────────────────────────────────
 // Classifica por catálogo: EAN primeiro (linhas diretas), senão vizinhança por
 // nome. Devolve { via, folha, path, fonte, confianca, n, grupo, votos } ou null.
-export async function classificarPorCatalogo(pool, { nome = null, ean = null } = {}) {
+export async function classificarPorCatalogo(pool, { nome = null, ean = null, soEan = false } = {}) {
   let cands = [], via = null, nomesCatalogo = [];
   if (ean) {
     const [rows] = await pool.query(
@@ -107,7 +107,7 @@ export async function classificarPorCatalogo(pool, { nome = null, ean = null } =
        WHERE ean = ? AND COALESCE(NULLIF(categoria_path,''), NULLIF(categoria,'')) IS NOT NULL`, [ean]);
     if (rows.length) { cands = rows; via = 'ean'; nomesCatalogo = rows.map((r) => r.nome).filter(Boolean); }
   }
-  if (!cands.length && nome) {
+  if (!cands.length && nome && !soEan) {
     const viz = await vizinhosCatalogo(pool, nome, { k: 80, minScore: 0.5 });
     cands = viz.map((v) => ({ fonte: v.fonte, path: v.categoria_path }));
     via = 'vizinhanca';

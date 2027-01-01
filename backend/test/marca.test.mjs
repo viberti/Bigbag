@@ -69,3 +69,15 @@ test('marcas verdadeiras continuam reconhecidas', () => {
   assert.equal(detetarMarca('Azeitonas Pingo Doce', gazLixo)?.marca, 'Pingo Doce');
   assert.equal(detetarMarca('PASSATA AL BASILICO LA MOLISANA', gazLixo)?.marca, 'La Molisana');
 });
+
+test('índice por palavra dá o mesmo que percorrer todas as marcas, também nos empates', () => {
+  const empate = new Map([['bela vista', 'Bela Vista'], ['casa nova', 'Casa Nova'], ['nova casa', 'Nova Casa'], ['serramel', 'Serramel']]);
+  // mesmo nº de palavras e mesmo comprimento: ganha a que entrou primeiro no gazetteer, não a primeira no nome
+  assert.equal(detetarMarca('mel nova casa nova cru', empate).marca, 'Casa Nova');
+  assert.equal(detetarMarca('mel serramel bela vista', empate).marca, 'Bela Vista'); // mais palavras ganha
+  // marca acrescentada depois da 1.ª pergunta também conta
+  empate.set('quinta grande nova', 'Quinta Grande Nova');
+  assert.equal(detetarMarca('mel quinta grande nova', empate), null); // "grande" é palavra de produto
+  empate.set('apisland', 'Apisland');
+  assert.equal(detetarMarca('mel apisland', empate).marca, 'Apisland');
+});

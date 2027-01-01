@@ -14,7 +14,7 @@ import { createPortal } from 'react-dom';
 import { norm as normCat, singularizar, grupoDeNome, seccaoLista, chaveItemLista, grupoNaLista } from '../../../backend/src/normaliza/categoria.js';
 import { parseDia } from '../../../backend/src/normaliza/dia.js';
 import {
-  verificarSessao, setAuth, clearAuth,
+  verificarSessao, temSessao, setAuth, clearAuth,
   listarJobsNota, repetirLeitura, detalhesNota, confirmarNota, fotoNota, resumoGastos, gastosCategoria, listarDespensa, adicionarDespensa, removerDespensa, sugestoesDespensa, comparaveisDaCasa,
   listarHistoricoProduto, registarHistoricoProduto, infoProduto, analiseProduto,
   avaliacaoPersonalizada, alternativasProduto, compararProdutos, consultarProdutoNome, consultarProdutoEan,
@@ -35,6 +35,7 @@ import { limparMarca, nomeTalao, nomeItem, nomeCurto, nomesDaLista, formatoProdu
 import { setMoeda as setMoedaLista, agruparSec, fmtMedida, fmtTamanho, qtdTxt, precoLista, SEM_PRECO, promoPartes, cupomCurto, cupomQuando } from '../listaFormato.js';
 import { lerLista, lerMudancas, listaGuardada, mudar, juntar as juntarFila, novoTmp, repor, idAtual } from './listaFila.js';
 import { gruposParaMontar, secaoDoQuadro } from './montarLista.js';
+import { lerMontar, gravarMontar, esquecerMontar } from './montarGuardado.js';
 import { voar } from './voo.js';
 import { NOME_GERAL, grupoGeral, juntarGerais, geralSemPreco, pedidoGeral, secaoGeral } from '../../../backend/src/normaliza/gruposLista.js';
 import { useTelaAcesa } from './telaAcesa.js';
@@ -168,29 +169,36 @@ const lerSessao = () => { try { return JSON.parse(localStorage.getItem(K_SESSAO)
 const guardarSessao = (s) => { try { if (s) localStorage.setItem(K_SESSAO, JSON.stringify(s)); else localStorage.removeItem(K_SESSAO); } catch { /* privado */ } };
 
 export default function AppV2() {
-  const [sessao, setSessao] = useState(undefined);
+  // abre já com a última sessão conhecida (2027-01-01): com sinal fraco ou o servidor a arrancar ficava só "…", sem limite de tempo,
+  // com a lista guardada no telefone. O /api/me confirma em fundo e é ele que manda: 401 → login, 403 → sem acesso.
+  const [sessao, setSessao] = useState(() => {
+    const ultima = temSessao() ? lerSessao() : null;
+    if (!ultima?.user) return undefined;
+    setMoeda(ultima.user.moeda);
+    return ultima;
+  });
+  const [confirmada, setConfirmada] = useState(false); // o servidor já respondeu (ou não há como perguntar)
+  const entrar = (s) => { setMoeda(s?.user?.moeda); setConfirmada(true); setSessao(s); };
   useEffect(() => {
-    verificarSessao().then((s) => { setMoeda(s?.user?.moeda); setSessao(s); }).catch((e) => {
+    verificarSessao().then(entrar).catch((e) => {
       const m = String(e?.message);
-      if (m === '403') return setSessao({ semAcesso: true });
+      if (m === '403') { guardarSessao(null); return setSessao({ semAcesso: true }); }
       if (m === '401') { guardarSessao(null); return setSessao(null); }
       // sem rede/servidor em baixo ≠ sem sessão: abre com a última sessão conhecida (a lista e as
       // fichas guardadas funcionam offline); quem decide o acesso continua a ser o servidor
-      const ultima = lerSessao();
-      setMoeda(ultima?.user?.moeda);
-      setSessao(ultima);
+      entrar(lerSessao());
     });
   }, []);
   useEffect(() => { if (sessao?.user) guardarSessao(sessao); }, [sessao]);
   // sair: limpa o token (e o test-auth) e volta ao login.
-  const sair = () => { logoutLocal(); clearAuth(); guardarSessao(null); esquecerNotas(); setSessao(null); window.location.replace('/'); };
+  const sair = () => { logoutLocal(); clearAuth(); guardarSessao(null); esquecerNotas(); esquecerMontar(); setSessao(null); window.location.replace('/'); };
   if (sessao === undefined) return <div className="v2"><div className="v2-load">…</div></div>;
   if (sessao?.semAcesso) return <SemAcesso onSair={sair} />;
-  if (!sessao) return <LoginV2 onEntrar={setSessao} />;
+  if (!sessao) return <LoginV2 onEntrar={entrar} />;
   // nome legível: o `nome` das claims OIDC (given_name do Google); senão o local-part do email
   // capitalizado (nunca o email inteiro com @domínio).
   const nome = sessao.user?.nome || (sessao.user?.id || '').split('@')[0].replace(/^./, (c) => c.toUpperCase());
-  return <Shell nome={nome} onSair={sair} pais={sessao.user?.pais || 'PT'} />;
+  return <Shell nome={nome} onSair={sair} pais={sessao.user?.pais || 'PT'} confirmada={confirmada} />;
 }
 
 // Superfície PÚBLICA "BigBag Remédios" (rota /remedios) — utilidade pública, SEM
@@ -264,7 +272,11 @@ function MenuConta({ user, pais, onFechar, onSair }) {
   const [aMudar, setAMudar] = useState(null); const visao = useVisao();
   const mudar = async (p) => {
     if (p === pais || aMudar) return; setAMudar(p);
-    try { await definirPais(p); window.location.reload(); } catch { setAMudar(null); }
+    try {
+      const novo = await definirPais(p), s = lerSessao(); // o app reabre com a sessão guardada: já com a moeda nova
+      if (s?.user) guardarSessao({ ...s, user: { ...s.user, ...novo } });
+      window.location.reload();
+    } catch { setAMudar(null); }
   };
   return (
     <div className="conta-bg" onClick={onFechar}>
@@ -297,7 +309,7 @@ function MenuConta({ user, pais, onFechar, onSair }) {
 const TABS = new Set(['lista', 'notas', 'mais']);
 const MAX_CMP = 6; // produtos por comparação (Comparar e Histórico)
 const COM_REGUA = new Set([...TABS, 'comparar', 'ficha', 'historico']); // + o scanner em modo consulta
-function Shell({ nome, onSair, pais }) {
+function Shell({ nome, onSair, pais, confirmada }) {
   const [view, setView] = useState({ id: 'lista', p: {} });
   const [nav] = useState(() => { const n = criarNavegacao(window.history, { abas: TABS, mostrar: setView }); definirNavegacao(n); return n; });
   // CESTO DE COMPARAÇÃO (vive no Shell → persiste no vai-e-volta do scan). Limpa-se ao
@@ -335,10 +347,11 @@ function Shell({ nome, onSair, pais }) {
     const sp = new URLSearchParams(window.location.search);
     if (!sp.has('compartilhado')) return;
     const tipo = sp.get('compartilhado'); const link = sp.get('link');
+    if (tipo === 'receita' && !confirmada) return; // importa-se uma vez só: com a sessão vencida o link perdia-se no login (o talão fica guardado)
     window.history.replaceState(null, '', '/');
     if (tipo === 'receita' && link) { _linkPartilhado = link; go('receitas'); return; } // link de receita partilhado
     (async () => { const file = await lerTalaoPartilhado(); if (file) go('notas', { partilhado: file }); })();
-  }, [go]);
+  }, [go, confirmada]);
   // a régua aparece nas abas, na comparar, no histórico, na ficha e na CONSULTA por scan (não nos fluxos de
   // tarefa do scanner: identificar linha/adicionar à lista/comparar, que voltam).
   const consultaScan = view.id === 'scanner' && !view.p?.itemId && !view.p?.paraLista && !view.p?.paraComparar && !view.p?.paraDespensa;
@@ -787,12 +800,12 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
   const sugTimer = useRef(null);
   const mrRef = useRef(null); const streamRef = useRef(null);
   // MONTAR ("O que falta?"): o que a casa compra com frequência, em quadros por seção; `sugCad` só diz a quantidade
-  const [sugCad, setSugCad] = useState([]);         // [{nome, quantidade, urgencia, ...}]
-  const [habituais, setHabituais] = useState([]);   // [{produto, vezes}] na forma geral, os mais comprados primeiro
+  const [sugCad, setSugCad] = useState(() => lerMontar().sugestoes); // [{nome, quantidade, urgencia, ...}]
+  const [habituais, setHabituais] = useState(() => lerMontar().habituais); // [{produto, vezes}] na forma geral, os mais comprados primeiro
   const [montando, setMontando] = useState(false);
   useVoltarFecha(() => setMontando(false), montando);
   // A LISTA CRESCE EM CIMA (dono, 2026-12-23): o quadro tocado voa para a lista; com a lista fora da vista, para a faixa fixa no topo.
-  const [jaEstavam, setJaEstavam] = useState(() => new Set()); // na lista quando a tela abriu: não se repetem em baixo
+  const [jaEstavam, setJaEstavam] = useState(() => new Set((itens || []).map((x) => x.id))); // na lista quando a tela abriu: não se repetem em baixo
   const [faixa, setFaixa] = useState(false);
   const rolo = useRef(null), produtosRef = useRef(null), topoProdutos = useRef(null), tocouEm = useRef(0), voos = useRef([]);
   // NO MERCADO: começa sozinho no primeiro produto marcado neste telefone; sai-se com a seta, "Terminei" ou o voltar do celular
@@ -821,7 +834,12 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
   const carregar = useCallback(() => { const m = mercadoRef.current; return lerLista(m).then((d) => { if (m !== mercadoRef.current) return; setItens(d.itens); setSemRede(d.offline); return d; }); }, []);
   const escolherMercado = (loja) => { mercadoRef.current = loja; setMercado(loja); gravarMercado(loja); carregar(); };
   useEffect(() => {
-    carregar().then((d) => { if (d && !tocouEm.current) setJaEstavam(new Set(d.itens.map((x) => x.id))); });
+    const antes = new Set((itens || []).map((x) => x.id)); // a guardada neste telefone
+    carregar().then((d) => {
+      // a lista mudou entretanto: há quadros a entrar e a sair, e o dedo que já ia a caminho não pode apanhar o vizinho
+      if (d && (d.itens.length !== antes.size || d.itens.some((x) => !antes.has(x.id)))) surdoAte.current = Date.now() + DEPOIS_DE_ARRUMAR_MS;
+      if (d && !tocouEm.current) setJaEstavam(new Set(d.itens.map((x) => x.id)));
+    });
     const ver = async () => {
       if (document.visibilityState !== 'visible' || vendo.current) return;
       vendo.current = true;
@@ -836,10 +854,13 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
     window.addEventListener('online', carregar); document.addEventListener('visibilitychange', ver);
     return () => { clearInterval(h); window.removeEventListener('online', carregar); document.removeEventListener('visibilitychange', ver); };
   }, [carregar]);
-  // descoberta carrega ao abrir a tela; não bloqueia a lista
+  // descoberta carrega ao abrir a tela; não bloqueia a lista. Com quadros já à vista, a resposta só se guarda (montarGuardado.js)
+  const haQuadros = useRef(habituais.length > 0);
   const carregarDescoberta = useCallback(() => {
-    sugestoesLista().then((s) => setSugCad(s || [])).catch(() => {});
-    habituaisDaLista().then((h) => setHabituais(h || [])).catch(() => {});
+    const mostrar = !haQuadros.current;
+    sugestoesLista().then((s) => { gravarMontar({ sugestoes: s || [] }); setSugCad(s || []); }) // só dizem quantos se levam: não mexem nos lugares
+     .catch(() => {});
+    habituaisDaLista().then((h) => { gravarMontar({ habituais: h || [] }); if (mostrar) { setHabituais(h || []); haQuadros.current = !!h?.length; } }).catch(() => {});
   }, []);
   useEffect(() => { carregarDescoberta(); }, [carregarDescoberta]);
   useEffect(() => { // item recém-incluído chegou à lista → acha-o (por EAN ou nome), scroll + realce
@@ -988,7 +1009,7 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
   const enviarTexto = (e) => { e?.preventDefault(); juntarTexto(lerTexto(txt)); };
   // MONTAR: um toque põe, outro tira. Vai pela fila (guardada no telefone), por isso aguenta toques seguidos e falta de rede.
   function tocarQuadro(q, quadro) {
-    if (q.noCarrinho) return;
+    if (q.noCarrinho || Date.now() < surdoAte.current) return;
     tocouEm.current = Date.now(); topoProdutos.current = produtosRef.current?.offsetTop ?? null; // as letras podem ter chegado depois da última medida
     if (q.ativos.length) {
       const ids = new Set(q.ativos.map((x) => x.id));
@@ -1133,7 +1154,7 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
           </div>)
           : desfazer && <div className="lp-desfaz" role="status"><span>{desfazer.txt}</span><button onClick={voltarAtras}>{t('lista.desfazer')}</button></div>}
         {noMercado ? (
-          <div className="mpe"><button className="cbtn mj" onClick={() => { setDesfazer(null); setMontando(true); carregarDescoberta(); }}><Ico name="plus" size={21} stroke={2.8} /> {t('mercado.juntar')}</button>
+          <div className="mpe"><button className="cbtn mj" onClick={() => { const g = lerMontar().habituais; if (g.length) setHabituais(g); setDesfazer(null); setMontando(true); carregarDescoberta(); }}><Ico name="plus" size={21} stroke={2.8} /> {t('mercado.juntar')}</button>
             <button className="cbtn cbtn-leaf" onClick={() => setPainel('fim')}>{t('mercado.terminei')}</button></div>
         ) : (
           <form className="lp-barra" onSubmit={enviarTexto}>
