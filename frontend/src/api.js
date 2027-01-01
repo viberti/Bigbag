@@ -430,12 +430,9 @@ export async function listarHistoricoProduto(limite = 10) {
 }
 
 export async function analiseProduto({ itemId, ean, skuId, forcar }) {
-  const qs = new URLSearchParams();
-  if (itemId) qs.set('item_id', itemId);
-  else if (skuId) qs.set('sku_id', skuId);
-  if (ean) qs.set('ean', ean);
-  if (forcar) qs.set('forcar', '1');
-  const r = await call(`/api/produto/analise?${qs}`);
+  // o mesmo identificador dos outros pedidos da ficha: o servidor monta-a uma vez para todos
+  const qs = itemId ? `item_id=${itemId}` : skuId ? `sku_id=${skuId}` : `ean=${encodeURIComponent(ean)}`;
+  const r = await call(`/api/produto/analise?${qs}${forcar ? '&forcar=1' : ''}`);
   if (!r.ok) throw new Error(`analise ${r.status}`);
   return r.json(); // { analise, custo?, cacheada }
 }

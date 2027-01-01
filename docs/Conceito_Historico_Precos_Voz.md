@@ -270,6 +270,22 @@ e compara cada casa com a média das letras já vistas (`letrasLidl.json`, 77 le
   proporção > 2,3); para a IA continuam a ir com a altura de antes (`imagem.js`). Falta confirmar com o primeiro talão real no tamanho original.
 - **Tempo:** gravado em ~0,7 s. **IA grátis foi ponderada e não adotada** (limites diários, privacidade do NIF, erros de valores).
 
+### 4.14 Quanto custaria na loja (medido em 2027-01-01)
+
+Só interessa se o app for publicado; com um usuário o custo não conta. Preços e modelos desta data.
+
+| | US$ |
+|---|---|
+| Ler a foto de um talão | 0,006 |
+| Talão numa casa com histórico (leitura + nomes) | 0,005–0,010 |
+| Talão numa casa nova, todos os produtos por conhecer (estimativa: 10,6 linhas, sem lotes) | ~0,013 |
+| Talão em PDF, ou imagem do Lidl, lido por regras | ~0,001 |
+| Análises de produto e voz, por casa e mês | ~0,05 |
+
+Uma casa como esta (~28 talões por mês, 2026-07 a 12) fica em ~US$0,20–0,45 por mês. Amostra pequena (7 talões com os modelos atuais): refazer com `custo_chamada` antes de decidir um preço.
+
+**Falta para haver mais do que uma casa** (o trabalho grande, não a IA): separar os dados — só `fatura_job` tem usuário; lista, talões, despensa e perfil são comuns a todas as contas. Depois: custo e limite por casa (`custo_chamada` não diz de quem é), mais do que um talão a decidir ao mesmo tempo (`naVez` é uma fila única) e rever as licenças das fontes (a tabela FAO é só para uso não comercial).
+
 ## 5. Subsistema B — Consulta por nota de voz (o foco)
 
 ### 5.1 Fluxo (assíncrono, estilo WhatsApp)

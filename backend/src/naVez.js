@@ -12,3 +12,14 @@ export function naVez(fila, fn) {
     try { return await fn(); } finally { clearTimeout(t); livre(); }
   });
 }
+
+// O MESMO trabalho pedido várias vezes ao mesmo tempo faz-se uma vez só e todos recebem o resultado.
+// Nada fica guardado: assim que termina (ou falha), o pedido seguinte volta a fazê-lo.
+const aDecorrer = new Map();
+export function aMesmaVez(chave, fn) {
+  const ja = aDecorrer.get(chave);
+  if (ja) return ja;
+  const p = (async () => fn())().finally(() => { if (aDecorrer.get(chave) === p) aDecorrer.delete(chave); });
+  aDecorrer.set(chave, p);
+  return p;
+}

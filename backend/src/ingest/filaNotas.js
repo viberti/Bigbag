@@ -135,6 +135,19 @@ export async function processarJob(pool, jobId) {
   }
 }
 
+// Ao arrancar: quem estava a ler um talão ANTES deste arranque já morreu (só há um processo do servidor)
+// → envelhece-lhe o lease para a varredura o retomar já, em vez de 4–5 min depois. Quem espera pela IA
+// (`erro` preenchido) fica como está, e a tentativa interrompida conta: um talão que derrube o servidor
+// não pode repetir para sempre. Hora do arranque em ABSOLUTO: se a BD demorar a responder, não apanha um
+// talão que este processo já esteja a ler. O lease não passa a NULL: o fecho da 3.ª tentativa precisa dele.
+export async function libertarInterrompidos(pool, { arranque = Math.floor(Date.now() / 1000 - process.uptime()) } = {}) {
+  const [r] = await pool.query(
+    `UPDATE fatura_job SET lease_em = NOW() - INTERVAL ? MINUTE
+      WHERE estado = 'em_analise' AND erro IS NULL AND lease_em IS NOT NULL AND lease_em < FROM_UNIXTIME(?)`,
+    [LEASE_MIN + 1, arranque]);
+  return r.affectedRows;
+}
+
 // Varre jobs 'em_analise' PRESOS (sem lease ou com lease velho → reinício do worker) e
 // re-processa-os. Lote pequeno + baixa frequência (custo controlado; o VLM é CPU/€ partilhado).
 export async function varrerPendentes(pool, { lote = 2, presoMin = LEASE_MIN } = {}) {

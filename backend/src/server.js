@@ -191,9 +191,22 @@ import('./ingest/filaVetor.js').then(({ iniciarWorkerFila }) => {
 // Fila de NOTAS (talões assíncronos): o POST cria o job + dispara o processamento; esta
 // varredura é a REDE DE SEGURANÇA — re-apanha jobs 'em_analise' presos (reinício do serviço
 // a meio de uma leitura) ou que falharam e ainda têm retentativas. Gentil + unref.
-import('./ingest/filaNotas.js').then(({ varrerPendentes }) => {
-  const tick = () => varrerPendentes(getPool()).catch((e) => console.error('[fila-notas]', e.message));
-  setInterval(tick, 60000).unref();
+// A 1.ª volta (chamada quando o catálogo está pronto, abaixo) liberta primeiro os talões que o reinício
+// interrompeu; se a BD ainda não responder, fica para a volta seguinte.
+let varrerTaloes = async () => {};
+import('./ingest/filaNotas.js').then(({ varrerPendentes, libertarInterrompidos }) => {
+  let libertados = false;
+  varrerTaloes = async () => {
+    try {
+      if (!libertados) {
+        const n = await libertarInterrompidos(getPool());
+        libertados = true;
+        if (n) console.log(`[fila-notas] ${n} talão(ões) interrompido(s) pelo reinício: a retomar`);
+      }
+      await varrerPendentes(getPool());
+    } catch (e) { console.error('[fila-notas]', e.message); }
+  };
+  setInterval(() => varrerTaloes(), 60000).unref();
 }).catch((e) => console.error('[fila-notas] não arrancou:', e.message));
 
 // Linhas de talão que ficaram sem produto (IA indisponível na altura): nova tentativa a cada 12 h.
@@ -214,6 +227,7 @@ setTimeout(async () => {
     const n = await aquecerCatalogo(getPool());
     await carregarGazetteer(getPool());
     console.log(`[catalogo] em memória: ${n} linhas em ${Date.now() - t} ms`);
+    varrerTaloes(); // só agora: retomar um talão precisa do catálogo, e carregá-lo duas vezes não cabe na memória
     // promoções do que a casa já comprou (ícone na página inicial): o 1.º cálculo leva ~15 s
     const [{ promocoesCompradas }, { formaGeral }] = await Promise.all([import('./normaliza/promocoesLista.js'), import('./nomeGeral.js')]);
     console.log(`[promocoes] da casa: ${(await promocoesCompradas(getPool(), formaGeral)).length}`);

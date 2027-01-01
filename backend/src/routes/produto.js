@@ -40,6 +40,7 @@ import { matchImagemB64, vetorizarImagemB64, cosseno } from '../normaliza/matchI
 import { mestrePorEan } from '../normaliza/mestreEan.js';
 import { gerarThumbCatalogo } from '../ingest/thumbCatalogo.js';
 import { nutricaoContinenteLive } from '../ingest/nutricaoContinente.js';
+import { aMesmaVez } from '../naVez.js';
 import { tipoProduto, decidirTipo } from '../normaliza/tipoProduto.js';
 import { familiaDe, familiaPorNome, familiasQueCasam, FAMILIAS, classeNutriScore, acucarAssumivelZero } from '../normaliza/familia.js';
 import { nutriScore } from '../normaliza/nutriscore.js';
@@ -225,7 +226,15 @@ async function confirmarGemeoPorImagem(pool, { ean, itemId, imagemUrl }) {
 
 // Consolida TUDO o que sabemos de um produto (por item da nota OU por EAN):
 // funde as várias linhas de produto_ean (vlm/off) e lista as fotos guardadas.
-export async function consolidarProduto({ itemId, eanQ, skuId: skuParam, pais }) {
+// Abrir uma ficha faz 4 pedidos ao mesmo tempo (ficha, análise, parecer, alternativas) e todos precisam
+// dela: montava-se 4×, e numa ficha sem nutrição ia-se 4× ao site do Continente. O resultado é PARTILHADO:
+// quem o recebe não o pode alterar.
+export function consolidarProduto({ itemId, eanQ, skuId, pais }) {
+  return aMesmaVez(`ficha:${JSON.stringify([itemId || null, eanQ || null, skuId || null, pais || null])}`,
+    () => montarFicha({ itemId, eanQ, skuId, pais }));
+}
+
+async function montarFicha({ itemId, eanQ, skuId: skuParam, pais }) {
   // PAÍS do utilizador (camada preço+locale): decide moeda + que fontes de catálogo dão
   // o preço/nome locais. PT → €/lojas PT; BR → R$/lojas VTEX. A IDENTIDADE (EAN) é igual.
   const cfgPais = paisCfg(pais);
@@ -1600,7 +1609,7 @@ produtoRouter.get('/analise', requireAuth, async (req, res) => {
     const forcar = String(req.query.forcar || '') === '1';
     if (!itemId && !eanQ && !skuId) return res.status(400).json({ erro: 'item_id, sku_id ou ean em falta' });
 
-    const info = await consolidarProduto({ itemId, eanQ, skuId });
+    const info = await consolidarProduto({ itemId, eanQ, skuId, pais: req.user?.pais });
     if (!info.existe) return res.status(404).json({ erro: 'Produto sem dados para analisar' });
     const ean = info.ean || null;
     // chave de cache: EAN (embalados) ou sku:<id> (frescos genéricos)
@@ -1659,7 +1668,7 @@ produtoRouter.get('/personalizado', requireAuth, async (req, res) => {
     const demografia = parseJsonCol(p.saude_estado)?.demografia;
     if (demografia) resumo.demografia = demografia;
 
-    const info = await consolidarProduto({ itemId, eanQ, skuId });
+    const info = await consolidarProduto({ itemId, eanQ, skuId, pais: req.user?.pais });
     const produto = {
       nome: info.off?.nome || info.vlm?.nome || info.generico?.alimento || info.nome || null,
       categoria: info.off?.categoria || info.vlm?.categoria || info.generico?.categoria || null,

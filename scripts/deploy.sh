@@ -6,6 +6,8 @@
 # Uso, a partir da raiz do repo, DEPOIS de commit+push (mensagens são manuais):
 #   bash scripts/deploy.sh        # só backend: envia + restart + health check
 #   bash scripts/deploy.sh -f     # também rebuild do frontend no servidor
+# O servidor só reinicia se mudou alguma coisa em backend/ (fora os testes). Para obrigar (ex.: mudou o
+# .env): REINICIAR=1 bash scripts/deploy.sh
 # O que faz: (1) node --check aos .js do backend alterados (apanha syntax errors ANTES
 # de derrubar o serviço); (2) testes puros (GATE, inclui o golden da classificação);
 # (3) confirma que não há commits por enviar; (4) tag da versão; (5) no servidor:

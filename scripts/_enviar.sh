@@ -18,24 +18,41 @@ PROTEGIDOS=(
   "--exclude='/Notas pessoais'"
 )
 
-# enviar <ref> <com frontend: 0|1>
+# Impressão digital de tudo o que o servidor pode carregar: a pasta backend/ inteira menos os testes (o
+# código também lê JSON de backend/data e backend/scripts). O servidor guarda a da versão que está A CORRER,
+# em $NO_AR: igual → só mudaram telas ou documentos e reiniciar (uns 20 s a aquecer) não serve para nada.
+NO_AR="$(dirname "$DEST")/.bigbag-no-ar"
+impressao() {
+  local l; l="$(git ls-tree "$1:backend" | awk -F'\t' '$2 != "test"')"
+  # lista sem src/ = a conta falhou; nunca devolver uma marca "igual" por engano (deixava de reiniciar)
+  [[ "$l" == *$'\tsrc'* ]] || return 1
+  printf '%s' "$l" | git hash-object --stdin
+}
+
+# enviar <ref> <com frontend: 0|1>     REINICIAR=1 → reinicia sempre (ex.: mudou o .env)
 enviar() {
-  local ref="$1" front="$2" curto; curto="$(git rev-parse --short "$1^{commit}")"
+  local ref="$1" front="$2" curto marca; curto="$(git rev-parse --short "$1^{commit}")"; marca="$(impressao "$1" || true)"
+  [[ "$marca" =~ ^[0-9a-f]{40}$ ]] || { echo "ERRO: não consegui calcular a impressão do backend." >&2; exit 1; }
   echo "a enviar $ref ($curto) para $HOST:$DEST …"
   ssh "$HOST" "sudo -u dev rm -rf $STAGE && sudo -u dev mkdir -p $STAGE"
   git archive --format=tar "$ref" | ssh "$HOST" "sudo -u dev tar -x -C $STAGE"
   ssh "$HOST" "set -e
+    # a marca sai ANTES de mexer nos ficheiros e só volta com o /health OK: um envio que falhe a meio
+    # obriga sempre o seguinte a reiniciar
+    reiniciar=1
+    if [ '${REINICIAR:-0}' != '1' ] && [ \"\$(cat $NO_AR 2>/dev/null)\" = '$marca' ] && systemctl is-active -q bigbag-backend; then reiniciar=0; fi
+    if [ \$reiniciar -eq 1 ]; then rm -f $NO_AR; fi
     sudo -u dev rsync -a --delete ${PROTEGIDOS[*]} $STAGE/ $DEST/
     sudo -u dev rm -rf $STAGE
-    sudo -u dev npm --prefix $DEST/backend install --no-audit --no-fund -s
+    if [ \$reiniciar -eq 1 ]; then sudo -u dev npm --prefix $DEST/backend install --no-audit --no-fund -s; fi
     if [ $front -eq 1 ]; then
       sudo -u dev npm --prefix $DEST/frontend install --no-audit --no-fund -s
       (cd $DEST/frontend && sudo -u dev npm run build -s >/dev/null && echo 'frontend BUILT')
     fi
-    sudo systemctl restart bigbag-backend
+    if [ \$reiniciar -eq 1 ]; then sudo systemctl restart bigbag-backend; else echo 'backend igual ao que está no ar — NÃO reiniciado'; fi
     for i in 1 2 3 4 5 6; do sleep 2
       h=\$(curl -s -o /dev/null -w '%{http_code}' http://localhost:4200/health)
-      if [ \"\$h\" = '200' ]; then echo 'health OK — servidor em $ref ($curto)'; exit 0; fi
+      if [ \"\$h\" = '200' ]; then echo '$marca' > $NO_AR; echo 'health OK — servidor em $ref ($curto)'; exit 0; fi
     done
     echo 'ERRO: /health não respondeu 200 — ver journalctl -u bigbag-backend' >&2; exit 1"
 }
