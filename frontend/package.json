@@ -1,6 +1,6 @@
 {
   "name": "bigbag-frontend",
-  "version": "0.0.190.140",
+  "version": "0.0.190.141",
   "private": true,
   "type": "module",
   "scripts": {
