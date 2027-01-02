@@ -258,6 +258,8 @@ granularidade certa da exibição é a do caso de uso** (a família), mas o sist
 Cada degrau só roda se o anterior não resolver. **Determinístico primeiro; o LLM
 entra só onde texto livre exige interpretação — e com resultado cacheado.**
 
+> **Substituído em 2027-01-02:** as sugestões já não saem do catálogo ("Olho", "Olá" eram a primeira palavra de livros e marcas), mas do que a casa escreve e compra, mais uma tabela de produtos. Ver `Schema §2b`. O texto abaixo fica como história.
+
 **E quando o utilizador ESCREVE na lista? (autocomplete, 2026-06-15)** A cascata
 acima casa uma linha de talão / pergunta a um SKU. Mas "pôr na lista" é outro caso:
 o utilizador digita e quer **sugestões à medida que escreve**. Aqui a busca por

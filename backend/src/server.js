@@ -228,6 +228,7 @@ setTimeout(async () => {
     await carregarGazetteer(getPool());
     console.log(`[catalogo] em memória: ${n} linhas em ${Date.now() - t} ms`);
     varrerTaloes(); // só agora: retomar um talão precisa do catálogo, e carregá-lo duas vezes não cabe na memória
+    await import('./sugestoesCasa.js').then((m) => m.produtosParaSugerir(getPool())); // senão a 1.ª busca na lista esperava ~5 s
     // promoções do que a casa já comprou (ícone na página inicial): o 1.º cálculo leva ~15 s
     const [{ promocoesCompradas }, { formaGeral }] = await Promise.all([import('./normaliza/promocoesLista.js'), import('./nomeGeral.js')]);
     console.log(`[promocoes] da casa: ${(await promocoesCompradas(getPool(), formaGeral)).length}`);

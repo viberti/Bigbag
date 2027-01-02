@@ -538,7 +538,7 @@ function Lista({ sessao, onSair }) {
             {ac.map((s) => (
               <li key={`${s.nome}|${s.ean || ''}`}>
                 <button onMouseDown={(e) => e.preventDefault()} onClick={() => escolher(s.nome, 1, s.ean || null)}>
-                  <span className={s.generico ? 'gen' : ''}>{s.nome}</span>
+                  <span className={s.generico ? 'gen' : ''}>{s.mostrar || s.nome}</span>
                   {(s.marca || s.tamanho) && <small>{[s.marca && limparMarca(s.marca), fmtTamanho(s.tamanho)].filter(Boolean).join(' · ')}</small>}
                 </button>
               </li>

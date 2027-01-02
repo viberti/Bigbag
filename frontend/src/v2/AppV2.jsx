@@ -1147,7 +1147,7 @@ function Lista({ go, destaque, destaqueNome, onTalao }) {
           <div className="acdrop" onMouseDown={(e) => e.preventDefault()}>
             {sug.map((s, i) => (
               <button type="button" className={`acitem ${s.generico ? 'gen' : ''}`} key={`${s.nome}-${s.ean || i}`} onClick={() => escolherSug(s)}>
-                <span className="acnome">{nomeTalao(s.nome)}</span>
+                <span className="acnome">{s.mostrar || nomeTalao(s.nome)}</span>
                 {(s.marca || s.tamanho) && <span className="acsub">{[s.marca && limparMarca(s.marca), fmtTamanho(s.tamanho)].filter(Boolean).join(' · ')}</span>}
               </button>
             ))}

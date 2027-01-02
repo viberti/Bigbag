@@ -158,7 +158,7 @@ test('lista para um mercado: só com so=1, e nada vem de outra loja', async () =
     assert.ok(ir.dados.ativas.includes('Continente'));
   }
   const ac = await api('/api/produto/autocomplete?modo=lista&q=abobri');
-  assert.ok(ac.dados.sugestoes.some((x) => /curgete/i.test(x.nome)));
+  assert.equal(ac.dados.sugestoes[0]?.mostrar, 'Abobrinha');
 });
 
 test('mudar o nome ou desfazer não deixa o mesmo item duas vezes, e o reenvio não soma outra vez', async () => {

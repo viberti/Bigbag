@@ -6,13 +6,10 @@
 // Passa tudo por resolverItensLista (o MESMO do GET /api/lista) e pelas funções de
 // apresentação da app (listaFormato.js / produtoDisplay.js). Saída: TSV legível.
 // Uso: sudo -u dev node --env-file=.env scripts/simular_lista.mjs [--json] > /tmp/sim.tsv
-import { juntarSugestoes } from '../src/sugestoesCasa.js';
-import { semDetalheNaLista } from '../src/nomeGeral.js';
+import { sugestoesLista } from '../src/sugestoesCasa.js';
 import { getPool, closePool } from '../src/db.js';
 import { resolverItensLista, generalizar } from '../src/routes/lista.js';
 import { produtos_habituais } from '../src/queries.js';
-import { paraTalao } from '../src/normaliza/nomesBr.js';
-import { normAlfa, singularizar } from '../src/normaliza/categoria.js';
 import { secDe, fmtTamanho, precoLista, qtdTxt } from '../../frontend/src/listaFormato.js';
 import { limparMarca, nomeTalao } from '../../frontend/src/produtoDisplay.js';
 
@@ -35,28 +32,12 @@ const entradas = [];
 const hab = await generalizar(pool, await produtos_habituais(pool, { min_idas: 2 }), 'produto'); // mais largo do que /api/lista/habituais (que só traz o frequente)
 for (const h of hab.slice(0, 40)) entradas.push({ fonte: 'hab', digitado: h.produto, nome: h.produto });
 
-// autocomplete: a mesma query da rota (sem HTTP)
-async function autocomplete(q) {
-  const limpa = (t) => t.replace(/[^a-z0-9áàâãéêíóôõúüç]/gi, '');
-  const toks = paraTalao(q).toLowerCase().split(/\s+/).map(limpa).filter(Boolean).slice(0, 6);
-  if (!toks.length) return [];
-  // última palavra: PREFIXO como escrita OU a forma SINGULAR como palavra inteira ('cereais' → +(cereais* cereal)
-  // apanha o genérico 'Cereal'; inteira e não prefixo p/ 'maçãs'→'maca' não trazer 'macarrão')
-  const singular = (t) => singularizar(normAlfa(t));
-  const bool = toks.map((t, i) => (i < toks.length - 1 ? `+${t}` : (singular(t) && singular(t) !== normAlfa(t) ? `+(${t}* ${singular(t)})` : `+${t}*`))).join(' ');
-  const last = toks[toks.length - 1];
-  const [rows] = await pool.query(
-    `SELECT generico, nome, marca, tamanho, ean,
-            ( (nome REGEXP ?)*100 + (LOWER(nome) LIKE CONCAT(?, '%'))*40 + generico*1000 + (product_type='food')*30 + LEAST(popularidade, 50) + (LOWER(nome) = ? OR LOWER(nome) = ?)*300 - LEAST(CHAR_LENGTH(nome), 60) ) AS score
-       FROM produto_busca WHERE MATCH(nome, marca) AGAINST(? IN BOOLEAN MODE) AND (generico = 1 OR popularidade > 0)
-      ORDER BY score DESC, MATCH(nome, marca) AGAINST(? IN BOOLEAN MODE) DESC LIMIT 8`,
-    [`\\b${last}\\b`, last, q.toLowerCase().trim(), normAlfa(q).split(' ').map(singularizar).join(' '), bool, bool]);
-  return juntarSugestoes([], rows.map((r) => (r.generico ? { ...r, nome: semDetalheNaLista(r.nome) } : r)));
-}
+// as mesmas sugestões da rota
+const autocomplete = (q) => sugestoesLista(pool, q);
 for (const q of ESCRITOS) {
   entradas.push({ fonte: 'esc', digitado: q, nome: q.charAt(0).toUpperCase() + q.slice(1) });
   const ac = await autocomplete(q);
-  if (ac[0]) entradas.push({ fonte: 'ac1', digitado: q, nome: ac[0].nome, ean: ac[0].ean || null, ac: ac.slice(0, 4).map((x) => (x.generico ? '*' : '') + x.nome).join(' | ') });
+  if (ac[0]) entradas.push({ fonte: 'ac1', digitado: q, nome: ac[0].nome, ean: ac[0].ean || null, ac: ac.slice(0, 4).map((x) => (x.casa ? '*' : '') + x.mostrar).join(' | ') });
 }
 
 const itens = entradas.map((e, i) => ({ id: -(i + 1), nome: e.nome, ean: e.ean || null, quantidade: 1, estado: 'ativo', categoria: null }));

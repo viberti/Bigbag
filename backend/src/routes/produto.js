@@ -1,8 +1,7 @@
 // Identificar/enriquecer um produto: o utilizador envia FOTOS dos rótulos + (op.)
 // o EAN. Corre o VLM sobre as fotos E consulta o OFF pelo EAN, guarda e devolve
 // AMBOS — em ambiente de teste, para ver o que se obtém de cada fonte.
-import { formaLista, semDetalheNaLista } from '../nomeGeral.js';
-import { juntarSugestoes } from '../sugestoesCasa.js';
+import { sugestoesLista } from '../sugestoesCasa.js';
 import { Router } from 'express';
 import multer from 'multer';
 import { writeFile, mkdir, readFile } from 'node:fs/promises';
@@ -15,8 +14,7 @@ import { POR_IDENTIFICAR_SQL } from '../criterios.js';
 import { extrairProdutoFotos, arbitrarMarcaNome, consultarOFF, consultarCatalogo, analisarProduto, caracterizarProdutoNome, eanValido, lerEanDeFoto, analisarFotoProduto, buscarOffPorNome, garantirGenericoSku } from '../ingest/produto.js';
 import { atualizarConteudoFicha } from '../normaliza/conteudo.js';
 import { comManual, ehManual } from '../normaliza/fichaManual.js';
-import { grupoDe, grupoDeNome, grupoDeTexto, marcaEhTipo, tokenCasa, tokenCanon, singularizar, norm as normN, normAlfa, tipoConsumidor, cabecaNome } from '../normaliza/categoria.js';
-import { paraTalao, comecoNoTalao } from '../normaliza/nomesBr.js';
+import { grupoDe, grupoDeNome, grupoDeTexto, marcaEhTipo, tokenCasa, tokenCanon, norm as normN, normAlfa, tipoConsumidor, cabecaNome } from '../normaliza/categoria.js';
 import { facetasDe } from '../normaliza/facetas.js';
 import { fundirFichaEan, formatarMedida, juntarLeitura } from '../normaliza/fichaEan.js';
 import { acharPorNomeMarca, acharGemeo, nomeCondizGemeo } from '../normaliza/resolverPorNome.js';
@@ -1133,79 +1131,15 @@ produtoRouter.get('/consultar', requireAuth, async (req, res) => {
   }
 });
 
-// AUTOCOMPLETE da busca de produto (lista + nutrição), sobre produto_busca (índice
-// FULLTEXT, ~dezenas de milhares PT). Ranking que mata os "esquisitos" do prefixo:
-//  palavra-exata (+100) > começa-com (+40) > prefixo-no-meio (~0); GENÉRICO no topo
-//  (+1000); na lista, ALIMENTO primeiro (+30); popularidade da casa desempata.
-//  Último token = prefixo (em digitação), anteriores = palavra exata.
+// SUGESTÕES ao escrever na lista (sugestoesCasa.js): o que a casa escreve e compra, mais os produtos comuns de mercado.
 produtoRouter.get('/autocomplete', requireAuth, async (req, res) => {
   try {
-    const q = String(req.query.q || '').toLowerCase().trim();
-    const modo = req.query.modo === 'nutricao' ? 'nutricao' : 'lista';
-    if (q.length < 2) return res.json({ sugestoes: [] });
-    // o que se escreve em PT-BR ("abobri", "creme de l") procura-se também como vem nos talões ("curgete", "natas")
-    const pt = paraTalao(q);
-    const formas = [...new Set([q, ...(pt !== q ? [pt] : comecoNoTalao(q).slice(0, 2))])];
-    const partes = await Promise.all(formas.map((f) => sugestoesDe(f, modo)));
-    const catalogo = partes.flatMap((p) => p.catalogo).sort((a, b) => b.score - a.score).slice(0, 8).map(({ score, ...r }) => r);
-    if (modo !== 'lista') return res.json({ sugestoes: catalogo });
-    res.json({ sugestoes: juntarSugestoes(partes.flatMap((p) => p.casa), catalogo.map((s) => (s.generico ? { ...s, nome: semDetalheNaLista(s.nome) } : s))) });
+    res.json({ sugestoes: await sugestoesLista(getPool(), String(req.query.q || '').slice(0, 80)) });
   } catch (e) {
     console.error('[produto/autocomplete] erro:', e.message);
     res.json({ sugestoes: [] });
   }
 });
-async function sugestoesDe(q, modo) {
-    const limpa = (t) => t.replace(/[^a-z0-9áàâãéêíóôõúüç]/gi, '');
-    const toks = q.split(/\s+/).map(limpa).filter((t) => t.length >= 1).slice(0, 6);
-    if (!toks.length) return { casa: [], catalogo: [] };
-    // última palavra: PREFIXO como escrita OU a forma SINGULAR como palavra inteira ('cereais' → +(cereais* cereal)
-  // apanha o genérico 'Cereal'; inteira e não prefixo p/ 'maçãs'→'maca' não trazer 'macarrão')
-  const singular = (t) => singularizar(normAlfa(t));
-  const bool = toks.map((t, i) => (i < toks.length - 1 ? `+${t}` : (singular(t) && singular(t) !== normAlfa(t) ? `+(${t}* ${singular(t)})` : `+${t}*`))).join(' ');
-    const last = toks[toks.length - 1];
-    const wb = `\\b${last}\\b`; // palavra inteira (REGEXP, word boundary)
-    const food = modo === 'lista' ? "+ (product_type='food')*30" : '';
-    // Só GENÉRICOS + ESPECÍFICOS que a casa já comprou/listou (popularidade>0). Sem isto, o
-    // autocomplete despejava ~milhares de específicos do catálogo que a casa nunca teve
-    // (decisão do dono 2026-06-17). `popularidade` dos específicos = histórico da casa
-    // (lista + compras + EANs identificados; ver construir_produto_busca.mjs).
-    const [rows] = await getPool().query(
-      `SELECT generico, nome, marca, tamanho, ean, tem_nutricao,
-              ( (nome REGEXP ?)*100 + (LOWER(nome) LIKE CONCAT(?, '%'))*40
-                + generico*1000 ${food} + LEAST(popularidade, 50)
-                + (LOWER(nome) = ? OR LOWER(nome) = ?)*300 - LEAST(CHAR_LENGTH(nome), 60) ) AS score
-         FROM produto_busca
-        WHERE MATCH(nome, marca) AGAINST(? IN BOOLEAN MODE)
-          AND (generico = 1 OR popularidade > 0)
-        ORDER BY score DESC, MATCH(nome, marca) AGAINST(? IN BOOLEAN MODE) DESC
-        LIMIT 8`,
-      [wb, last, q, normAlfa(q).split(' ').map(singularizar).join(' '), bool, bool]); // plural escrito casa o genérico singular ('cereais' → 'Cereal')
-    const catalogo = rows.map((r) => ({
-      generico: !!r.generico, nome: r.nome, marca: r.marca || null,
-      tamanho: r.tamanho || null, ean: r.ean || null, tem_nutricao: !!r.tem_nutricao, score: Number(r.score),
-    }));
-    if (modo !== 'lista') return { casa: [], catalogo };
-    // NOMES QUE A CASA JÁ ESCREVEU (ao vivo, das duas listas): cada palavra escrita tem de começar
-    // uma palavra do nome; ordena por em quantos DIAS foi listado e quão recente. A grafia mostrada
-    // é a mais recente. (O produto_busca só os tinha com ≤2 palavras e só após rebuild manual.)
-    const conds = toks.map(() => "(li.nome LIKE CONCAT(?, '%') OR li.nome LIKE CONCAT('% ', ?, '%'))").join(' AND ');
-    const [casa] = await getPool().query(
-      `SELECT SUBSTRING_INDEX(GROUP_CONCAT(li.nome ORDER BY li.criado_em DESC SEPARATOR '
-'), '
-', 1) AS nome,
-              COUNT(DISTINCT DATE(li.criado_em)) AS dias, MAX(li.criado_em) AS ultima,
-              MIN(li.ean IS NOT NULL) AS so_scan
-         FROM lista_item li WHERE ${conds}
-        GROUP BY LOWER(li.nome) ORDER BY dias DESC, ultima DESC LIMIT 6`,
-      toks.flatMap((t) => [t, t]));
-    // forma GERAL (dono) SÓ para o que entrou por CÓDIGO DE BARRAS (traz o nome completo do produto:
-    // "Leite UHT Meio Gordo Continente", "24 OVOS Frescos" → "Leite UHT Meio Gordo", "Ovos Frescos").
-    // O que a casa ESCREVEU fica exatamente como escreveu ("Pao shape" não pode virar "Pão").
-    const casaGeral = [];
-    for (const c of casa) casaGeral.push(Number(c.so_scan) ? { ...c, nome: await formaLista(getPool(), c.nome) } : c);
-    return { casa: casaGeral, catalogo };
-}
 
 // normN = norm de normaliza/categoria.js (unificação 2026-06-13)
 // Procura um produto JÁ CONHECIDO (SKU com ficha/nutrição) pelo nome, por TOKENS
