@@ -631,3 +631,5 @@ barras e preço em todos os produtos. Corre a cada talão novo (`ligarCatalogoFa
 - **Riscar** (`reconciliarLista.js`): casa quando os dois nomes se mostram iguais na lista; fresco e seco, e secções diferentes, não casam ("Figo" ≠ "Figo Seco", "Água" ≠ "Água Micelar").
 - **Preço** (`skusDoNome`): "de", "em" e "para" não contam; um produto tem duas cabeças ("Queijo Mozzarella" é queijo e é mussarela); palavra solta no meio do nome só vale na mesma secção.
 - **Ficha por foto** (`juntarLeitura`): a leitura nova junta-se à guardada campo a campo; uma falhada, ou só da frente do pacote, não apaga a tabela nutricional.
+
+**Produto de bicho só para pedido de bicho (2027-01-02):** `mesmoPedido` (`detalheCompra.js`) exige que pedido e produto sejam os dois de animal ou nenhum (`ehPet`, `categoria.js`). Antes "Biscoito" na lista achava o petisco do cachorro, com o preço dele; agora "biscoito" é o mesmo que "bolacha" (`SO_PROCURA`, `nomesBr.js`), no preço e no que o talão risca.

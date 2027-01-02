@@ -3,6 +3,7 @@
 // folhas do papel e a % de cacau, porque cada um tem o seu preço. Por isso são produtos SEPARADOS
 // (sku_normalizado), e a lista junta-os de volta (formaLista, em nomeGeral.js).
 // Tabelas de juízo humano. Revisão: dono, 2026-12-20.
+import { ehPet } from './categoria.js';
 const base = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9%]+/g, ' ').trim();
 
 const OVO = /^(?:e )?ovos?m?\b/;
@@ -92,4 +93,5 @@ const ACUCAR = /^acucar\b/; // "iogurte sem açúcar" não é açúcar
 const LEITE_OUTRO = /^leites? (?:de (?!vaca\b)|condensado|evaporado|em po\b|creme\b)/;
 const DETERGENTE_OUTRO = /^detergentes?\b.*\b(?:wc|sanita|sanitario|roupas?|maquina|casa de banho|banheiro|chao)\b/;
 const mesmoTempero = (a, b) => { const [x, y] = [base(a), base(b)]; return (!/^leites?\b/.test(x) || LEITE_OUTRO.test(x) === LEITE_OUTRO.test(y)) && (!/^detergentes?\b/.test(x) || DETERGENTE_OUTRO.test(x) === DETERGENTE_OUTRO.test(y)) && SECO.test(x) === SECO.test(y) && DEFUMADO.test(x) === DEFUMADO.test(y) && PORO.test(x) === PORO.test(y) && FARINHA_OUTRA.test(x) === FARINHA_OUTRA.test(y) && SPRAY.test(x) === SPRAY.test(y) && INOX.test(x) === INOX.test(y) && CHOC_PO.test(x) === CHOC_PO.test(y) && (!ACUCAR.test(x) || ACUCAR.test(y)) && /^vinagre\b.*\blimpeza/.test(x) === /^vinagre\b.*\blimpeza/.test(y); };
-export const mesmoPedido = (pedido, produto) => mesmoTempero(pedido, produto) && mesmaAve(pedido, produto) && mesmoCafe(pedido, produto) && mesmoPorte(pedido, produto) && mesmoCorte(pedido, produto);
+// o que é para bicho só serve a quem pede para bicho: "biscoito" não é o biscoito do cachorro (dono, 2027-01-02)
+export const mesmoPedido = (pedido, produto) => ehPet(pedido) === ehPet(produto) && mesmoTempero(pedido, produto) && mesmaAve(pedido, produto) && mesmoCafe(pedido, produto) && mesmoPorte(pedido, produto) && mesmoCorte(pedido, produto);

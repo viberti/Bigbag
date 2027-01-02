@@ -12,7 +12,8 @@ import { mesmoPedido } from '../normaliza/detalheCompra.js';
 import { nomeNaLista } from '../normaliza/nomeLista.js';
 import { normAlfa as norm, tokenRegional, singularizar, grupoNaLista } from '../normaliza/categoria.js'; // unificação 2026-06-13 (collapse/trim extra é inócuo: usos tokenizam)
 const stem = (t) => { const r = tokenRegional(t); return r !== singularizar(t) ? r : t.replace(/s$/, ''); }; // "Abobrinha" sai com o talão que diz "Curgete"
-const toks = (s) => [...new Set(norm(paraTalao(s)).split(/\s+/).filter((t) => t.length >= 3 && !STOP.has(t)).map(stem))];
+const toksTalao = (s) => [...new Set(norm(s).split(/\s+/).filter((t) => t.length >= 3 && !STOP.has(t)).map(stem))];
+const toks = (s) => toksTalao(paraTalao(s));
 
 // "Chocolate de Leite" não é leite, "Polpa de Tomate" não é tomate: o que vem depois do conector é
 // ingrediente/sabor. Por isso pelo menos uma palavra pedida tem de estar na CABEÇA do nome (antes
@@ -21,8 +22,8 @@ const PORCAO = new Set(['filete', 'file', 'peito', 'perna', 'coxa', 'asa', 'bife
   'espetada', 'carne', 'miolo', 'lata', 'pack', 'pacote', 'embalagem', 'garrafa', 'saco', 'caixa', 'duzia', 'cacho', 'rolo', 'capsula', 'saqueta', 'tablete', 'barra', 'frasco', 'flocos']);
 function cabeca(nome) {
   const partes = norm(paraTalao(nome)).split(/\s(?:de|do|da|dos|das|com|em|para|sabor)\s/);
-  const h = toks(partes[0]);
-  return h.length && h.every((t) => PORCAO.has(t)) ? new Set([...h, ...toks(partes[1] || '')]) : new Set(h);
+  const h = toksTalao(partes[0]); // já em nome de talão: traduzir outra vez fazia de "biscoito (de cachorro)" bolacha
+  return h.length && h.every((t) => PORCAO.has(t)) ? new Set([...h, ...toksTalao(partes[1] || '')]) : new Set(h);
 }
 
 // As palavras batem, mas é outra coisa (2026-12-24): "Figo" não sai com figo seco, "Água" não sai com água micelar. Fruta fresca só sai com

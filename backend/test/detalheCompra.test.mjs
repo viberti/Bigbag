@@ -69,6 +69,22 @@ test('padaria: o pacote pequeno só conta para quem o pede', () => {
     ['salsichas', 'Mini-Salsichas', true], ['café', 'Café em Cápsulas', false], ['café', 'Café Moído', true]]) assert.equal(mesmoPedido(p, d), r, `${p} / ${d}`);
 });
 
+test('produto de bicho só serve a pedido de bicho; "biscoito" são as bolachas (dono, 2027-01-02)', () => {
+  const skus = ['Mini Stick Dental', 'Snacks Dentários para Cães Adultos', 'Bolacha Maria', 'Sacos Higiénicos para Cães', 'Ração para Gatos', 'Areia para Gatos'].map((nome_canonico, id) => ({ id, nome_canonico, grupo: null }));
+  const acha = (p) => skusDoNome(p, skus).map((s) => s.id);
+  assert.deepEqual(acha('Biscoito'), [2]);
+  assert.deepEqual(acha('biscoitos'), [2]);
+  assert.deepEqual(acha('Biscoito de Cachorro').includes(0), true);
+  assert.deepEqual(acha('Biscoito de Cachorro').includes(2), false);
+  assert.deepEqual(acha('Mini Stick Dental Compy').includes(2), false);
+  assert.deepEqual(acha('Saquinho'), [3]);
+  assert.deepEqual(acha('Ração'), [4]);
+  assert.ok(!casaNomeLista('Biscoito', ['Mini Stick Dental', null, 'MINI STICK DENTAL COMPY'])); // o talão também não o risca
+  assert.ok(casaNomeLista('Biscoito de Cachorro', ['Mini Stick Dental', null, null]));
+  assert.ok(casaNomeLista('Biscoito', ['Bolacha Maria', null, null]));
+  assert.ok(casaNomeLista('Saquinho', ['Sacos Higiénicos para Cães', null, null]));
+});
+
 test('peito de peru é o do talho; o fatiado só para quem pede fatiado', () => {
   assert.equal(doMesmoTipo('Peito de peru', [{ nome: 'Peito de Peru' }, { nome: 'Peito de Peru Fatiado' }, { nome: 'Peito de Peru ao Forno a Lenha' }]).length, 1);
   assert.equal(doMesmoTipo('Peito de peru fatiado', [{ nome: 'Peito de Peru Fatiado' }]).length, 1);
