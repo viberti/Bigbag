@@ -210,4 +210,5 @@ Vertical de remédios BR, **foco = comparação de preço**. Reaproveita a arqui
 ## Decisões em aberto (não inventar — opção segura + assinalar)
 1. **Transcrição de voz:** STT separado vs. áudio-direto. **v1:** áudio-direto (`input_audio` base64), trocável em `transcricao.js`. Falta experimentar STT antes de fixar.
 2. **OCR no dispositivo** (decisão #6 do Conceito) — só quando for app nativa. *(Leitura de fatura: FECHADA — VLM p/ imagem, texto-PDF+LLM p/ PDF.)*
-3. Detalhe e decisões fechadas: `Conceito §10`.
+3. **Mais de uma casa no app:** plano pronto e ADIADO pelo dono (2027-01-02); não começar nenhuma etapa sem ele pedir. Fica fora do repo: `C:\ProjetosAI\BigBag_Plano_Separar_Casas_PRIVADO.md`.
+4. Detalhe e decisões fechadas: `Conceito §10`.
