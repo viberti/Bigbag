@@ -1,5 +1,5 @@
 // O NOME CURTO na lista. Puro: usado no servidor e nas apps.
-import { tipoCafe } from './detalheCompra.js';
+import { tipoCafe, FEIJAO_LATA } from './detalheCompra.js';
 import { grupoGeral } from './gruposLista.js';
 import { FRUTAS_DE_GELEIA, comMemoria } from './nomesBr.js';
 
@@ -72,7 +72,8 @@ const DETALHE = [
   [/^tomates?$/, 1, palavras('cherry cereja cocktail pera mini alongado cacho rama chucha redondo salada maduro'), () => 'Tomate'],
   // arroz, sem mais, é o basmati (dono, 2026-12-24); o agulha/longo comum também é "arroz"; thai, integral, de risoto ou de sushi é outro pedido
   [/^arroz$/, 1, palavras('basmati agulha longo comum branco extra'), () => 'Arroz'],
-  // feijão preto cozido é feijão preto, e o mesmo para os outros (dono, 2026-12-24)
+  // "feijão", sem mais, é o preto cru; o cozido é o "feijão em lata" (dono, 2027-01-02). Nas outras cores o cozido continua a ser o feijão (2026-12-24)
+  [/^feijao$/, 1, palavras('preto seco cru em de lata cozido enlatado frasco'), (t) => (FEIJAO_LATA.test(t.map(semAcento).join(' ')) ? 'Feijão em Lata' : 'Feijão')],
   [/^feijao (?!com|de|em|e)\w+$/, 2, palavras('cozido em lata frasco'), cabeca(2)],
   // a napolitana de chocolate é o pain au chocolat (dono, 2026-12-24)
   [/^(?:napolitanas?|pain au chocolat)$/, 0, palavras('de com chocolate choco'), () => 'Pain au Chocolat'],
@@ -106,7 +107,7 @@ export function semDetalheNaLista(nome) {
 // natural; leite = o que mais se leva): o preço é o desse produto, não o da variante mais barata (dono, 2026-12-20).
 // aqui em casa "queijo", sem mais, é o gouda (dono, 2026-12-23), como "carne" é a bovina
 export const oQueProcura = (nome) => (/^queijos?$/i.test(String(nome || '').trim()) ? 'Queijo Gouda' : nome);
-export const pedeHabitual = (nome) => /^(requeij(ao|oes)|queijo branco|skyr|leite|queijo|salada|arroz|feijao preto|tomates?|geleia|hamburguer(es)?|pao de forma|peito de frango|fiambre|presunto|presunto cozido|carne (picada|moida)|azeite|mel)$/.test(semAcento(String(nome || '').trim()));
+export const pedeHabitual = (nome) => /^(requeij(ao|oes)|queijo branco|skyr|leite|queijo|salada|arroz|feijao|feijao preto|feijao em lata|biscoito de cachorro|tomates?|geleia|hamburguer(es)?|pao de forma|peito de frango|fiambre|presunto|presunto cozido|carne (picada|moida)|azeite|mel)$/.test(semAcento(String(nome || '').trim()));
 // O nome como se MOSTRA na lista. O guardado fica inteiro (é com ele que se acha o preço); quem compara itens da lista usa este.
 // Além do detalhe, sai o que só repete ou só localiza (dono, 2026-12-22: "simplifica os nomes"): o tipo antes do nome próprio
 // ("Queijo Gouda" → "Gouda"), "sem pele", a região, e a gama em coisas que se pedem sempre do mesmo jeito (pasta de dentes…).
@@ -189,7 +190,7 @@ function pedidoNaLista(nome) {
 // abre-se com um toque; na lista "muçarela para pizza" ainda ajuda a escolher. SÓ para mostrar: nunca para comparar nem procurar.
 // Fica o produto; sai para que serve, com que vem, a percentagem, o corte e a gama. Tabelas de juízo humano. Revisão: dono, 2026-12-22.
 const LIGA = /^(com|sem|para|em|a|ao|e|ou|\+)$/;
-const NAO_CORTA = /^(cafe|mistura|mix|preparado|conjunto|creme|locao|placa|mascara|suporte|far|sacos?|lima)\b/; // sem o resto não se percebe o que é
+const NAO_CORTA = /^(feijao em lata|cafe|mistura|mix|preparado|conjunto|creme|locao|placa|mascara|suporte|far|sacos?|lima)\b/; // sem o resto não se percebe o que é
 const GAMA = new Set(`natural naturais tradicional tradicionais inteiro inteira inteiros cozido compacto fatiado fatiada fatias laminado laminada ripada
   picado picada picados moido moida congelado congelada congelados congeladas pasteurizada liquido liquida ligeiro light magro bio biologico biologica
   original classico classica premium extra mini regular sortidos sortidas industrializado cremoso picante torrado selecionado selecao`.split(/\s+/));

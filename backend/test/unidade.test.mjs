@@ -3,6 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { decidirUnidadeBase } from '../src/normaliza/matcher.js';
+
+test('petisco de cachorro é por pacote, ração é por kg', () => {
+  for (const n of ['DENTAL STICKS CAES MEDIOS', 'Mini Stick Dental', 'Snacks Dentários para Cães Adultos', 'Biscoito para Cão 180G']) assert.equal(decidirUnidadeBase({ nome_canonico: n, unidade_base: 'kg' }, extrairFormato(n), n), 'un', n);
+  for (const n of ['Ração para Cães 3KG', 'Fio Dentário 50G']) assert.equal(decidirUnidadeBase({ nome_canonico: n, unidade_base: 'kg' }, extrairFormato(n), n), 'kg', n);
+});
 import { extrairFormato } from '../src/normaliza/formato.js';
 
 test('peso explícito ganha ao LLM: DIOSPIRO 350G → kg (não un)', () => {

@@ -71,6 +71,7 @@ const T = {
     ['PERA', null],
   ],
   Mercadona: [
+    ['FEIJÃO PRETO', null], // o cru e o cozido saem com o mesmo nome (ver PELO_PRECO)
     ['MANTEIGA AÇORES', 0.25, 'kg', 1.3, 3.2, 'OFF'],
     ['FARINHA TRIGO T55', 1, 'kg', 0.35, 1.1, 'PADRÃO'],
     ['FARINHA T65', 1, 'kg', 0.5, 1.3, 'PADRÃO'],
@@ -91,6 +92,12 @@ const T = {
     ['OVOS SOLO CLASSE L 18U', 18, 'un', 2.6, 5.5, 'NOME'],
   ],
 };
+
+// A loja imprime o MESMO nome em dois produtos e só o preço os separa: loja, descrição, preço mín. e máx. da embalagem → o nome que se procura.
+// Feijão preto do Mercadona: no talão de 2026-07-31 vêm os dois, a 1,90 (cru, 1 kg) e a 0,85 (cozido). Revisão: 2027-01-02, dono; rever 2027-06.
+const PELO_PRECO = [['Mercadona', 'FEIJAO PRETO', 0.5, 1.3, 'FEIJAO PRETO COZIDO']];
+export const nomePeloPreco = ({ cadeia, descricao, precoEmbalagem: p }) => PELO_PRECO.find(([c, d, min, max]) => c === cadeia && d === chave(descricao) && p >= min && p <= max)?.[4] || null;
+export const temNomePeloPreco = (cadeia) => PELO_PRECO.some(([c]) => c === cadeia);
 
 const chave = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
 const MAPA = new Map(Object.entries(T).flatMap(([loja, ls]) => ls.map(([d, valor, unidade, min, max, fonte]) =>

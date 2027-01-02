@@ -48,7 +48,9 @@ const SABONETE = /\bsabonetes?\b(?!\s+l[ií]quid)/i;
 const ROLOS = /\bpap(?:el)?\.?\s*hig(?!.*h[uú]mid)|^\s*ph\b|\b(?:rolos?|rl)\s+(?:de\s+)?coz/i;
 // Vendidos em caixas de N: sem saber o N, o preço da caixa NÃO é o preço da unidade.
 export const vendidoEmCaixa = (nome) => [OVOS, CAPSULAS, SACOS_LIXO, ROLOS].some((r) => r.test(String(nome || '')));
-export const comparaPorUnidade = (nome) => vendidoEmCaixa(nome) || SABONETE.test(String(nome || ''));
+// O petisco do cachorro compra-se por pacote: o preço por kg não diz nada (dono, 2027-01-02). A ração continua por kg.
+const PETISCO = /\b(?:sticks?|snacks?|palitos?)\s+dent[aá](?:l|is|rios?)(?![a-zà-ú])|\bdental\s+sticks?\b|\b(?:biscoitos?|petiscos?|snacks?)\s+(?:de|para|p\/)\s*(?:c[aã]o|c[aã]es|cachorros?|gatos?)(?![a-zà-ú])/i;
+export const comparaPorUnidade = (nome) => vendidoEmCaixa(nome) || SABONETE.test(String(nome || '')) || PETISCO.test(String(nome || ''));
 
 function formatoDe(s) {
 

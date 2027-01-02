@@ -23,6 +23,7 @@ import { marcaDeterministica } from './marca.js';
 import { compararFacetas } from './facetas.js';
 import { grupoDe } from './categoria.js';
 import { marcaFalsa } from '../marcaCompra.js';
+import { nomePeloPreco, temNomePeloPreco } from './tamanhosLoja.js';
 import { comDetalhe, mesmoDetalhe } from './detalheCompra.js';
 import { carregarIndice, reconhecerSemTamanho, reconhecerNaCasa, candidatosDaCasa } from './produtosDaCasa.js';
 
@@ -252,7 +253,21 @@ async function prepararNomesNovos(db, descricoes, opts) {
   return (d) => feitos.get(chave(d));
 }
 
+// O mesmo nome impresso em dois produtos da loja: o preço diz qual é (tamanhosLoja.js). Antes dos outros, linha a linha.
+async function separarPeloPreco(db, faturaId, opts) {
+  if (!temNomePeloPreco(opts.cadeia)) return;
+  const [linhas] = await db.query(
+    'SELECT id, descricao_original, preco_liquido / GREATEST(quantidade, 1) AS emb FROM item WHERE fatura_id = ? AND sku_id IS NULL AND is_non_product = FALSE', [faturaId]);
+  for (const l of linhas) {
+    const nome = nomePeloPreco({ cadeia: opts.cadeia, descricao: l.descricao_original, precoEmbalagem: Number(l.emb) });
+    if (!nome) continue;
+    const r = await resolverSku(db, nome, opts).catch(() => null);
+    if (r?.sku_id) await db.query('UPDATE item SET sku_id = ? WHERE id = ?', [r.sku_id, l.id]);
+  }
+}
+
 export async function normalizarItensFatura(db, faturaId, opts = {}) {
+  await separarPeloPreco(db, faturaId, opts);
   const [rows] = await db.query(
     `SELECT descricao_original, MAX(linha_peso REGEXP '[0-9] *kg *x *[0-9]') AS peso FROM item
       WHERE fatura_id = ? AND sku_id IS NULL AND is_non_product = FALSE GROUP BY descricao_original`,

@@ -20,3 +20,11 @@ test('o peso impresso e o código de barras mandam na tabela', () => {
 test('cada linha da tabela tem fonte, unidade e faixa', () => {
   for (const e of TODOS) if (e.valor != null) assert.ok(e.valor > 0 && ['kg', 'L', 'un'].includes(e.unidade) && e.min < e.max && e.fonte);
 });
+
+test('o mesmo nome impresso, dois produtos: o preço separa o feijão cru do cozido no Mercadona', async () => {
+  const { nomePeloPreco } = await import('../src/normaliza/tamanhosLoja.js');
+  const n = (cadeia, descricao, precoEmbalagem) => nomePeloPreco({ cadeia, descricao, precoEmbalagem });
+  assert.equal(n('Mercadona', 'FEIJÃO PRETO', 0.85), 'FEIJAO PRETO COZIDO');
+  assert.equal(n('Mercadona', 'FEIJÃO PRETO', 1.9), null);
+  assert.equal(n('Continente', 'FEIJAO PRETO', 0.85), null);
+});

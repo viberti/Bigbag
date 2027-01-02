@@ -43,7 +43,7 @@ test('nome curto na lista: sai o detalhe, fica o que é outro produto', async ()
 test('nomeQuadro: no quadro do talão fica só o produto, sem perder o que ele é', () => {
   for (const [a, b] of [['Queijo Ralado para Pizza Light', 'Queijo'], ['Queijo Gouda Fatiado', 'Queijo'], ['Queijo Mozzarella Fatiado', 'Mozzarella'],  ['Pão com Nozes de Trigo Sarraceno', 'Pão com Nozes'], ['Miolo de Amêndoa Laminada', 'Amêndoa'],
     ['Sobremesa Láctea Natural + Proteínas', 'Iogurte'], ['Mini Stick Dental', 'Biscoito de Cachorro'], ['Fio Dentário', 'Fio Dentário'], ['Chocolate Culinário 70%', 'Chocolate Culinário'], ['Coxas de Frango do Campo', 'Coxas de Frango'], ['Skyr Natural', 'Skyr']]) assert.equal(nomeQuadro(a), b);
-  for (const n of ['Leite', 'Peito Familiar', 'Carne Picada', 'Saco para Lixo', 'Lima para Unhas', 'Sabonete Líquido', 'Água com Gás', 'Manteiga sem Sal', 'Café em Cápsulas', 'Cebola em Pó', 'Bolacha Maria', 'Feijão Preto', 'Queijo sem Lactose'])
+  for (const n of ['Leite', 'Peito Familiar', 'Carne Picada', 'Saco para Lixo', 'Lima para Unhas', 'Sabonete Líquido', 'Água com Gás', 'Manteiga sem Sal', 'Café em Cápsulas', 'Cebola em Pó', 'Bolacha Maria', 'Feijão Branco', 'Queijo sem Lactose'])
     assert.equal(nomeQuadro(n), n);
 });
 
@@ -54,7 +54,7 @@ test('o pedido em uma ou duas palavras, na lista e no talão; o que muda a escol
     assert.deepEqual([nomeNaLista(a), nomeQuadro(a)], [b, b]);
   for (const [a, l, q] of [['Iogurte Grego Natural Ligeiro', 'Iogurte Grego Light', 'Iogurte Grego'], ['Ketchup Zero', 'Ketchup Zero', 'Ketchup']])
     assert.deepEqual([nomeNaLista(a), nomeQuadro(a)], [l, q]);
-  for (const n of ['Peito de Frango', 'Bife de Frango', 'Bife de Alcatra', 'Mozzarella de Búfala', 'Salada de Frutas', 'Batata Doce', 'Feijão Preto', 'Cerveja sem Álcool', 'Gelado sem Lactose', 'Arroz Integral', 'Coco Ralado', 'Sabonete Líquido', 'Filme Plástico', 'Caderneta'])
+  for (const n of ['Peito de Frango', 'Bife de Frango', 'Bife de Alcatra', 'Mozzarella de Búfala', 'Salada de Frutas', 'Batata Doce', 'Feijão Branco', 'Cerveja sem Álcool', 'Gelado sem Lactose', 'Arroz Integral', 'Coco Ralado', 'Sabonete Líquido', 'Filme Plástico', 'Caderneta'])
     assert.equal(nomeNaLista(n), n);
 });
 
@@ -121,9 +121,17 @@ test('arroz basmati é arroz; thai, integral e de sushi ficam', async () => {
   for (const n of ['Arroz Thai Jasmin', 'Arroz para Sushi', 'Arroz Integral', 'Arroz Basmati Integral', 'Arroz e feijão', 'Arroz de Pato']) assert.equal(nomeLista(n), n);
   assert.ok(pedeHabitual('Arroz'));
 });
-test('feijão cozido é o feijão; a cor fica', async () => {
-  const { nomeLista } = await import('../src/normaliza/nomeLista.js');
-  for (const [a, b] of [['Feijão Preto Cozido', 'Feijão Preto'], ['Feijão Branco cozido em frasco', 'Feijão Branco'], ['Feijão Manteiga', 'Feijão Manteiga'], ['Feijão Preto com Arroz', 'Feijão Preto com Arroz']]) assert.equal(nomeLista(a), b);
+test('feijão é o preto cru; o cozido é feijão em lata; nas outras cores a cor fica (dono, 2027-01-02)', async () => {
+  const { nomeLista, nomeNaLista, nomeQuadro } = await import('../src/normaliza/nomeLista.js');
+  const { skusDoNome, sempreEmbalado } = await import('../src/routes/lista.js'); const { casaNomeLista } = await import('../src/ingest/reconciliarLista.js');
+  assert.deepEqual(['Feijão', 'Feijão em Lata', 'Vagem', 'Banana'].map(sempreEmbalado), [true, true, false, false]); // por pacote, não por kg
+  const skus = ['Feijão Preto', 'Feijão Preto Cozido', 'Feijão Branco', 'Feijão Frade'].map((nome_canonico, id) => ({ id, nome_canonico, grupo: 'mercearia' }));
+  for (const [nomes, mostra, id, outro] of [[['Feijão', 'feijão', 'Feijão Preto'], 'Feijão', 0, 'Feijão Preto Cozido'], [['Feijão em Lata', 'feijão em lata', 'Feijão Cozido', 'Feijão Preto Cozido', 'Feijão Preto em Lata'], 'Feijão em Lata', 1, 'Feijão Preto']]) for (const n of nomes) {
+    assert.deepEqual([nomeLista(n), nomeNaLista(n), nomeQuadro(n)], [mostra, mostra, mostra], n);
+    assert.deepEqual(skusDoNome(n, skus).map((s) => s.id), [id], n);
+    assert.deepEqual([casaNomeLista(n, [skus[id].nome_canonico]), casaNomeLista(n, [outro])], [true, false], n);
+  }
+  for (const [a, b] of [['Feijão Branco cozido em frasco', 'Feijão Branco'], ['Feijão Manteiga', 'Feijão Manteiga'], ['Feijão Preto com Arroz', 'Feijão Preto com Arroz']]) assert.equal(nomeLista(a), b);
 });
 test('água das Pedras: o nome da casa, achada nos talões como água com gás Pedras', async () => {
   const { skusDoNome } = await import('../src/routes/lista.js');

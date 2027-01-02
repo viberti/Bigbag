@@ -633,3 +633,5 @@ barras e preço em todos os produtos. Corre a cada talão novo (`ligarCatalogoFa
 - **Ficha por foto** (`juntarLeitura`): a leitura nova junta-se à guardada campo a campo; uma falhada, ou só da frente do pacote, não apaga a tabela nutricional.
 
 **Produto de bicho só para pedido de bicho (2027-01-02):** `mesmoPedido` (`detalheCompra.js`) exige que pedido e produto sejam os dois de animal ou nenhum (`ehPet`, `categoria.js`). Antes "Biscoito" na lista achava o petisco do cachorro, com o preço dele; agora "biscoito" é o mesmo que "bolacha" (`SO_PROCURA`, `nomesBr.js`), no preço e no que o talão risca.
+
+**Feijão (dono, 2027-01-02):** "Feijão" é o preto cru e "Feijão em Lata" o preto cozido: dois pedidos no nome, no preço, no que o talão risca e no desenho (`FEIJAO_LATA` em `detalheCompra.js`, `DETALHE` em `nomeLista.js`). As outras cores ficam com a cor. Loja que imprime o mesmo nome nos dois (Mercadona): o preço da embalagem decide (`PELO_PRECO`, `tamanhosLoja.js`). Petisco de cachorro compara-se por pacote, nunca por kg (`PETISCO`, `formato.js`).
